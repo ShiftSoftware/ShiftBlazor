@@ -26,6 +26,7 @@ public class FilterOperatorTests : ShiftBlazorTestContext
         { "DateTimeType", ODataOperator.Equal },
         { "EnumType", ODataOperator.In },
         { "BoolType", ODataOperator.Equal },
+        { "GuidType", ODataOperator.In },
     };
 
     [Theory]
@@ -81,6 +82,11 @@ public class FilterOperatorTests : ShiftBlazorTestContext
             "EnumType",
             [ODataOperator.In, ODataOperator.NotIn, ODataOperator.IsNotEmpty, ODataOperator.IsEmpty]
         },
+        {
+            // ForeignFilter (pick from another entity set) only picks; it never types text.
+            "GuidType",
+            [ODataOperator.In, ODataOperator.NotIn]
+        },
     };
 
     [Theory]
@@ -90,6 +96,41 @@ public class FilterOperatorTests : ShiftBlazorTestContext
         var cut = Render<FilterPanelFixture>();
 
         Assert.Equal(expected.Select(x => x.Describe()), OfferedOperators(cut, field));
+    }
+
+    [Theory]
+    [MemberData(nameof(MenuOperators))]
+    public void Each_filter_model_lists_the_operators_its_menu_shows(string field, ODataOperator[] expected)
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        Assert.Equal(expected, FilterOf(cut, field).MenuOperators);
+    }
+
+    [Fact]
+    public void Yes_or_no_filter_model_lists_no_operators()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        Assert.Empty(FilterOf(cut, "BoolType").MenuOperators);
+    }
+
+    [Fact]
+    public void Operator_changed_flag_follows_the_users_pick_and_reset()
+    {
+        var cut = Render<FilterPanelFixture>();
+        Assert.False(FilterOf(cut, "StringType").IsOperatorChanged);
+
+        UiOf(cut, "StringType").Find("div[style*='cursor:pointer']").Click();
+        cut.WaitForElements(".mud-menu-item")
+            .Single(x => x.TextContent.Trim() == ODataOperator.Contains.Describe())
+            .Click();
+
+        cut.WaitForAssertion(() => Assert.True(FilterOf(cut, "StringType").IsOperatorChanged));
+
+        FilterOf(cut, "StringType").Reset();
+
+        Assert.False(FilterOf(cut, "StringType").IsOperatorChanged);
     }
 
     [Fact]

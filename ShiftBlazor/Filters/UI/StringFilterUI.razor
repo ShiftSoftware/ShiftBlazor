@@ -19,48 +19,13 @@
 			}
 			else if (Filter is StringFilterModel stringFilter && stringFilter.AutocompleteOptions != null)
 			{
-				<MudMenu Style="padding: 4px 0;" OpenChanged="OnMenuOpened" Disabled="ParentDisabled">
-					<ActivatorContent>
-						<div @onclick="context.ToggleAsync" style="display:flex;align-items:center;cursor:pointer;">
-							<MudText>@Filter.Operator.Describe()</MudText>
-							<MudIcon Color="Color.Default" Style="margin-inline-start: 5px" Icon="@MenuIcon"/>
-						</div>
-					</ActivatorContent>
-					<ChildContent>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.In))">@ODataOperator.In.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotIn))">@ODataOperator.NotIn.Describe()</MudMenuItem>
-					</ChildContent>
-				</MudMenu>
+				<FilterOperatorPicker Operator="Filter.Operator" Operators="Filter.MenuOperators" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
 				<DynamicComponent Type="AutocompleteType" Parameters="AutocompleteParameters" />
 			}
 			else
 			{
-				<MudMenu Style="padding: 4px 0;" OpenChanged="OnMenuOpened" Disabled="ParentDisabled">
-					<ActivatorContent>
-						<div @onclick="context.ToggleAsync" style="display:flex;align-items:center;cursor:pointer;">
-							<MudText>@Filter.Operator.Describe()</MudText>
-							<MudIcon Color="Color.Default" Style="margin-inline-start: 5px" Icon="@MenuIcon"/>
-						</div>
-					</ActivatorContent>
-					<ChildContent>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.Equal))">@ODataOperator.Equal.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotEqual))">@ODataOperator.NotEqual.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.StartsWith))">@ODataOperator.StartsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotStartsWith))">@ODataOperator.NotStartsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.EndsWith))">@ODataOperator.EndsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotEndsWith))">@ODataOperator.NotEndsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.Contains))">@ODataOperator.Contains.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotContains))">@ODataOperator.NotContains.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.IsNotEmpty))">@ODataOperator.IsNotEmpty.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.IsEmpty))">@ODataOperator.IsEmpty.Describe()</MudMenuItem>
-						@if (AllowAutocomplete)
-						{
-							<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.In))">@ODataOperator.In.Describe()</MudMenuItem>
-							<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotIn))">@ODataOperator.NotIn.Describe()</MudMenuItem>
-						}
-					</ChildContent>
-				</MudMenu>
+				<FilterOperatorPicker Operator="Filter.Operator" Operators="Filter.MenuOperators" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
 				@if (AllowAutocomplete && IsMultiSelectOperator(Filter.Operator))
 				{
@@ -141,6 +106,7 @@
 					!string.IsNullOrWhiteSpace(ShiftList?.EntitySet))
 			{
 				AllowAutocomplete = true;
+				stringFilter.CanPickFromList = true;
 				AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.EntitySet)] = ShiftList.EntitySet;
 				if (IsMultiSelectOperator(stringFilter.Operator))
 				{

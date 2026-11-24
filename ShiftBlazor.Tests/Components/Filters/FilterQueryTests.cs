@@ -194,6 +194,8 @@ public class FilterQueryTests : ShiftBlazorTestContext
     [InlineData(ODataOperator.NotIn, "not (EnumType in ('enum1','enum3'))")]
     // Any other operator with values is sent as In.
     [InlineData(ODataOperator.Equal, "EnumType in ('enum1','enum3')")]
+    // VOLTS's three status filters declare Contains; it is not in the menu, and it is sent as In.
+    [InlineData(ODataOperator.Contains, "EnumType in ('enum1','enum3')")]
     public void Choice_filter_query(ODataOperator op, string expected)
     {
         var filter = new EnumFilterModel

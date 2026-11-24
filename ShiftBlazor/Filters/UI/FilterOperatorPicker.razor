@@ -1,0 +1,44 @@
+@using ShiftSoftware.ShiftBlazor.Enums
+
+@*
+    The one operator menu every filter type uses. Each filter UI used to carry its own copy of this menu
+    with its own hard-coded list; the lists now come from the filter model (FilterModelBase.MenuOperators).
+    It keeps today's look on purpose: the operator name plus an arrow. The redesign changes the look here, in one place.
+*@
+<MudMenu Style="padding: 4px 0;" OpenChanged="OnOpenChanged" Disabled="Disabled">
+    <ActivatorContent>
+        <div @onclick="context.ToggleAsync" style="display:flex;align-items:center;cursor:pointer;">
+            <MudText>@Operator.Describe()</MudText>
+            <MudIcon Color="Color.Default" Style="margin-inline-start: 5px" Icon="@ArrowIcon" />
+        </div>
+    </ActivatorContent>
+    <ChildContent>
+        @foreach (var op in Operators)
+        {
+            <MudMenuItem OnClick="@((x) => OperatorChanged.InvokeAsync(op))">@op.Describe()</MudMenuItem>
+        }
+    </ChildContent>
+</MudMenu>
+
+@code {
+    /// <summary>The operator the filter uses now.</summary>
+    [Parameter, EditorRequired]
+    public ODataOperator Operator { get; set; }
+
+    /// <summary>The operators to offer, in menu order. Usually <c>Filter.MenuOperators</c>.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ODataOperator> Operators { get; set; } = [];
+
+    /// <summary>Called with the operator the user picked.</summary>
+    [Parameter]
+    public EventCallback<ODataOperator> OperatorChanged { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    private bool IsOpen;
+
+    private string ArrowIcon => IsOpen ? Icons.Material.Filled.ArrowDropUp : Icons.Material.Filled.ArrowDropDown;
+
+    private void OnOpenChanged(bool open) => IsOpen = open;
+}
