@@ -27,12 +27,15 @@ public class FilterUIBase : ComponentBase
     public string? Label => Filter.UIOptions.Label ?? Filter.Field;
 
     /// <summary>
-    /// The field's outlined box. "filled" when the box shows something of its own (a value, "is empty", or no access):
-    /// the label then moves from inside the box into its top border, like a MudBlazor outlined field.
+    /// The field's outlined box. "active" when the filter is in use (a value or "is empty"): the border gets the primary tint.
+    /// "filled" when the box shows something of its own (in use, or no access): the label then moves from inside the box
+    /// into its top border, like a MudBlazor outlined field.
     /// </summary>
-    public string FieldClass => "filter-field" + (IsFilled ? " filled" : "");
+    public string FieldClass => "filter-field" + (IsActive ? " active" : "") + (IsActive || IsLocked ? " filled" : "");
 
-    protected bool IsFilled => Filter.HasValue() || Filter.IsNoValueOperator || Filter.AllowedOperators is { Count: 0 };
+    protected bool IsActive => Filter.HasValue() || Filter.IsNoValueOperator;
+
+    private bool IsLocked => Filter.AllowedOperators is { Count: 0 };
 
     protected bool IsMenuOpen = false;
     private Debouncer Debouncer = new();

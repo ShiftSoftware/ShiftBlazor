@@ -41,6 +41,7 @@ public class FilterFieldTests : ShiftBlazorTestContext
         var cut = Render<FilterPanelFixture>();
 
         Assert.DoesNotContain("filled", FieldOf(cut, field).ClassList);
+        Assert.DoesNotContain("active", FieldOf(cut, field).ClassList);
     }
 
     /// <summary>
@@ -57,6 +58,7 @@ public class FilterFieldTests : ShiftBlazorTestContext
         Assert.Equal(0, filter.Value);
         Assert.Equal("IntType eq 0", filter.ToODataFilter().ToString());
         Assert.Contains("filled", FieldOf(cut, "IntType").ClassList);
+        Assert.Contains("active", FieldOf(cut, "IntType").ClassList);
     }
 
     public static TheoryData<string, object> Values => new()
@@ -70,17 +72,25 @@ public class FilterFieldTests : ShiftBlazorTestContext
 
     [Theory]
     [MemberData(nameof(Values))]
-    public void A_value_moves_the_label_into_the_border_until_reset(string field, object value)
+    public void A_value_moves_the_label_into_the_border_and_tints_it_until_reset(string field, object value)
     {
         var cut = Render<FilterPanelFixture>();
 
         FilterOf(cut, field).Value = value;
         cut.Render();
-        cut.WaitForAssertion(() => Assert.Contains("filled", FieldOf(cut, field).ClassList));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("filled", FieldOf(cut, field).ClassList);
+            Assert.Contains("active", FieldOf(cut, field).ClassList);
+        });
 
         FilterOf(cut, field).Reset();
         cut.Render();
-        cut.WaitForAssertion(() => Assert.DoesNotContain("filled", FieldOf(cut, field).ClassList));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.DoesNotContain("filled", FieldOf(cut, field).ClassList);
+            Assert.DoesNotContain("active", FieldOf(cut, field).ClassList);
+        });
     }
 
     [Theory]
@@ -95,7 +105,21 @@ public class FilterFieldTests : ShiftBlazorTestContext
         FilterOf(cut, field).Operator = ODataOperator.IsEmpty;
         cut.Render();
 
-        cut.WaitForAssertion(() => Assert.Contains("filled", FieldOf(cut, field).ClassList));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("filled", FieldOf(cut, field).ClassList);
+            Assert.Contains("active", FieldOf(cut, field).ClassList);
+        });
+    }
+
+    [Fact]
+    public void The_panel_grid_has_the_compact_gaps()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        // A compact: 8 px side gaps (MudGrid spacing 2); main.css sets 7 px between rows on this class.
+        var grid = Assert.Single(cut.FindAll(".filter-panel-grid"));
+        Assert.Contains("mud-grid-spacing-xs-2", grid.ClassList);
     }
 
     [Fact]
