@@ -6,7 +6,7 @@
 
 	<MudField Label="@Label" InnerPadding="false" Disabled="ParentDisabled">
 		<MudStack Row>
-			<FilterOperatorPicker Operator="Filter.Operator" Operators="Filter.MenuOperators" OperatorChanged="_OperatorChanged" Disabled="ParentDisabled" />
+			<FilterOperatorPicker Filter="Filter" OperatorChanged="_OperatorChanged" Disabled="ParentDisabled" />
 
 			@if (Filter.Operator != ODataOperator.IsEmpty && Filter.Operator != ODataOperator.IsNotEmpty)
 			{
@@ -30,6 +30,11 @@
 						}
 					}
 				</MudSelectExtended>
+			}
+			else
+			{
+				@* "Is empty" / "Is not empty" need no value: say so in the field instead of leaving a gap. *@
+				<span class="filter-no-value">@Filter.Operator.Describe()</span>
 			}
 		</MudStack>
 	</MudField>

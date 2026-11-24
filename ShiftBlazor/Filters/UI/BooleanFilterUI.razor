@@ -1,10 +1,14 @@
 ﻿@inherits FilterUIBase
 
-<MudSelectExtended T="bool?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Clearable AnchorOrigin="Origin.BottomCenter">
-	<MudSelectItem T="bool?" Value="true">True</MudSelectItem>
-	<MudSelectItem T="bool?" Value="false">False</MudSelectItem>
+@* Yes / No, as in the approved prototype; clearing it (the ✕) means "any". *@
+<MudSelectExtended T="bool?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Clearable AnchorOrigin="Origin.BottomCenter"
+                   ToStringFunc="ToText" Class="@ClassName">
+	<MudSelectItem T="bool?" Value="true">@ToText(true)</MudSelectItem>
+	<MudSelectItem T="bool?" Value="false">@ToText(false)</MudSelectItem>
 </MudSelectExtended>
 
 @code {
 	private bool? Value => Filter.Value as bool?;
+
+	private static string? ToText(bool? value) => value switch { true => "Yes", false => "No", null => null };
 }

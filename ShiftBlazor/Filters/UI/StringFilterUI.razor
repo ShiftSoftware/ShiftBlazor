@@ -7,25 +7,20 @@
 		<MudStack Row>
 			@if (Filter.AllowedOperators is { } operators)
 			{
-				<MudSelect T="ODataOperator" Value="Filter.Operator" ValueChanged="OperatorChanged"
-				           Disabled="@(ParentDisabled || operators.Count <= 1)" Underline="false" Style="min-width: 100px">
-					@foreach (var op in operators)
-					{
-						<MudSelectItem Value="op">@op.Describe()</MudSelectItem>
-					}
-				</MudSelect>
+				@* Protected (PII) field: the picker offers only the allowed operators, and is a lock when there is one or none. *@
+				<FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 				<MudTextField T="string" Value="(string?)Filter.Value" ValueChanged="ValueChanged" Clearable Underline="false"
 				              Disabled="@(ParentDisabled || operators.Count == 0)" />
 			}
 			else if (Filter is StringFilterModel stringFilter && stringFilter.AutocompleteOptions != null)
 			{
-				<FilterOperatorPicker Operator="Filter.Operator" Operators="Filter.MenuOperators" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
+				<FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
 				<DynamicComponent Type="AutocompleteType" Parameters="AutocompleteParameters" />
 			}
 			else
 			{
-				<FilterOperatorPicker Operator="Filter.Operator" Operators="Filter.MenuOperators" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
+				<FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
 				@if (AllowAutocomplete && IsMultiSelectOperator(Filter.Operator))
 				{
@@ -38,6 +33,11 @@
 								  Clearable
 								  Underline="false"
 								  ValueChanged="ValueChanged" />
+				}
+				else
+				{
+					@* "Is empty" / "Is not empty" need no value: say so in the field instead of leaving a gap. *@
+					<span class="filter-no-value">@Filter.Operator.Describe()</span>
 				}
 			}
 

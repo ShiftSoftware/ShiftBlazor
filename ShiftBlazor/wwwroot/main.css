@@ -539,6 +539,121 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     margin-left: -14px !important;
 }
 
+/* =============== Filter operator picker =============== */
+/* A small icon at the start of a filter field. Quiet grey while the filter uses its default operator,
+   primary colour on a light tint once the user changes it. Hosts can override the variables. */
+
+.filter-operator-button {
+    --filter-operator-color: var(--mud-palette-text-secondary);
+    --filter-operator-changed-color: var(--mud-palette-primary);
+    --filter-operator-changed-background: rgba(var(--mud-palette-primary-rgb), .12);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-width: 30px;
+    height: 26px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--filter-operator-color);
+    cursor: pointer;
+}
+
+.filter-operator-button:hover:not(:disabled):not(.locked) {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+}
+
+.filter-operator-button:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.filter-operator-button.changed {
+    background: var(--filter-operator-changed-background);
+    color: var(--filter-operator-changed-color);
+}
+
+.filter-operator-button.locked {
+    cursor: help;
+}
+
+.filter-operator-button:disabled {
+    cursor: default;
+    opacity: .5;
+}
+
+/* "Does not start / end with": the start / end icon with a slash across it. */
+.filter-operator-glyph {
+    display: inline-grid;
+    place-items: center;
+    position: relative;
+}
+
+.filter-operator-glyph.not::after {
+    content: "";
+    position: absolute;
+    inset: 45% -2px auto -2px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: rotate(-35deg);
+}
+
+.filter-operator-title {
+    margin: 6px 16px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-operator-item .mud-menu-item-text {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.filter-operator-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    flex: none;
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-operator-name {
+    flex: 1;
+}
+
+.filter-operator-hint {
+    font-size: 12px;
+    color: var(--mud-palette-text-disabled);
+}
+
+.filter-operator-item.on,
+.filter-operator-item.on .filter-operator-icon,
+.filter-operator-check {
+    color: var(--mud-palette-primary);
+}
+
+/* "Is empty" / "Is not empty" in place of the value input: read-only, muted, same line as the input it replaces. */
+.filter-no-value {
+    flex: 1;
+    align-self: center;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mud-palette-text-secondary);
+    font-style: italic;
+    text-transform: lowercase;
+}
+
+/* =============== Filter operator picker End =============== */
+
 .mud-divider-vertical.shift-vertical-divider {
     height: 60%;
     align-self: center;

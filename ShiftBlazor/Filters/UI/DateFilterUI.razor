@@ -15,7 +15,7 @@
           @onkeydown="FieldKeyDownHandler"
           OnAdornmentClick="OpenMenu">
 
-    <FilterOperatorPicker Operator="Filter.Operator" Operators="Filter.MenuOperators" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
+    <FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
     @if (Filter.Operator != ODataOperator.IsEmpty && Filter.Operator != ODataOperator.IsNotEmpty)
     {
@@ -42,6 +42,11 @@
         {
             <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" Size="Size.Small" OnClick="ClearInput" />
         }
+    }
+    else
+    {
+        @* "Is empty" / "Is not empty" need no value: say so in the field instead of leaving a gap. *@
+        <span class="filter-no-value">@Filter.Operator.Describe()</span>
     }
 
     <MudPopover Open="IsPickerOpen" AnchorOrigin="Origin.BottomLeft" >

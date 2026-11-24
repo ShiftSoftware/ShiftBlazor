@@ -1,33 +1,63 @@
 @using ShiftSoftware.ShiftBlazor.Enums
+@using ShiftSoftware.ShiftBlazor.Filters.Models
 
 @*
-    The one operator menu every filter type uses. Each filter UI used to carry its own copy of this menu
-    with its own hard-coded list; the lists now come from the filter model (FilterModelBase.MenuOperators).
-    It keeps today's look on purpose: the operator name plus an arrow. The redesign changes the look here, in one place.
+    The one operator picker every filter type uses: a small Material icon at the start of the field.
+    - The default operator is a quiet grey icon; a changed operator is in the primary colour on a light tint.
+    - The tooltip and aria-label give the operator in words, so nobody has to learn the icons.
+    - With one operator or none (a protected field), it is a lock that cannot be clicked.
+    The operator list comes from the filter model (FilterModelBase.MenuOperators), so this file is the only
+    place that decides how an operator looks.
 *@
-<MudMenu Style="padding: 4px 0;" OpenChanged="OnOpenChanged" Disabled="Disabled">
-    <ActivatorContent>
-        <div @onclick="context.ToggleAsync" style="display:flex;align-items:center;cursor:pointer;">
-            <MudText>@Operator.Describe()</MudText>
-            <MudIcon Color="Color.Default" Style="margin-inline-start: 5px" Icon="@ArrowIcon" />
-        </div>
-    </ActivatorContent>
-    <ChildContent>
-        @foreach (var op in Operators)
-        {
-            <MudMenuItem OnClick="@((x) => OperatorChanged.InvokeAsync(op))">@op.Describe()</MudMenuItem>
-        }
-    </ChildContent>
-</MudMenu>
+@if (Operators.Count <= 1)
+{
+    <MudTooltip Text="@(Operators.Count == 1 ? Filter.Operator.Describe() : null)" Disabled="@(Operators.Count == 0)">
+        <span class="filter-operator-button locked" aria-label="@AriaLabel">
+            <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
+        </span>
+    </MudTooltip>
+}
+else
+{
+    <MudMenu Class="filter-operator" Disabled="Disabled" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" ListClass="filter-operator-menu">
+        <ActivatorContent>
+            <MudTooltip Text="@Filter.Operator.Describe()">
+                <button type="button"
+                        class="@($"filter-operator-button{(Filter.IsOperatorChanged ? " changed" : "")}")"
+                        aria-haspopup="menu"
+                        aria-label="@AriaLabel"
+                        disabled="@Disabled"
+                        @onclick="context.ToggleAsync">
+                    <span class="@IconClass(Filter.Operator)"><MudIcon Icon="@IconFor(Filter.Operator)" Size="Size.Small" /></span>
+                </button>
+            </MudTooltip>
+        </ActivatorContent>
+        <ChildContent>
+            <div class="filter-operator-title">@Label</div>
+            @foreach (var op in Operators)
+            {
+                var current = op == Filter.Operator;
+                <MudMenuItem Class="@($"filter-operator-item{(current ? " on" : "")}")" OnClick="@((x) => OperatorChanged.InvokeAsync(op))">
+                    <span class="filter-operator-icon"><span class="@IconClass(op)"><MudIcon Icon="@IconFor(op)" Size="Size.Small" /></span></span>
+                    <span class="filter-operator-name">@op.Describe()</span>
+                    @if (op == DefaultOperator)
+                    {
+                        <span class="filter-operator-hint">default</span>
+                    }
+                    @if (current)
+                    {
+                        <MudIcon Class="filter-operator-check" Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                    }
+                </MudMenuItem>
+            }
+        </ChildContent>
+    </MudMenu>
+}
 
 @code {
-    /// <summary>The operator the filter uses now.</summary>
+    /// <summary>The filter whose operator this picks.</summary>
     [Parameter, EditorRequired]
-    public ODataOperator Operator { get; set; }
-
-    /// <summary>The operators to offer, in menu order. Usually <c>Filter.MenuOperators</c>.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<ODataOperator> Operators { get; set; } = [];
+    public FilterModelBase Filter { get; set; } = default!;
 
     /// <summary>Called with the operator the user picked.</summary>
     [Parameter]
@@ -36,9 +66,40 @@
     [Parameter]
     public bool Disabled { get; set; }
 
-    private bool IsOpen;
+    private IReadOnlyList<ODataOperator> Operators => Filter.MenuOperators;
 
-    private string ArrowIcon => IsOpen ? Icons.Material.Filled.ArrowDropUp : Icons.Material.Filled.ArrowDropDown;
+    private ODataOperator DefaultOperator => Filter.OriginalState.Operator;
 
-    private void OnOpenChanged(bool open) => IsOpen = open;
+    private string Label => Filter.UIOptions.Label ?? Filter.Field;
+
+    private string AriaLabel => $"{Label}: {Filter.Operator.Describe()}";
+
+    /// <summary>The Material icon for each operator. All of them ship with MudBlazor.</summary>
+    private static readonly Dictionary<ODataOperator, string> OperatorIcons = new()
+    {
+        [ODataOperator.Equal] = Icons.Material.Filled.DragHandle,
+        [ODataOperator.NotEqual] = Icons.Material.Filled.Block,
+        [ODataOperator.Contains] = Icons.Material.Filled.Search,
+        [ODataOperator.NotContains] = Icons.Material.Filled.SearchOff,
+        [ODataOperator.StartsWith] = Icons.Material.Filled.AlignHorizontalLeft,
+        [ODataOperator.NotStartsWith] = Icons.Material.Filled.AlignHorizontalLeft,
+        [ODataOperator.EndsWith] = Icons.Material.Filled.AlignHorizontalRight,
+        [ODataOperator.NotEndsWith] = Icons.Material.Filled.AlignHorizontalRight,
+        [ODataOperator.GreaterThan] = Icons.Material.Filled.ChevronRight,
+        [ODataOperator.GreaterThanOrEqual] = Icons.Material.Filled.KeyboardDoubleArrowRight,
+        [ODataOperator.LessThan] = Icons.Material.Filled.ChevronLeft,
+        [ODataOperator.LessThanOrEqual] = Icons.Material.Filled.KeyboardDoubleArrowLeft,
+        [ODataOperator.In] = Icons.Material.Filled.Checklist,
+        [ODataOperator.NotIn] = Icons.Material.Filled.PlaylistRemove,
+        [ODataOperator.IsEmpty] = Icons.Material.Filled.CheckBoxOutlineBlank,
+        [ODataOperator.IsNotEmpty] = Icons.Material.Filled.CheckBox,
+    };
+
+    // Material has no "does not start / end with" icon: those reuse the icon with a slash drawn over it (main.css).
+    private static string IconClass(ODataOperator op) =>
+        op is ODataOperator.NotStartsWith or ODataOperator.NotEndsWith ? "filter-operator-glyph not" : "filter-operator-glyph";
+
+    // An operator with no icon of its own (for example Contains on a choice filter) still shows something.
+    internal static string IconFor(ODataOperator op) =>
+        OperatorIcons.TryGetValue(op, out var icon) ? icon : Icons.Material.Filled.FilterAlt;
 }

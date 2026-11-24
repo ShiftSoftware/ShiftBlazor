@@ -121,10 +121,7 @@ public class FilterOperatorTests : ShiftBlazorTestContext
         var cut = Render<FilterPanelFixture>();
         Assert.False(FilterOf(cut, "StringType").IsOperatorChanged);
 
-        UiOf(cut, "StringType").Find("div[style*='cursor:pointer']").Click();
-        cut.WaitForElements(".mud-menu-item")
-            .Single(x => x.TextContent.Trim() == ODataOperator.Contains.Describe())
-            .Click();
+        PickOperator(cut, "StringType", ODataOperator.Contains);
 
         cut.WaitForAssertion(() => Assert.True(FilterOf(cut, "StringType").IsOperatorChanged));
 
@@ -139,7 +136,7 @@ public class FilterOperatorTests : ShiftBlazorTestContext
         var cut = Render<FilterPanelFixture>();
 
         var ui = cut.FindComponents<BooleanFilterUI>().Single();
-        Assert.Empty(ui.FindAll("div[style*='cursor:pointer']"));
+        Assert.Empty(ui.FindAll(OperatorButton));
     }
 
     [Theory]
@@ -154,16 +151,30 @@ public class FilterOperatorTests : ShiftBlazorTestContext
         Assert.NotEmpty(UiOf(cut, field).FindAll("input"));
 
         // Pick "Is empty" the way a user does: open the menu and click it.
-        UiOf(cut, field).Find("div[style*='cursor:pointer']").Click();
-        cut.WaitForElements(".mud-menu-item")
-            .Single(x => x.TextContent.Trim() == ODataOperator.IsEmpty.Describe())
-            .Click();
+        PickOperator(cut, field, ODataOperator.IsEmpty);
 
         cut.WaitForAssertion(() =>
         {
             Assert.Equal(ODataOperator.IsEmpty, FilterOf(cut, field).Operator);
             Assert.Empty(UiOf(cut, field).FindAll("input"));
+            // The field says what it filters on instead of going blank.
+            Assert.Equal(ODataOperator.IsEmpty.Describe(), UiOf(cut, field).Find(".filter-no-value").TextContent.Trim());
         });
+    }
+
+    [Fact]
+    public void Yes_or_no_filter_shows_yes_and_no()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        foreach (var (value, text) in new[] { (true, "Yes"), (false, "No") })
+        {
+            FilterOf(cut, "BoolType").Value = value;
+            cut.Render();
+
+            cut.WaitForAssertion(() =>
+                Assert.Equal(text, cut.FindComponents<BooleanFilterUI>().Single().Find("input").GetAttribute("value")));
+        }
     }
 
     [Fact]
@@ -187,16 +198,78 @@ public class FilterOperatorTests : ShiftBlazorTestContext
     private static IRenderedComponent<FilterUIBase> UiOf(IRenderedComponent<FilterPanelFixture> cut, string field) =>
         cut.FindComponents<FilterUIBase>().Single(x => x.Instance.Filter.Field == field);
 
-    /// <summary>
-    /// Opens the filter's operator menu and reads the operator names in it, in order.
-    /// This is the only part tied to today's markup; the redesign replaces it with the new picker.
-    /// </summary>
+    [Fact]
+    public void Changed_operator_is_highlighted_until_reset()
+    {
+        var cut = Render<FilterPanelFixture>();
+        Assert.DoesNotContain("changed", UiOf(cut, "StringType").Find(OperatorButton).ClassList);
+
+        PickOperator(cut, "StringType", ODataOperator.Contains);
+        cut.WaitForAssertion(() => Assert.Contains("changed", UiOf(cut, "StringType").Find(OperatorButton).ClassList));
+
+        FilterOf(cut, "StringType").Reset();
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.DoesNotContain("changed", UiOf(cut, "StringType").Find(OperatorButton).ClassList));
+    }
+
+    [Fact]
+    public void Menu_marks_the_default_and_the_current_operator()
+    {
+        var cut = Render<FilterPanelFixture>();
+        PickOperator(cut, "StringType", ODataOperator.Contains);
+
+        UiOf(cut, "StringType").Find(OperatorButton).Click();
+        var items = cut.WaitForElements(".filter-operator-item");
+
+        var withHint = Assert.Single(items, x => x.QuerySelector(".filter-operator-hint") != null);
+        Assert.Equal(ODataOperator.Equal.Describe(), NameOf(withHint));
+
+        var current = Assert.Single(items, x => x.ClassList.Contains("on"));
+        Assert.Equal(ODataOperator.Contains.Describe(), NameOf(current));
+    }
+
+    [Fact]
+    public void Operator_button_says_the_operator_in_words()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        Assert.Equal($"Text: {ODataOperator.Equal.Describe()}", UiOf(cut, "StringType").Find(OperatorButton).GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void Every_operator_a_filter_can_offer_has_its_own_icon()
+    {
+        FilterModelBase[] models =
+        [
+            new StringFilterModel(), new StringFilterModel { CanPickFromList = true }, new StringFilterModel { AutocompleteOptions = new() },
+            new NumericFilterModel(), new DateFilterModel(), new EnumFilterModel(),
+        ];
+
+        foreach (var op in models.SelectMany(x => x.AvailableOperators).Distinct())
+            Assert.NotEqual(MudBlazor.Icons.Material.Filled.FilterAlt, FilterOperatorPicker.IconFor(op));
+    }
+
+    // The only parts tied to the picker's markup. If the picker's look changes again, update these, not the lists above.
+    private const string OperatorButton = "button.filter-operator-button";
+
+    private static string NameOf(AngleSharp.Dom.IElement item) =>
+        item.QuerySelector(".filter-operator-name")!.TextContent.Trim();
+
+    /// <summary>Opens the filter's operator menu and reads the operator names in it, in order.</summary>
     private static List<string> OfferedOperators(IRenderedComponent<FilterPanelFixture> cut, string field)
     {
-        UiOf(cut, field).Find("div[style*='cursor:pointer']").Click();
+        UiOf(cut, field).Find(OperatorButton).Click();
 
-        return cut.WaitForElements(".mud-menu-item")
-            .Select(x => x.TextContent.Trim())
-            .ToList();
+        return cut.WaitForElements(".filter-operator-item").Select(NameOf).ToList();
+    }
+
+    /// <summary>Picks an operator the way a user does: open the menu and click it.</summary>
+    private static void PickOperator(IRenderedComponent<FilterPanelFixture> cut, string field, ODataOperator op)
+    {
+        UiOf(cut, field).Find(OperatorButton).Click();
+
+        cut.WaitForElements(".filter-operator-item")
+            .Single(x => NameOf(x) == op.Describe())
+            .Click();
     }
 }
