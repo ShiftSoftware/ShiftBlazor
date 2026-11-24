@@ -6,7 +6,9 @@
     TODO:
     Use TextField instead of DatePicker as base input
 *@
-<MudField Class="@("custom-date-range-picker " + ClassName)"
+<MudField Class="@($"custom-date-range-picker {ClassName} {FieldClass}")"
+          Variant="Variant.Outlined"
+          Margin="Margin.Dense"
           Adornment="Adornment.End"
           AdornmentIcon="@Icons.Material.Filled.FilterAlt"
           InnerPadding="false"

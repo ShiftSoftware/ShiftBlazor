@@ -654,6 +654,140 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
 
 /* =============== Filter operator picker End =============== */
 
+/* =============== Filter field (A compact) =============== */
+/* Each filter is one MudBlazor outlined field, 28 px high. The label sits inside the box while the field is empty
+   and moves into the top border once the box shows something ("filled", set in FilterUIBase) or has focus.
+   The sizes are variables so they can follow the app's density setting later. */
+
+.filter-field {
+    --filter-field-height: 28px;
+    --filter-field-font-size: 12px;
+    --filter-field-label-size: 11.5px;
+    --filter-field-label-start: 32px;   /* inside: just after the operator icon */
+    --filter-field-background: var(--mud-palette-surface);
+}
+
+.mud-input-control.filter-field,
+.filter-field .mud-input-control.mud-input-control-margin-dense {
+    margin: 6px 0 0;
+}
+
+.filter-field .mud-input.mud-input-outlined {
+    height: var(--filter-field-height);
+    font-size: var(--filter-field-font-size);
+    background: var(--filter-field-background);
+    border-radius: var(--mud-default-borderradius);
+}
+
+/* Doubled class: MudBlazor pads this slot from ".mud-input-control.mud-field .mud-input-slot.mud-input-slot-nopadding.mud-input-root-outlined". */
+.filter-field.filter-field .mud-input.mud-input-outlined > .mud-input-slot.mud-input-root.mud-input-root-outlined {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0 2px;
+    font-size: inherit;
+}
+
+/* The inputs inside the box. They take the free width, so a clear button sits at the box's end. */
+.filter-field .mud-input-outlined .mud-input-input-control,
+.filter-field .mud-input-outlined .mud-select,
+.filter-field .mud-input-outlined .shift-autocomplete {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.filter-field .mud-input-outlined .mud-input-input-control,
+.filter-field .mud-input-outlined .mud-input-input-control .mud-input {
+    height: calc(var(--filter-field-height) - 2px);
+}
+
+.filter-field .mud-input-outlined input.mud-input-slot,
+.filter-field .mud-input-outlined .mud-select-input {
+    height: calc(var(--filter-field-height) - 2px);
+    padding: 0 6px;
+    font-size: var(--filter-field-font-size);
+    line-height: calc(var(--filter-field-height) - 2px);
+}
+
+.filter-field .mud-input-outlined .mud-input-adornment .mud-icon-button {
+    padding: 2px;
+}
+
+.filter-field .mud-input-outlined .mud-input-adornment .mud-icon-root,
+.filter-field .mud-input-outlined .mud-input-adornment .mud-icon-button .mud-icon-root {
+    font-size: 16px;
+}
+
+/* The operator: a little smaller than in a roomy field. */
+.filter-field .filter-operator-button {
+    min-width: 24px;
+    height: 22px;
+    margin-inline-start: 2px;
+    padding: 0 2px;
+}
+
+.filter-field .filter-operator-button .mud-icon-root {
+    font-size: 15px;
+}
+
+.filter-field .filter-no-value {
+    padding: 0 6px;
+    font-size: var(--filter-field-font-size);
+}
+
+/* The label, inside the box. MudBlazor moves it with a transform; here it moves with top/inset so it works the same
+   right to left. The border's notch (legend) is not used: the label covers the line with the box's background. */
+.filter-field.filter-field label.mud-input-label.mud-input-label-outlined {
+    top: 50%;
+    inset-inline-start: var(--filter-field-label-start);
+    inset-inline-end: auto;
+    max-width: calc(100% - var(--filter-field-label-start) - 28px);
+    padding: 0;
+    /* !important: MudBlazor positions this label with transforms on long selectors (".mud-shrink ~ label..."),
+       and this file loads before MudBlazor's, so a matching selector alone would lose. */
+    transform: translateY(-50%) !important;
+    font-size: var(--filter-field-label-size);
+    line-height: 14px;
+    color: var(--mud-palette-text-primary);   /* the field's name, so readable; MudSelect's own label is paler */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transition: top .15s, inset-inline-start .15s, font-size .15s, color .15s;
+}
+
+.filter-field .mud-input-outlined-border legend {
+    display: none;
+}
+
+/* In the border: the top half shows the panel behind it, the bottom half hides the border line. */
+.filter-field.filter-field.filled label.mud-input-label.mud-input-label-outlined,
+.filter-field.filter-field:focus-within label.mud-input-label.mud-input-label-outlined {
+    top: 0;
+    inset-inline-start: 6px;
+    max-width: calc(100% - 12px);
+    padding: 0 3px;
+    font-size: 10.5px;
+    line-height: 12px;
+    background: linear-gradient(to bottom, transparent calc(50% - 1px), var(--filter-field-background) calc(50% - 1px));
+}
+
+.filter-field.filter-field:focus-within label.mud-input-label.mud-input-label-outlined {
+    color: var(--mud-palette-primary);
+}
+
+/* Yes / No has no operator: its value and its label start at the edge. */
+.booleanui-filter.filter-field.filter-field .mud-input.mud-input-outlined > .mud-input-slot.mud-input-root.mud-input-root-outlined {
+    padding-inline-start: 8px;
+}
+
+.booleanui-filter.filter-field label.mud-input-label.mud-input-label-outlined {
+    --filter-field-label-start: 8px;
+}
+
+/* =============== Filter field (A compact) End =============== */
+
 .mud-divider-vertical.shift-vertical-divider {
     height: 60%;
     align-self: center;

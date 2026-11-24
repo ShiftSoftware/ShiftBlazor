@@ -3,8 +3,8 @@
 @inherits FilterUIBase
 
 <div style="width: 100%;" class="@ClassName">
-	<MudField Label="@Label" InnerPadding="false" Disabled="@(ParentDisabled || Filter.AllowedOperators is { Count: 0 })">
-		<MudStack Row>
+	<MudField Label="@Label" InnerPadding="false" Variant="Variant.Outlined" Margin="Margin.Dense" Class="@FieldClass" Disabled="@(ParentDisabled || Filter.AllowedOperators is { Count: 0 })">
+		<MudStack Row Spacing="0" AlignItems="AlignItems.Center">
 			@if (Filter.AllowedOperators is { } operators)
 			{
 				@* Protected (PII) field: the picker offers only the allowed operators, and is a lock when there is one or none. *@

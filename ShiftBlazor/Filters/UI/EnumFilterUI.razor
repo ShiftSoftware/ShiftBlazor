@@ -4,8 +4,8 @@
 
 <div style="width: 100%;" class="@ClassName">
 
-	<MudField Label="@Label" InnerPadding="false" Disabled="ParentDisabled">
-		<MudStack Row>
+	<MudField Label="@Label" InnerPadding="false" Variant="Variant.Outlined" Margin="Margin.Dense" Class="@FieldClass" Disabled="ParentDisabled">
+		<MudStack Row Spacing="0" AlignItems="AlignItems.Center">
 			<FilterOperatorPicker Filter="Filter" OperatorChanged="_OperatorChanged" Disabled="ParentDisabled" />
 
 			@if (Filter.Operator != ODataOperator.IsEmpty && Filter.Operator != ODataOperator.IsNotEmpty)
