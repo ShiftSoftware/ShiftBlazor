@@ -818,7 +818,9 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     top: 50%;
     inset-inline-start: var(--filter-field-label-start);
     inset-inline-end: auto;
-    max-width: calc(100% - var(--filter-field-label-start) - 28px);
+    /* !important: a MudBlazor rule sets 133% here, so a long name ran past the box (and under the ▾) instead of ending
+       in "...". Leave room for the end button. */
+    max-width: calc(100% - var(--filter-field-label-start) - var(--filter-field-end-size, 22px) - 6px) !important;
     padding: 0;
     /* !important: MudBlazor positions this label with transforms on long selectors (".mud-shrink ~ label..."). */
     transform: translateY(-50%) !important;
@@ -841,7 +843,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
 .filter-field.filter-field:focus-within label.mud-input-label.mud-input-label-outlined {
     top: 1px;
     inset-inline-start: 6px;
-    max-width: calc(100% - 12px);
+    max-width: calc(100% - 12px) !important;
     padding: 0 3px;
     font-size: 10.5px;
     line-height: 12px;
