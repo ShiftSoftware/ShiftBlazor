@@ -916,6 +916,59 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     font-weight: 500;
 }
 
+/* Lookup filters (Company, Branch...): the same chips, in line before the search box and clickable (they open the list
+   of picked values, as the count chip did). */
+.filter-chips-menu.mud-menu {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 65%;
+}
+
+/* The chips and the search box share the one line (otherwise the box wraps under the chips). */
+.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-menu) {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-menu) > :not(.filter-chips-menu) {
+    flex: 1 1 0;
+    min-width: 24px;
+}
+
+.filter-chips.filter-chips-inline {
+    position: static;
+    pointer-events: auto;
+    cursor: pointer;
+    min-width: 0;
+    margin-inline-end: 4px;
+}
+
+/* Lookup filters that show every pick as a chip (a page can turn grouping off, GroupSelectedValues = false): the box
+   grows a line per row of chips, as it did before, instead of the chips spilling out of the 28 px box. Compact chips. */
+.filter-field .mud-input.mud-input-outlined:has(.mud-chip-container) {
+    height: auto;
+    min-height: var(--filter-field-height);
+}
+
+.filter-field .shift-autocomplete .mud-chip.mud-chip-size-small {
+    height: 18px;
+    margin: 2px 3px 2px 0;
+    padding-inline: 6px 2px;
+    border-radius: 12px;
+    font-size: 10.5px;
+}
+
+.filter-field .shift-autocomplete .mud-chip-close-button {
+    padding: 0;
+    margin-inline-start: 2px;
+}
+
+.filter-field .shift-autocomplete .mud-chip-close-button .mud-icon-root {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+}
+
 /* The field name at the top of a choice or yes/no list. MudSelect also renders its items next to the field (to know
    them before the list opens), so the title is shown only inside the open list. */
 .filter-menu-title {

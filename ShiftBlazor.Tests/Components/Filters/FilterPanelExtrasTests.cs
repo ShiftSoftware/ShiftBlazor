@@ -58,6 +58,24 @@ public class FilterPanelExtrasTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public async Task Yes_or_no_list_opens_under_the_box_from_its_start_edge()
+    {
+        var cut = Render<FilterPanelFixture>();
+        var select = UiOf(cut, "BoolType").FindComponent<MudSelectExtended<bool?>>();
+
+        await cut.InvokeAsync(select.Instance.OpenMenu);
+
+        // It used to be anchored at the box's middle, so the list started there and ran off the right of the screen.
+        cut.WaitForAssertion(() =>
+        {
+            var list = cut.Find(".mud-popover-open.filter-menu");
+            Assert.Contains("mud-popover-anchor-bottom-left", list.ClassList);
+            Assert.Contains("mud-popover-top-left", list.ClassList);
+            Assert.Equal(2, list.QuerySelectorAll(".mud-list-item").Length);   // still Yes and No
+        });
+    }
+
+    [Fact]
     public void Removable_filter_gets_the_compact_remove_button_and_it_still_removes_the_filter()
     {
         var cut = Render<FilterPanelFixture>();

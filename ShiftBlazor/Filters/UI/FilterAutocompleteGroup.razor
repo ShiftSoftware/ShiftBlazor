@@ -1,0 +1,43 @@
+@using ShiftSoftware.ShiftBlazor.Components.ShiftAutocomplete
+@typeparam T where T : ShiftEntityDTOBase
+
+@*
+    The picked values of a lookup filter (Company, Branch...) as "first value" and "+N", as in the prototype.
+    The same menu as ShiftAutocomplete's own count chip opens behind it: every picked value, each with its ×.
+*@
+<MudMenu MaxHeight="@Group.ShiftAutocomplete.MaxHeight" Open="Group.IsOpen" OpenChanged="OpenChanged" Class="filter-chips-menu">
+    <ActivatorContent>
+        <div @onclick="context.ToggleAsync" class="filter-chips filter-chips-inline" title="@AllTexts">
+            <span class="filter-chip">@First</span>
+            @if (Group.SelectedValues.Count > 1)
+            {
+                <span class="filter-chip more" dir="ltr">+@(Group.SelectedValues.Count - 1)</span>
+            }
+        </div>
+    </ActivatorContent>
+    <ChildContent>
+        <MudStack Spacing="1">
+            @Group.Content
+        </MudStack>
+    </ChildContent>
+</MudMenu>
+
+@code {
+    [Parameter, EditorRequired]
+    public SelectedValuesGroupContext<T> Group { get; set; } = default!;
+
+    // A restored value has only its ID until its name has loaded.
+    private static string TextOf(ShiftEntitySelectDTO x) => string.IsNullOrWhiteSpace(x.Text) ? "…" : x.Text;
+
+    private string First => Group.SelectedValues.Count > 0 ? TextOf(Group.SelectedValues[0]) : string.Empty;
+
+    private string AllTexts => string.Join(", ", Group.SelectedValues.Select(TextOf));
+
+    private void OpenChanged(bool open)
+    {
+        if (open)
+            Group.Open();
+        else
+            Group.Close();
+    }
+}

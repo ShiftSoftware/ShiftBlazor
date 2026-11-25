@@ -94,6 +94,10 @@
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.Clearable)] = true;
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.Underline)] = false;
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.GroupSelectedValues)] = true;
+			// Show the picked values as "first" and "+N" (same menu behind it) instead of only their count.
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.SelectedValuesGroupTemplate)] =
+				typeof(StringFilterUI).GetMethod(nameof(GroupTemplate), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+					.MakeGenericMethod(stringFilter.DtoType).Invoke(null, null)!;
 
 			if (stringFilter.AutocompleteOptions?.AdditionalParameters is not null)
 			{
@@ -161,6 +165,15 @@
 
 		base.OperatorChanged(oDataOperator);
 	}
+
+	// The autocomplete's type is only known at run time (the filter's DTO), hence the generic method above.
+	private static RenderFragment<Components.ShiftAutocomplete.SelectedValuesGroupContext<T>> GroupTemplate<T>() where T : ShiftEntityDTOBase =>
+		group => builder =>
+		{
+			builder.OpenComponent<FilterAutocompleteGroup<T>>(0);
+			builder.AddAttribute(1, nameof(FilterAutocompleteGroup<T>.Group), group);
+			builder.CloseComponent();
+		};
 
 	private bool IsMultiSelectOperator(ODataOperator oDataOperator)
 	{
