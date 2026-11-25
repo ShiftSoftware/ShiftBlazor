@@ -2,7 +2,7 @@
 
 @* Yes / No, as in the approved prototype; clearing it (the ✕) means "any". *@
 <MudSelectExtended T="bool?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Clearable AnchorOrigin="Origin.BottomCenter"
-                   Variant="Variant.Outlined" Margin="Margin.Dense"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" PopoverClass="filter-menu"
                    ToStringFunc="ToText" Class="@($"{ClassName} {FieldClass}")">
 	<MudSelectItem T="bool?" Value="true">@ToText(true)</MudSelectItem>
 	<MudSelectItem T="bool?" Value="false">@ToText(false)</MudSelectItem>

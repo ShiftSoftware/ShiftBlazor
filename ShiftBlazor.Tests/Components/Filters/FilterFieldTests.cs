@@ -1,4 +1,5 @@
 using RichardSzalay.MockHttp;
+using ShiftBlazor.Tests.Shared.DTOs;
 using ShiftSoftware.ShiftBlazor.Enums;
 using ShiftSoftware.ShiftBlazor.Filters.Models;
 using ShiftSoftware.ShiftBlazor.Filters.UI;
@@ -128,6 +129,59 @@ public class FilterFieldTests : ShiftBlazorTestContext
         var cut = Render<FilterPanelFixture>();
 
         Assert.Empty(UiOf(cut, "IntType").FindAll(".mud-input-numeric-spin"));
+    }
+
+    [Fact]
+    public void Choice_filter_without_a_value_shows_no_chips()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        Assert.Empty(UiOf(cut, "EnumType").FindAll(".filter-chip"));
+    }
+
+    [Fact]
+    public void Choice_filter_with_one_value_shows_it_as_a_chip()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        FilterOf(cut, "EnumType").Value = new List<object> { TestItemEnum.enum2 };
+        cut.Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            var chip = Assert.Single(UiOf(cut, "EnumType").FindAll(".filter-chip"));
+            Assert.Equal(TestItemEnum.enum2.Describe(), chip.TextContent.Trim());
+        });
+    }
+
+    [Fact]
+    public void Choice_filter_with_several_values_shows_the_first_and_plus_the_rest()
+    {
+        var cut = Render<FilterPanelFixture>();
+        var picked = new List<object> { TestItemEnum.enum1, TestItemEnum.enum2, TestItemEnum.enum3 };
+
+        FilterOf(cut, "EnumType").Value = picked;
+        cut.Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            var chips = UiOf(cut, "EnumType").FindAll(".filter-chip");
+            Assert.Equal([TestItemEnum.enum1.Describe(), "+2"], chips.Select(x => x.TextContent.Trim()));
+            Assert.Contains("more", chips[1].ClassList);
+            // The chips are only a picture: screen readers read the select, which still holds every value.
+            Assert.Equal("true", UiOf(cut, "EnumType").Find(".filter-chips").GetAttribute("aria-hidden"));
+        });
+        Assert.Equal(picked, FilterOf(cut, "EnumType").Value);
+    }
+
+    [Fact]
+    public void Operator_menu_uses_the_dense_menu_class()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        UiOf(cut, "StringType").Find("button.filter-operator-button").Click();
+
+        Assert.NotEmpty(cut.WaitForElements(".mud-popover.filter-menu .filter-operator-item"));
     }
 
     private static FilterModelBase FilterOf(IRenderedComponent<FilterPanelFixture> cut, string field) =>

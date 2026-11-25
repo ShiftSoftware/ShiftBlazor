@@ -861,6 +861,125 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     --filter-field-label-start: 7px;
 }
 
+/* Choice fields: the first picked value as a chip, then "+N", drawn over the select's own text. The select still
+   does all the work (clicks, keys, screen readers); the chips are a picture on top (pointer-events: none). */
+.filter-field .filter-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+}
+
+.filter-field .filter-choice > .mud-select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.filter-field .filter-choice:has(.filter-chips) input.mud-input-slot {
+    color: transparent;
+}
+
+.filter-chips {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 6px;
+    inset-inline-end: calc(var(--filter-field-end-size, 22px) + 6px);   /* room for the clear button */
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.filter-chip {
+    display: inline-block;   /* not flex, so a long value ends in "..." instead of being cut */
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 12px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-primary);
+    font-size: 10.5px;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-chip.more {
+    flex: none;
+    background: rgba(var(--mud-palette-primary-rgb), .12);
+    color: var(--mud-palette-primary);
+    font-weight: 500;
+}
+
+/* Dense menus (the operator menu, and the choice and yes/no dropdowns, tagged PopoverClass="filter-menu").
+   Only on screens with a mouse and room, as in the prototype: phones and touch keep MudBlazor's roomy rows. */
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+    .mud-popover.filter-menu:has(.filter-operator-menu) {
+        min-width: 220px;
+    }
+
+    .mud-popover.filter-menu .mud-list {
+        padding: 4px 0;
+    }
+
+    .mud-popover.filter-menu .filter-operator-title {
+        margin: 4px 12px 2px;
+        font-size: 10.5px;
+    }
+
+    .mud-popover.filter-menu .mud-list-item,
+    .mud-popover.filter-menu .mud-menu-item {
+        min-height: 0;
+        padding: 5px 12px;
+        gap: 10px;
+    }
+
+    .mud-popover.filter-menu .mud-list-item-text,
+    .mud-popover.filter-menu .mud-menu-item-text,
+    .mud-popover.filter-menu .mud-list-item-text .mud-typography {
+        margin: 0;
+        font-size: 13px;
+        line-height: 19px;
+    }
+
+    .mud-popover.filter-menu .filter-operator-item .mud-menu-item-text {
+        gap: 10px;
+    }
+
+    .mud-popover.filter-menu .filter-operator-icon {
+        width: 22px;
+    }
+
+    .mud-popover.filter-menu .filter-operator-icon .mud-icon-root,
+    .mud-popover.filter-menu .filter-operator-check {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    /* The checkbox: MudBlazor's 24 px icon draws an 18 px box (the prototype's size); the -3 px margin keeps the row
+       29 px high. */
+    .mud-popover.filter-menu .mud-list-item-icon {
+        min-width: 0;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        display: grid;
+        place-items: center;
+    }
+
+    .mud-popover.filter-menu .mud-list-item-icon .mud-icon-root {
+        width: 24px;
+        height: 24px;
+        margin: -3px;
+    }
+}
+
 /* Phones: 40 px fields, bigger buttons and text, as in the prototype. */
 @media (max-width: 600px) {
     .filter-field {

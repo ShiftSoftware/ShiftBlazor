@@ -10,26 +10,44 @@
 
 			@if (Filter.Operator != ODataOperator.IsEmpty && Filter.Operator != ODataOperator.IsNotEmpty)
 			{
-				<MudSelectExtended T="object"
-								   MultiSelection
-								   SelectedValues="Value"
-								   SelectedValuesChanged="ValueChanged"
-								   Underline="false"
-								   ToStringFunc="x => (x as Enum)?.Describe()"
-								   FullWidth
-								   Clearable >
-					@if (Filter is EnumFilterModel enumFilter && enumFilter.ChildContent != null)
-					{
-						@enumFilter.ChildContent
-					}
-					else if (EnumTypeToUse != null)
-					{
-						@foreach (var item in Enum.GetValues(EnumTypeToUse))
+				@*
+					The select works as before. On top of its text, the picked values are drawn as the prototype's chips:
+					the first one, then "+N". The chips are only a picture (no clicks, hidden from screen readers, which
+					still read the select's full text); hovering shows every picked value.
+				*@
+				<MudTooltip Text="@string.Join(", ", PickedTexts)" Disabled="@(PickedTexts.Count < 2)" RootClass="filter-choice" ShowOnFocus="false">
+					<MudSelectExtended T="object"
+									   MultiSelection
+									   SelectedValues="Value"
+									   SelectedValuesChanged="ValueChanged"
+									   Underline="false"
+									   ToStringFunc="ToText"
+									   FullWidth
+									   PopoverClass="filter-menu"
+									   Clearable >
+						@if (Filter is EnumFilterModel enumFilter && enumFilter.ChildContent != null)
 						{
-							<MudSelectItem Value="@item">@(item is Enum _enum ? _enum.Describe() : item)</MudSelectItem>
+							@enumFilter.ChildContent
 						}
+						else if (EnumTypeToUse != null)
+						{
+							@foreach (var item in Enum.GetValues(EnumTypeToUse))
+							{
+								<MudSelectItem Value="@item">@(item is Enum _enum ? _enum.Describe() : item)</MudSelectItem>
+							}
+						}
+					</MudSelectExtended>
+					@if (PickedTexts.Count > 0)
+					{
+						<span class="filter-chips" aria-hidden="true">
+							<span class="filter-chip">@PickedTexts[0]</span>
+							@if (PickedTexts.Count > 1)
+							{
+								<span class="filter-chip more" dir="ltr">+@(PickedTexts.Count - 1)</span>
+							}
+						</span>
 					}
-				</MudSelectExtended>
+				</MudTooltip>
 			}
 			else
 			{
@@ -49,6 +67,11 @@
 	private Type? EnumTypeToUse;
 
 	private IReadOnlyCollection<object>? Value => (Filter.Value as IEnumerable)?.Cast<object>().ToList();
+
+	/// <summary>The same text the select shows for each picked value (it was ToStringFunc's lambda before).</summary>
+	private static string? ToText(object? value) => (value as Enum)?.Describe();
+
+	private List<string> PickedTexts => Value?.Select(x => ToText(x) ?? x?.ToString() ?? string.Empty).ToList() ?? [];
 	private bool HasNoValue => Filter.Operator == ODataOperator.IsEmpty || Filter.Operator == ODataOperator.IsNotEmpty;
 
 	private void _OperatorChanged(ODataOperator oDataOperator)
