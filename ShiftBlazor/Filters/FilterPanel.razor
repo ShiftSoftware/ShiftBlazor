@@ -1,7 +1,13 @@
 ﻿@using ShiftSoftware.ShiftBlazor.Filters.Models
 @using ShiftSoftware.ShiftBlazor.Filters.UI
 
-<form @onsubmit="SetFilterAndReload">
+<form @onsubmit="SetFilterAndReload" class="filter-panel">
+
+    @* A thin bar across the top of the panel while the list reloads (the fields are faded meanwhile, see main.css). *@
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate Color="Color.Primary" Class="filter-panel-progress" />
+    }
 
     @if (Parent?.Filters != null)
     {
@@ -55,7 +61,7 @@
                                     }
                                     else
                                     {
-                                        <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="@(() => RemoveFilterComponent(id))" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Class="filter-remove" aria-label="@($"Remove {filter.UIOptions.Label ?? filter.Field}")" OnClick="@(() => RemoveFilterComponent(id))" />
                                     }
                                 </MudStack>
                             </MudItem>

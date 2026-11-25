@@ -916,6 +916,57 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     font-weight: 500;
 }
 
+/* The field name at the top of a choice or yes/no list. MudSelect also renders its items next to the field (to know
+   them before the list opens), so the title is shown only inside the open list. */
+.filter-menu-title {
+    display: none;
+}
+
+.mud-popover .filter-menu-title {
+    display: block;
+}
+
+/* "No access" (a protected field this user cannot search) reads as written, not lower-cased like "is empty". */
+.filter-field .filter-no-access {
+    text-transform: none;
+}
+
+/* While the list reloads, and for a field with no access, the box is faded (MudBlazor marks it disabled). */
+.filter-field .mud-input.mud-input-outlined.mud-disabled {
+    opacity: .55;
+}
+
+/* The remove button of a filter added from a column: 28 px, the height of the box next to it. */
+.filter-remove.mud-icon-button {
+    flex: none;
+    width: var(--filter-field-height, 28px);
+    height: var(--filter-field-height, 28px);
+    padding: 0;
+}
+
+.filter-remove.mud-icon-button .mud-icon-root {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+}
+
+/* A thin bar across the top of the panel while the list reloads. The panel's padding is 8 px (pa-2 in ShiftList). */
+.filter-panel {
+    position: relative;
+}
+
+/* MudBlazor gives the bar width: 100% and a 4 px height (".mud-progress-linear.horizontal.mud-progress-linear-small");
+   both are replaced so it spans the panel edge to edge at the prototype's 3 px. */
+.filter-panel > .filter-panel-progress.mud-progress-linear.horizontal {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    right: -8px;
+    width: auto;
+    height: 3px;
+    z-index: 2;
+}
+
 /* Dense menus (the operator menu, and the choice and yes/no dropdowns, tagged PopoverClass="filter-menu").
    Only on screens with a mouse and room, as in the prototype: phones and touch keep MudBlazor's roomy rows. */
 @media (min-width: 601px) and (hover: hover) and (pointer: fine) {

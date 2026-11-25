@@ -11,7 +11,7 @@
 *@
 @if (Operators.Count <= 1)
 {
-    <MudTooltip Text="@(Operators.Count == 1 ? Filter.Operator.Describe() : null)" Disabled="@(Operators.Count == 0)">
+    <MudTooltip Text="@(Operators.Count == 1 ? Filter.Operator.Describe() : null)" Disabled="@(Operators.Count == 0)" Placement="Placement.Top">
         <span class="filter-operator-button locked" aria-label="@AriaLabel">
             <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
         </span>
@@ -21,7 +21,8 @@ else
 {
     <MudMenu Class="filter-operator" Disabled="Disabled" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" ListClass="filter-operator-menu" PopoverClass="filter-menu">
         <ActivatorContent>
-            <MudTooltip Text="@Filter.Operator.Describe()">
+            @* Above the button, as in the prototype: the menu opens below, so the tooltip never covers it. *@
+            <MudTooltip Text="@Filter.Operator.Describe()" Placement="Placement.Top">
                 <button type="button"
                         class="@($"filter-operator-button{(Filter.IsOperatorChanged ? " changed" : "")}")"
                         aria-haspopup="menu"

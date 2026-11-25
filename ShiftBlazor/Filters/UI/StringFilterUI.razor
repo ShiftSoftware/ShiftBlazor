@@ -9,8 +9,16 @@
 			{
 				@* Protected (PII) field: the picker offers only the allowed operators, and is a lock when there is one or none. *@
 				<FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
-				<MudTextField T="string" Value="(string?)Filter.Value" ValueChanged="ValueChanged" Clearable Underline="false"
-				              Disabled="@(ParentDisabled || operators.Count == 0)" />
+				@if (operators.Count == 0 && !Filter.HasValue())
+				{
+					@* No access: the filter is never sent (StringFilterModel), so say so instead of showing an empty, disabled box. *@
+					<span class="filter-no-value filter-no-access">No access</span>
+				}
+				else
+				{
+					<MudTextField T="string" Value="(string?)Filter.Value" ValueChanged="ValueChanged" Clearable Underline="false"
+					              Disabled="@(ParentDisabled || operators.Count == 0)" />
+				}
 			}
 			else if (Filter is StringFilterModel stringFilter && stringFilter.AutocompleteOptions != null)
 			{

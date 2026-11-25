@@ -15,7 +15,7 @@
 					the first one, then "+N". The chips are only a picture (no clicks, hidden from screen readers, which
 					still read the select's full text); hovering shows every picked value.
 				*@
-				<MudTooltip Text="@string.Join(", ", PickedTexts)" Disabled="@(PickedTexts.Count < 2)" RootClass="filter-choice" ShowOnFocus="false">
+				<MudTooltip Text="@string.Join(", ", PickedTexts)" Disabled="@(PickedTexts.Count < 2)" RootClass="filter-choice" ShowOnFocus="false" Placement="Placement.Top">
 					<MudSelectExtended T="object"
 									   MultiSelection
 									   SelectedValues="Value"
@@ -25,6 +25,7 @@
 									   FullWidth
 									   PopoverClass="filter-menu"
 									   Clearable >
+						<div class="filter-operator-title filter-menu-title">@Label</div>
 						@if (Filter is EnumFilterModel enumFilter && enumFilter.ChildContent != null)
 						{
 							@enumFilter.ChildContent

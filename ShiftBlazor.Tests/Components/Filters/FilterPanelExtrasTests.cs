@@ -1,0 +1,102 @@
+using System.Net;
+using System.Text;
+using MudBlazor;
+using RichardSzalay.MockHttp;
+using ShiftBlazor.Tests.Shared.DTOs;
+using ShiftSoftware.ShiftBlazor.Filters.Models;
+using ShiftSoftware.ShiftBlazor.Filters.UI;
+
+namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters;
+
+/// <summary>
+/// The smaller prototype details around the fields: tooltip placement, the list title, the remove button and the
+/// loading bar. Each must keep what the panel did before (removing, picking, reloading) working the same way.
+/// </summary>
+public class FilterPanelExtrasTests : ShiftBlazorTestContext
+{
+    private readonly TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool holdRequests;
+
+    public FilterPanelExtrasTests()
+    {
+        MockHttp.When(HttpMethod.Get, BaseUrl + "/TestItem").Respond(async _ =>
+        {
+            if (holdRequests)
+                await gate.Task;
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"value\":[],\"@odata.count\":0}", Encoding.UTF8, "application/json"),
+            };
+        });
+    }
+
+    [Fact]
+    public void Operator_tooltips_open_above_so_they_never_cover_the_menu()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        var tooltips = cut.FindComponents<FilterOperatorPicker>().SelectMany(x => x.FindComponents<MudTooltip>()).ToList();
+        Assert.NotEmpty(tooltips);
+        Assert.All(tooltips, x => Assert.Equal(Placement.Top, x.Instance.Placement));
+    }
+
+    [Fact]
+    public async Task Choice_list_shows_its_title_and_still_offers_every_choice()
+    {
+        var cut = Render<FilterPanelFixture>();
+        var select = UiOf(cut, "EnumType").FindComponent<MudSelect<object>>();
+
+        await cut.InvokeAsync(select.Instance.OpenMenu);
+
+        cut.WaitForAssertion(() =>
+        {
+            var title = cut.Find(".mud-popover-open .filter-menu-title");
+            Assert.Equal("Choice", title.TextContent.Trim());
+            Assert.Equal(Enum.GetNames<TestItemEnum>().Length, cut.FindAll(".mud-popover-open .mud-list-item").Count);
+        });
+    }
+
+    [Fact]
+    public void Removable_filter_gets_the_compact_remove_button_and_it_still_removes_the_filter()
+    {
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        Assert.Empty(cut.FindAll("button.filter-remove"));   // filters declared in the page are never removable
+
+        // A filter added at run time (not declared in the page) is the removable kind.
+        var extra = FilterModelBase.CreateFilter(nameof(TestItem.StringType), typeof(string));
+        cut.InvokeAsync(() => list.Filters.Add(extra.Id, extra));
+        cut.Render();
+
+        var remove = cut.WaitForElement("button.filter-remove");
+        Assert.Equal($"Remove {nameof(TestItem.StringType)}", remove.GetAttribute("aria-label"));
+
+        remove.Click();
+
+        cut.WaitForAssertion(() => Assert.False(list.Filters.ContainsKey(extra.Id)));
+    }
+
+    [Fact]
+    public void Loading_bar_shows_only_while_the_list_reloads()
+    {
+        var cut = Render<FilterPanelFixture>();
+        Assert.Empty(cut.FindAll(".filter-panel-progress"));
+
+        holdRequests = true;
+        // Reload the list the way the panel does after a change. (The panel's own <form> sits inside ShiftList's
+        // MudForm; the test's HTML parser drops a nested form, so its Filter button can't be submitted here.)
+        var panel = cut.FindComponent<global::ShiftSoftware.ShiftBlazor.Filters.FilterPanel>();
+        cut.InvokeAsync(() => panel.Instance.ClearFilter(Guid.NewGuid(), immediate: true));
+        panel.Render();   // a click redraws the panel after its handler; a direct call does not
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".filter-panel-progress")));
+
+        gate.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".filter-panel-progress")));
+    }
+
+    private static IRenderedComponent<FilterUIBase> UiOf(IRenderedComponent<FilterPanelFixture> cut, string field) =>
+        cut.FindComponents<FilterUIBase>().Single(x => x.Instance.Filter.Field == field);
+}
