@@ -14,7 +14,8 @@
         @* We cascade these two values for when a list is being used inside a form, so that they don't get disabled by the form *@
         <CascadingValue Name="@FormHelper.ParentReadOnlyName" Value="false">
             <CascadingValue Name="@FormHelper.ParentDisabledName" Value="IsLoading">
-                    @* Compact gaps (A compact): 8 px side gaps; main.css sets 7 px between rows. Each filter keeps its own columns (xs to xxl). *@
+                    @* Compact gaps (A compact): 8 px side gaps; main.css sets 7 px between rows. main.css lays the boxes out as an
+                       automatic grid (as many as fit, at least 190 px each), so the xs to xxl widths below are not used here. *@
                     <MudGrid Spacing="2" Class="filter-panel-grid">
                         @foreach (var (id, filter) in Parent.Filters.Where(x => !x.Value.IsHidden).OrderBy(x => x.Value.UIOptions.Order))
                         {

@@ -689,6 +689,36 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     padding-top: 7px;
 }
 
+/* Automatic grid, as in the prototype: as many boxes per row as fit, each at least 190 px (198 px with its 8 px gap),
+   so the rows have no holes whatever widths a page gave its filters. Inside the filter panel the page's xs to xxl
+   widths are not used. A date range shows two dates side by side (a 190 px box cuts "2026-11-02 00:00" to
+   "2026-11-"), so it takes two columns. The panel measures its own width (not the screen's), so a list in a narrow
+   place gets the same: two columns at most, and a date takes the whole row. */
+.filter-panel {
+    container-type: inline-size;
+}
+
+.filter-panel-grid.filter-panel-grid.mud-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(198px, 1fr));
+}
+
+.filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item {
+    width: auto;
+    max-width: none;
+    flex-basis: auto;
+}
+
+.filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item:has(.custom-date-range-picker) {
+    grid-column: span 2;
+}
+
+@container (max-width: 400px) {
+    .filter-panel-grid.filter-panel-grid.mud-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 .filter-field .mud-input.mud-input-outlined {
     height: var(--filter-field-height);
     font-size: var(--filter-field-font-size);
