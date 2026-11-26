@@ -75,7 +75,9 @@
 
     @FilterTempalte
 
-    <MudStack Row Class="mt-3" AlignItems="AlignItems.Center">
+    @* As in the prototype: saving and the saved filters at the start of the row, Reset and Filter at the end. *@
+    <MudStack Row Class="mt-3 filter-panel-actions" AlignItems="AlignItems.Center">
+        <MudButton StartIcon="@Icons.Material.Filled.BookmarkAdd" Size="Size.Small" Variant="Variant.Outlined" OnClick="OpenSaveFilterDialog" Disabled="IsLoading">Save Filter</MudButton>
         <MudChipSet T="string">
             @foreach (var savedFilter in savedFilters)
             {
@@ -101,7 +103,6 @@
             }
         </MudChipSet>
         <MudSpacer/>
-        <MudButton StartIcon="@Icons.Material.Filled.BookmarkAdd" Size="Size.Small" Variant="Variant.Outlined" OnClick="OpenSaveFilterDialog" Disabled="IsLoading">Save Filter</MudButton>
         <MudButton StartIcon="@Icons.Material.Filled.PlaylistRemove" Size="Size.Small" Variant="Variant.Filled" OnClick="Reset" Disabled="IsLoading">Reset</MudButton>
         <MudButton StartIcon="@Icons.Material.Filled.Search" Size="Size.Small" Variant="Variant.Filled" ButtonType="ButtonType.Submit" Color="Color.Primary" Disabled="IsLoading">Filter</MudButton>
     </MudStack>

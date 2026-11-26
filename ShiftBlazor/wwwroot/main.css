@@ -689,33 +689,33 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     padding-top: 7px;
 }
 
-/* Automatic grid, as in the prototype: as many boxes per row as fit, each at least 190 px (198 px with its 8 px gap),
-   so the rows have no holes whatever widths a page gave its filters. Inside the filter panel the page's xs to xxl
-   widths are not used. A date range shows two dates side by side (a 190 px box cuts "2026-11-02 00:00" to
-   "2026-11-"), so it takes two columns. The panel measures its own width (not the screen's), so a list in a narrow
-   place gets the same: two columns at most, and a date takes the whole row. */
+/* Automatic rows, as in the prototype: as many boxes per row as fit, and the boxes in a row stretch to fill it, so
+   no row ends in a hole whatever widths a page gave its filters. Inside the filter panel the page's xs to xxl widths
+   are not used. A box is at least 200 px (with its 8 px gap). A date range shows two dates side by side and needs
+   about 270 px so that "2026-11-02 00:00" is not cut to "2026-11-", so a date box is at least 320 px. (A grid with
+   dates two columns wide left a hole at the end of a row whenever the next date did not fit.) The panel measures
+   its own width (not the screen's), so a list in a narrow place gets the same: two boxes per row, a date on its own. */
 .filter-panel {
     container-type: inline-size;
 }
 
-.filter-panel-grid.filter-panel-grid.mud-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(198px, 1fr));
-}
-
 .filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item {
+    flex: 1 1 200px;
     width: auto;
     max-width: none;
-    flex-basis: auto;
 }
 
 .filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item:has(.custom-date-range-picker) {
-    grid-column: span 2;
+    flex-basis: 320px;
 }
 
 @container (max-width: 400px) {
-    .filter-panel-grid.filter-panel-grid.mud-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item {
+        flex-basis: 40%;
+    }
+
+    .filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item:has(.custom-date-range-picker) {
+        flex-basis: 100%;
     }
 }
 
@@ -975,27 +975,48 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     margin-inline-end: 4px;
 }
 
-/* Lookup filters that show every pick as a chip (a page can turn grouping off, GroupSelectedValues = false): the box
-   grows a line per row of chips, as it did before, instead of the chips spilling out of the 28 px box. Compact chips. */
-.filter-field .mud-input.mud-input-outlined:has(.mud-chip-container) {
-    height: auto;
-    min-height: var(--filter-field-height);
+/* The list of a lookup's picks (click "first +N"): a fixed width, every chip as wide as the list, name at the start
+   (one line, "..." when long), × pinned to the end. So all × stay in one column and the column never moves (a list
+   sized to its longest name got narrower when that name was removed): after one is removed the next moves up under
+   the mouse, and the same spot can be clicked again to remove the next. */
+.filter-picks-menu .filter-picks {
+    width: 232px;
+    padding: 4px;
 }
 
-.filter-field .shift-autocomplete .mud-chip.mud-chip-size-small {
-    height: 18px;
-    margin: 2px 3px 2px 0;
-    padding-inline: 6px 2px;
-    border-radius: 12px;
-    font-size: 10.5px;
+/* The chips here set their own size firmly (!important): an app's stylesheet may force its own chip size on every
+   small chip (VOLTS: 20 px, padding 10px !important), and the × must sit inside the pill whatever the app does. */
+.filter-picks-menu .filter-picks .mud-chip.mud-chip-size-small {
+    width: 100%;
+    height: 20px !important;
+    margin: 0;
+    padding-inline: 10px 0 !important;
 }
 
-.filter-field .shift-autocomplete .mud-chip-close-button {
+.filter-picks-menu .filter-picks .mud-chip-content {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding-inline-end: 21px;
+    line-height: 20px;   /* a block (for the "..."), so the text is centred by its line, not by flex */
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: start;
+}
+
+/* The × inside the pill's rounded end, with the pill's grey around it (3 px top and bottom, 5 px at the end).
+   As specific as MudBlazor's small-chip rule, which gives the × a -4 px margin that pushed it onto the pill's edge. */
+.filter-picks-menu .filter-picks .mud-chip.mud-chip-size-small .mud-chip-close-button {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: 3px;
+    margin: 0;
     padding: 0;
-    margin-inline-start: 2px;
+    transform: translateY(-50%);
 }
 
-.filter-field .shift-autocomplete .mud-chip-close-button .mud-icon-root {
+.filter-picks-menu .filter-picks .mud-chip-close-button .mud-icon-root {
     width: 14px;
     height: 14px;
     font-size: 14px;
@@ -1009,6 +1030,24 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
 
 .mud-popover .filter-menu-title {
     display: block;
+}
+
+/* Lookup lists: the title stays on top and only the list scrolls. MudBlazor gives the list the popup's whole height
+   (max-height: inherit), so with the title above it the popup scrolled too: two scrollbars. */
+.mud-popover.filter-lookup-menu {
+    display: flex;
+    flex-direction: column;
+    overflow-y: hidden !important;   /* the popup's own overflow-y-auto class is !important */
+}
+
+.mud-popover.filter-lookup-menu > .filter-menu-title {
+    flex: none;
+}
+
+.mud-popover.filter-lookup-menu > .mud-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
 }
 
 /* "No access" (a protected field this user cannot search) reads as written, not lower-cased like "is empty". */
@@ -1052,7 +1091,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     z-index: 2;
 }
 
-/* Dense menus (the operator menu, and the choice and yes/no dropdowns, tagged PopoverClass="filter-menu").
+/* Dense menus (the operator menu, the choice and yes/no dropdowns and the lookup lists, tagged "filter-menu").
    Only on screens with a mouse and room, as in the prototype: phones and touch keep MudBlazor's roomy rows. */
 @media (min-width: 601px) and (hover: hover) and (pointer: fine) {
     .mud-popover.filter-menu:has(.filter-operator-menu) {
@@ -1113,6 +1152,21 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
         width: 24px;
         height: 24px;
         margin: -3px;
+    }
+
+    /* Lookup lists (Company, Branch...): ShiftAutocomplete draws its checkbox inside the item's text, with spacing
+       classes (mb-n1 mr-3, !important); line it up like the choice lists' 18 px checkbox. */
+    .mud-popover.filter-lookup-menu .mud-list-item-text .mud-typography {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mud-popover.filter-lookup-menu .mud-list-item-text .mud-icon-root {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        margin: -3px !important;
     }
 }
 

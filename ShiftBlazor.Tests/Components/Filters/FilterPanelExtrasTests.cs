@@ -42,6 +42,18 @@ public class FilterPanelExtrasTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void Save_filter_is_at_the_start_of_the_bottom_row_and_reset_and_filter_at_the_end()
+    {
+        var cut = Render<FilterPanelFixture>();
+
+        var buttons = cut.FindAll(".filter-panel-actions .mud-button-root").Select(x => x.TextContent.Trim()).ToList();
+        Assert.Equal(["Save Filter", "Reset", "Filter"], buttons);
+        // Saving and the saved filters share the start; the spacer pushes Reset and Filter to the end.
+        var row = cut.Find(".filter-panel-actions").Children.Select(x => x.ClassList.Contains("mud-chipset") ? "chips" : x.ClassList.Contains("flex-grow-1") ? "spacer" : x.TextContent.Trim()).ToList();
+        Assert.Equal(["Save Filter", "chips", "spacer", "Reset", "Filter"], row);
+    }
+
+    [Fact]
     public async Task Choice_list_shows_its_title_and_still_offers_every_choice()
     {
         var cut = Render<FilterPanelFixture>();

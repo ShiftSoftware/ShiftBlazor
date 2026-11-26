@@ -7,8 +7,8 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters;
 
 /// <summary>
 /// Lookup filters (Company, Branch...) show their picks as "first" and "+N", as in the prototype, instead of only a
-/// count. The list behind it, the picking and the removing stay ShiftAutocomplete's own. A page that turned grouping
-/// off keeps one chip per pick.
+/// count, and the box stays one line even when a page turned grouping off. The list behind it, the picking and the
+/// removing stay ShiftAutocomplete's own.
 /// </summary>
 public class LookupFilterChipsTests : ShiftBlazorTestContext
 {
@@ -16,8 +16,8 @@ public class LookupFilterChipsTests : ShiftBlazorTestContext
     {
         MockHttp.When(HttpMethod.Get, BaseUrl + "/TestItem")
             .Respond("application/json", "{\"value\":[],\"@odata.count\":0}");
-        MockHttp.When(HttpMethod.Get, BaseUrl + "/Users*")
-            .Respond("application/json", "{\"value\":[],\"@odata.count\":0}");
+        MockHttp.When(HttpMethod.Get, BaseUrl + "/LookupPeople*")
+            .Respond("application/json", "{\"value\":[{\"ID\":\"1\",\"Name\":\"Ann\"},{\"ID\":\"2\",\"Name\":\"Bob\"}],\"@odata.count\":2}");
     }
 
     private static readonly List<ShiftEntitySelectDTO> ThreePicks =
@@ -63,6 +63,8 @@ public class LookupFilterChipsTests : ShiftBlazorTestContext
         cut.WaitForElement(".filter-chips-inline").Click();
 
         var listed = cut.WaitForElements(".mud-popover-open .mud-chip");
+        // The picks list that lines its × buttons up in one column (main.css .filter-picks-menu).
+        Assert.NotNull(cut.Find(".mud-popover-open.filter-picks-menu .filter-picks"));
         Assert.Equal(["Ann", "Bob", "Cy"], listed.Select(x => x.TextContent.Trim()));
 
         cut.FindAll(".mud-popover-open .mud-chip-close-button")[1].Click();   // remove Bob
@@ -75,18 +77,40 @@ public class LookupFilterChipsTests : ShiftBlazorTestContext
     }
 
     [Fact]
-    public void Lookup_with_grouping_turned_off_keeps_one_chip_per_pick()
+    public void Lookup_with_grouping_turned_off_still_stays_one_line_and_each_pick_can_be_removed()
     {
         var cut = Render<LookupFilterFixture>();
 
         Pick(cut, "StringType", ThreePicks);
 
+        // The page asked for one chip per pick; in the filter panel the box stays one line: "first" and "+N".
         cut.WaitForAssertion(() =>
-        {
-            var ui = UiOf(cut, "StringType");
-            Assert.Empty(ui.FindAll(".filter-chips-inline"));
-            Assert.Equal(["Ann", "Bob", "Cy"], ui.FindAll(".mud-chip").Select(x => x.TextContent.Trim()));
-        });
+            Assert.Equal(["Ann", "+2"], UiOf(cut, "StringType").FindAll(".filter-chips-inline .filter-chip").Select(x => x.TextContent.Trim())));
+
+        // Removing one pick: click the chips, then that pick's x in the list.
+        UiOf(cut, "StringType").Find(".filter-chips-inline").Click();
+        cut.WaitForElements(".mud-popover-open .mud-chip-close-button")[1].Click();   // remove Bob
+
+        cut.WaitForAssertion(() => Assert.Equal(["1", "3"], (IEnumerable<string>)FilterOf(cut, "StringType").Value!));
+    }
+
+    [Theory]
+    [InlineData("GuidType", "Grouped")]
+    [InlineData("StringType", "Every pick")]
+    public void The_lookup_list_is_compact_with_its_title_and_ticking_still_picks(string field, string label)
+    {
+        var cut = Render<LookupFilterFixture>();
+
+        var autocomplete = UiOf(cut, field).FindComponent<ShiftAutocomplete<FilterPanelFixture.KeyAndNameDTO>>();
+        cut.InvokeAsync(() => autocomplete.Instance.OpenDropdown(selectText: false));   // what focusing the box does
+
+        var items = cut.WaitForElements(".mud-popover-open.filter-menu.filter-lookup-menu .mud-list-item");
+        Assert.Equal(["Ann", "Bob"], items.Select(x => x.TextContent.Trim()));
+        Assert.Equal(label, cut.Find(".mud-popover-open.filter-lookup-menu .filter-menu-title").TextContent.Trim());
+
+        items[1].Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(["2"], (IEnumerable<string>)FilterOf(cut, field).Value!));
     }
 
     /// <summary>Picks values the way the autocomplete reports them after the user ticks them in its list.</summary>

@@ -98,6 +98,10 @@
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.SelectedValuesGroupTemplate)] =
 				typeof(StringFilterUI).GetMethod(nameof(GroupTemplate), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
 					.MakeGenericMethod(stringFilter.DtoType).Invoke(null, null)!;
+			// The list that opens looks like the other filter lists (compact rows, field name on top), as in the prototype.
+			// A page that passes its own DropdownClass or BeforeItemsTemplate (AdditionalParameters, below) keeps its own.
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.DropdownClass)] = "filter-menu filter-lookup-menu";
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.BeforeItemsTemplate)] = ListTitle;
 
 			if (stringFilter.AutocompleteOptions?.AdditionalParameters is not null)
 			{
@@ -106,6 +110,11 @@
 					AutocompleteParameters[key] = stringFilter.AutocompleteOptions!.AdditionalParameters![key];
 				}
 			}
+
+			// Every filter box stays one line, as in the prototype: the picks are always grouped as "first" and "+N",
+			// even when a page asks for one chip per pick (GroupSelectedValues = false), which made the box grow a line
+			// per row of chips. Each pick can still be removed: click the chips for the list of picks, each with its x.
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.GroupSelectedValues)] = true;
 
 			if (stringFilter.AutocompleteOptions != null)
 			{
@@ -165,6 +174,8 @@
 
 		base.OperatorChanged(oDataOperator);
 	}
+
+	private RenderFragment ListTitle => @<div class="filter-operator-title filter-menu-title">@Label</div>;
 
 	// The autocomplete's type is only known at run time (the filter's DTO), hence the generic method above.
 	private static RenderFragment<Components.ShiftAutocomplete.SelectedValuesGroupContext<T>> GroupTemplate<T>() where T : ShiftEntityDTOBase =>

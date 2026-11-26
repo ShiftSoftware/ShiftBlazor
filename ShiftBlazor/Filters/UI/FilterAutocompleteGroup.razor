@@ -4,8 +4,10 @@
 @*
     The picked values of a lookup filter (Company, Branch...) as "first value" and "+N", as in the prototype.
     The same menu as ShiftAutocomplete's own count chip opens behind it: every picked value, each with its ×.
+    In that menu every chip has the same width with its × at the end (main.css, .filter-picks-menu), so the × buttons
+    form one column: after one is removed the next moves up under the mouse, and a user can remove several quickly.
 *@
-<MudMenu MaxHeight="@Group.ShiftAutocomplete.MaxHeight" Open="Group.IsOpen" OpenChanged="OpenChanged" Class="filter-chips-menu">
+<MudMenu MaxHeight="@Group.ShiftAutocomplete.MaxHeight" Open="Group.IsOpen" OpenChanged="OpenChanged" Class="filter-chips-menu" PopoverClass="filter-picks-menu">
     <ActivatorContent>
         <div @onclick="context.ToggleAsync" class="filter-chips filter-chips-inline" title="@AllTexts">
             <span class="filter-chip">@First</span>
@@ -16,7 +18,7 @@
         </div>
     </ActivatorContent>
     <ChildContent>
-        <MudStack Spacing="1">
+        <MudStack Spacing="1" Class="filter-picks">
             @Group.Content
         </MudStack>
     </ChildContent>
