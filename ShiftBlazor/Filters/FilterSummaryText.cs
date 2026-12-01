@@ -1,3 +1,5 @@
+using MudBlazor;
+using ShiftSoftware.ShiftBlazor.Enums;
 using ShiftSoftware.ShiftBlazor.Filters.Models;
 using ShiftSoftware.ShiftBlazor.Utils;
 using System.Collections;
@@ -55,11 +57,29 @@ internal sealed record FilterSummaryItem(Guid Id, string Label, string Operator,
         return filter switch
         {
             BooleanFilterModel => new(filter.Id, label, ":", filter.Value switch { true => "Yes", false => "No", _ => string.Empty }),
+            // A date range as its box shows it ("2026-12-07 → 2026-12-12", or "2026-12" for a month field), not the
+            // stored "[start;end]". "Equals" a range reads as "Release Date: …", as in the prototype.
+            DateFilterModel when filter.Value is DateRange range => new(filter.Id, label,
+                filter.Operator == ODataOperator.Equal ? ":" : Op(), DateText(range, filter.UIOptions.Format)),
             EnumFilterModel => new(filter.Id, label, Op(), Join((filter.Value as IEnumerable)?.Cast<object>().Select(x => x is Enum e ? e.Describe() : x?.ToString()))),
             StringFilterModel s when s.Value is IEnumerable<string> picks => new(filter.Id, label, Op(), Join(picks.Select(x =>
                 s.ValueTexts.Get(x) ?? (s.AutocompleteOptions != null ? "…" : x)))),
             _ => new(filter.Id, label, Op(), filter.ValueToString() ?? string.Empty),
         };
+    }
+
+    // The same text the date box shows for each end (FilterUIOptions.Format, else the app's date and time format).
+    private static string DateText(DateRange range, string? format)
+    {
+        var start = range.Start?.ToString(format);
+        var end = range.End?.ToString(format);
+
+        if (start == null && end == null)
+            return string.Empty;
+        if (start == end)
+            return start!;
+
+        return $"{start ?? "…"} → {end ?? "…"}";
     }
 
     private static string Join(IEnumerable<string?>? values) =>

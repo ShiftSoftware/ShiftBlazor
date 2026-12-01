@@ -84,6 +84,28 @@ public class FilterSummaryTests : ShiftBlazorTestContext
         Assert.Empty(cut.FindAll(".filter-summary-item button.filter-remove, .filter-summary-item .x"));   // show-only
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("yyyy-MM")]   // a month field, like VOLTS's Production Month
+    public void A_date_range_reads_as_its_box_shows_it_not_the_stored_text(string? format)
+    {
+        PanelHidden();
+        var cut = Render<FilterPanelFixture>();
+        ClearNumber(cut);
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        var date = list.Filters.Values.Single(x => x.Field == "DateTimeType");
+        date.UIOptions.Format = format;
+        var start = new DateTime(2026, 12, 7);
+        var end = new DateTime(2026, 12, 12);
+        Filter(cut, "DateTimeType", ODataOperator.Equal, new MudBlazor.DateRange(start, end));
+
+        var expected = format == null
+            ? $"Date: {start.ToString((string?)null)} → {end.ToString((string?)null)}"
+            : "Date: 2026-12";   // both ends in the same month: shown once
+        cut.WaitForAssertion(() => Assert.Equal(expected, Assert.Single(Chips(cut))));
+        Assert.DoesNotContain("[", Chips(cut)[0]);
+    }
+
     [Fact]
     public void A_lookup_shows_the_names_of_its_picks_and_names_that_load_later_appear()
     {
