@@ -51,7 +51,9 @@
         <span class="filter-no-value">@Filter.Operator.Describe()</span>
     }
 
-    <MudPopover Open="IsPickerOpen" AnchorOrigin="Origin.BottomLeft" >
+    @* Centered under the box (it used to start at the box's left edge and grow right, so on the right half of the
+       screen the second month ran off the edge). *@
+    <MudPopover Open="IsPickerOpen" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
         <MudDateRangePicker DateRange="_dateRangeValue"
                             DateRangeChanged="RangeChangedHandler"
                             Elevation="0"
