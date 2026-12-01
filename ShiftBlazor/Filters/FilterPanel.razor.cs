@@ -50,6 +50,40 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
 
     private List<SavedFilter> PinnedSaved => savedFilters.Where(x => !x.Unpinned).ToList();
 
+    // The filters the list was last loaded with (taken each time the list loads). A saved filter is "on" when they are
+    // exactly its filters and nothing else; until the first load the panel's own values are used.
+    private List<BasicFilter>? appliedFilters;
+
+    private bool IsSavedOn(SavedFilter savedFilter) => SameFilters(appliedFilters ?? CurrentFilters(), savedFilter.Filters);
+
+    // The same filters, in any order; picks in a list (Company, Dealer Status...) in any order too.
+    private static bool SameFilters(List<BasicFilter> a, List<BasicFilter> b) =>
+        a.Count == b.Count && a.Select(FilterKey).Order(StringComparer.Ordinal).SequenceEqual(b.Select(FilterKey).Order(StringComparer.Ordinal));
+
+    private static string FilterKey(BasicFilter filter) => $"{filter.Field}\u001f{(int)filter.Operator}\u001f{SortedValue(filter.Value)}";
+
+    // Several picks are kept as a JSON list (FilterModelBase.Join): sort them so the order they were picked in doesn't count.
+    private static string SortedValue(string? value)
+    {
+        if (value is { Length: > 1 } && value[0] == '[')
+        {
+            try
+            {
+                var items = System.Text.Json.JsonSerializer.Deserialize<List<string?>>(value);
+                if (items != null)
+                    return System.Text.Json.JsonSerializer.Serialize(items.Order(StringComparer.Ordinal));
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        }
+
+        return value ?? string.Empty;
+    }
+
+    // A saved filter that is on but hidden behind "+N": "+N" gets the ring, so it still shows.
+    private bool HiddenSavedIsOn => PinnedSaved.Skip(PinnedSaved.Count - Math.Min(SavedHiddenCount, PinnedSaved.Count)).Any(IsSavedOn);
+
     // The Saved menu.
     private bool SavedMenuOpen { get; set; }
     private string SavedSearch { get; set; } = string.Empty;
@@ -144,12 +178,16 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         _ => $"var(--mud-palette-{color.ToString().ToLowerInvariant()})",
     };
 
-    // Picking a saved filter (in the row, in "+N" or in the Saved menu) closes the open list or menu.
+    // Picking a saved filter (in the row, in "+N" or in the Saved menu) closes the open list or menu. Picking the one
+    // that is on turns it off: the filters are cleared, as Reset does.
     private void ApplySaved(SavedFilter savedFilter)
     {
         SavedMoreOpen = false;
         SavedMenuOpen = false;
-        RestoreFilters(savedFilter);
+        if (IsSavedOn(savedFilter))
+            Reset();
+        else
+            RestoreFilters(savedFilter);
     }
 
     private void SavedMoreKey(KeyboardEventArgs e)
@@ -386,6 +424,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     {
         if (ShiftList?.Id == args.Key)
         {
+            appliedFilters = CurrentFilters();
             IsLoading = false;
             StateHasChanged();
         }

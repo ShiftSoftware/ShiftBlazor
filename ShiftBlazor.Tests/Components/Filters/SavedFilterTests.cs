@@ -5,6 +5,7 @@ using Microsoft.JSInterop;
 using MudBlazor;
 using RichardSzalay.MockHttp;
 using ShiftBlazor.Tests.Shared.DTOs;
+using static ShiftBlazor.Tests.Shared.DTOs.TestItem;
 using ShiftSoftware.ShiftBlazor.Filters.Models;
 using ShiftSoftware.ShiftBlazor.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -228,6 +229,99 @@ public class SavedFilterTests : ShiftBlazorTestContext
             Assert.Equal(".mud-popover-open.filter-saved-main-menu .filter-saved-search input", focus.Arguments[0]);
             Assert.Equal(false, focus.Arguments[1]);   // "not on touch screens"
         });
+    }
+
+    [Fact]
+    public void After_the_list_loads_with_a_saved_filter_its_chip_is_on_and_the_others_are_not()
+    {
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var cut = Render<FilterPanelFixture>();
+        cut.WaitForAssertion(() => Assert.True(listRequests > 0));
+        Assert.Empty(cut.FindAll(".filter-saved-chip.on"));
+
+        ApplyChip(cut, "Mine");
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("on", Chip(cut, "Mine").ClassList);
+            Assert.Equal("true", Chip(cut, "Mine").QuerySelector(".filter-saved-apply")!.GetAttribute("aria-pressed"));
+            Assert.DoesNotContain("on", Chip(cut, "Theirs").ClassList);
+        });
+    }
+
+    [Fact]
+    public void Clicking_the_saved_filter_that_is_on_clears_the_filters_and_reloads()
+    {
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")));
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        var text = list.Filters.Values.Single(x => x.Field == "StringType");
+        ApplyChip(cut, "Mine");
+        cut.WaitForAssertion(() => Assert.Contains("on", Chip(cut, "Mine").ClassList));
+        var before = listRequests;
+
+        ApplyChip(cut, "Mine");
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Null(text.Value);
+            Assert.Equal(text.OriginalState.Operator, text.Operator);   // cleared as Reset does, operator included
+            Assert.True(listRequests > before);
+            Assert.DoesNotContain("on", Chip(cut, "Mine").ClassList);
+        });
+        Assert.Equal(["Mine"], Settings.GetSavedFilters(ListId)!.Select(x => x.Name));   // the saved filter itself stays
+    }
+
+    [Fact]
+    public void A_saved_filter_is_on_whatever_order_its_picks_were_made_in()
+    {
+        Seed(Saved("Two picks", new BasicFilter("EnumType", ODataOperator.In, "[\"enum3\",\"enum1\"]")));
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        ClearNumber(cut);
+        var choice = list.Filters.Values.Single(x => x.Field == "EnumType");
+
+        cut.InvokeAsync(() =>
+        {
+            choice.Operator = ODataOperator.In;
+            choice.Value = new List<object> { TestItemEnum.enum1, TestItemEnum.enum3 };
+            list.Reload();
+        });
+
+        cut.WaitForAssertion(() => Assert.Contains("on", Chip(cut, "Two picks").ClassList));
+    }
+
+    [Fact]
+    public void One_more_filter_than_the_saved_one_means_it_is_not_on()
+    {
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")));
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        ApplyChip(cut, "Mine");
+        cut.WaitForAssertion(() => Assert.Contains("on", Chip(cut, "Mine").ClassList));
+
+        cut.InvokeAsync(() =>
+        {
+            list.Filters.Values.Single(x => x.Field == "BoolType").Value = true;
+            list.Reload();
+        });
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("on", Chip(cut, "Mine").ClassList));
+    }
+
+    [Fact]
+    public void When_the_saved_filter_that_is_on_is_behind_plus_n_plus_n_gets_the_ring()
+    {
+        Seed(Saved("One", new BasicFilter("StringType", ODataOperator.Contains, "1")), Saved("Two", new BasicFilter("StringType", ODataOperator.Contains, "2")));
+        var cut = Render<FilterPanelFixture>();
+        var panel = cut.FindComponent<global::ShiftSoftware.ShiftBlazor.Filters.FilterPanel>();
+        ApplyChip(cut, "Two");
+        cut.WaitForAssertion(() => Assert.Contains("on", Chip(cut, "Two").ClassList));
+        Assert.DoesNotContain("on", cut.Find(".filter-saved-more-btn").ClassList);
+
+        cut.InvokeAsync(() => panel.Instance.SavedRowFitted(1));   // "Two" no longer fits
+
+        cut.WaitForAssertion(() => Assert.Contains("on", cut.Find(".filter-saved-more-btn").ClassList));
     }
 
     [Fact]

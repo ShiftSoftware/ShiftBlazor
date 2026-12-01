@@ -1145,6 +1145,43 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     text-overflow: ellipsis;
 }
 
+/* The saved filter the list is filtered by right now: filled with its colour, a check instead of the dot. */
+.filter-saved-chip .filter-saved-check {
+    display: none;
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+    margin-inline: -2px -1px;
+}
+
+.filter-saved-chip.on {
+    background: var(--c);
+    border-color: var(--c);
+    color: #fff;
+}
+
+.filter-saved-chip.on .filter-saved-check {
+    display: inline-block;
+}
+
+.filter-saved-chip.on .filter-saved-dot {
+    display: none;
+}
+
+/* The one that is on is behind "+N". */
+.filter-saved-more-btn.on {
+    border-color: var(--mud-palette-primary);
+    background: rgba(var(--mud-palette-primary-rgb), .12);
+}
+
+.filter-saved-menu-check {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    color: var(--mud-palette-primary);
+}
+
 .filter-saved-apply:focus-visible,
 .filter-saved-more-btn:focus-visible {
     outline: 2px solid var(--mud-palette-primary);
