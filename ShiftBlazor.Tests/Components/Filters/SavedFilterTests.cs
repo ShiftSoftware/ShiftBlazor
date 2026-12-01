@@ -117,6 +117,15 @@ public class SavedFilterTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void The_delete_x_comes_first_so_the_next_chips_x_lands_under_the_mouse()
+    {
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var cut = Render<FilterPanelFixture>();
+
+        Assert.All(cut.FindAll(".filter-saved-chip"), chip => Assert.Contains("filter-saved-delete", chip.Children[0].ClassList));
+    }
+
+    [Fact]
     public void Delete_or_backspace_on_a_saved_filter_deletes_it_as_the_old_chip_did()
     {
         Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));

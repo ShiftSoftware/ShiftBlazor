@@ -123,13 +123,15 @@
 @code {
     // One saved filter: a click on the name puts its filters back, the × deletes it (Delete or Backspace on the name
     // too, as MudChip did). Its colour is the one chosen when it was saved; here it tints the chip and fills the dot.
+    // The × comes FIRST: when a saved filter is deleted, the next one slides into its place, so its × lands exactly
+    // under the mouse and clicking one spot again and again deletes them one after another (in the row and in "+N").
     private RenderFragment SavedChip(SavedFilter savedFilter) =>
         @<span class="filter-saved-chip" style="@($"--c: {ColorVar(savedFilter.Color)}")">
-            <button type="button" class="filter-saved-apply" @onclick="() => ApplySaved(savedFilter)" @onkeydown="e => SavedChipKey(e, savedFilter)">
-                <span class="filter-saved-dot"></span><span class="filter-saved-name">@savedFilter.Name</span>
-            </button>
             <button type="button" class="filter-saved-delete" tabindex="-1" aria-label="@($"Delete saved filter {savedFilter.Name}")" @onclick="() => RemoveSavedFilter(savedFilter)">
                 <MudIcon Icon="@Icons.Material.Filled.Close" />
+            </button>
+            <button type="button" class="filter-saved-apply" @onclick="() => ApplySaved(savedFilter)" @onkeydown="e => SavedChipKey(e, savedFilter)">
+                <span class="filter-saved-dot"></span><span class="filter-saved-name">@savedFilter.Name</span>
             </button>
         </span>;
 }

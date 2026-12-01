@@ -1098,7 +1098,8 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     max-width: 220px;
 }
 
-/* A saved filter: tinted with its colour, a dot of the colour, its name, and a small × that deletes it. */
+/* A saved filter: tinted with its colour, a small × that deletes it, a dot of the colour and its name. The × is first,
+   so the next chip's × slides in under the mouse after a delete (see FilterPanel.razor, SavedChip). */
 .filter-saved-chip {
     display: inline-flex;
     align-items: center;
@@ -1122,7 +1123,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     min-width: 0;
     height: 100%;
     padding: 0;
-    padding-inline: 8px 2px;
+    padding-inline: 3px 10px;
     border: 0;
     border-radius: 11px;
     background: transparent;
@@ -1151,7 +1152,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     place-items: center;
     width: 18px;
     height: 18px;
-    margin-inline-end: 2px;
+    margin-inline-start: 2px;
     padding: 0;
     border: 0;
     border-radius: 50%;
