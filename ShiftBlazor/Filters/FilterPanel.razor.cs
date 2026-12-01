@@ -371,7 +371,9 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         if (Parent == null)
             return;
 
-        foreach (var item in Parent.Filters)
+        // Only the filters the user can see. A hidden filter is the page's own limit on its list (one company's rows,
+        // one parent's items...): clearing it here would show rows the page never meant to show.
+        foreach (var item in Parent.Filters.Where(x => !x.Value.IsHidden))
         {
             item.Value.Value = null;
         }
