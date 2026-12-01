@@ -1,0 +1,16 @@
+@namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters
+@using global::ShiftBlazor.Tests.Shared.DTOs
+@using ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Utils
+
+@* The same list inside a form (a form cascades ParentDisabled), which makes it an embedded list. *@
+<MudPopoverProvider />
+<CascadingValue Name="@FormHelper.ParentDisabledName" Value="(bool?)false">
+    <ShiftList T="TestItem" EntitySet="TestItem" EnableFilterPanel FilterPanelDefaultOpen DisableIdFilter>
+        <ChildContent>
+            <StringFilter T="TestItem" TProperty="string" Property="x => x.StringType" Label="Text" />
+
+            <PropertyColumn Property="x => x.StringType" />
+        </ChildContent>
+    </ShiftList>
+</CascadingValue>

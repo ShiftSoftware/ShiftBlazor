@@ -543,10 +543,10 @@ public class SavedFilterTests : ShiftBlazorTestContext
     }
 
     private static IElement MenuRow(IRenderedComponent<FilterPanelFixture> cut, string name) =>
-        cut.FindAll(".mud-popover-open .filter-saved-menu-row").Single(x => x.QuerySelector(".filter-saved-menu-label")!.TextContent.Trim() == name);
+        cut.FindAll(".mud-popover-open .filter-saved-menu-row").Single(x => x.QuerySelector(".filter-saved-menu-name")!.TextContent.Trim() == name);
 
     private static List<string> MenuNames(IRenderedComponent<FilterPanelFixture> cut) =>
-        cut.FindAll(".mud-popover-open .filter-saved-menu-row .filter-saved-menu-label").Select(x => x.TextContent.Trim()).ToList();
+        cut.FindAll(".mud-popover-open .filter-saved-menu-row .filter-saved-menu-name").Select(x => x.TextContent.Trim()).ToList();
 
     private static List<string> MenuHeadings(IRenderedComponent<FilterPanelFixture> cut) =>
         cut.FindAll(".mud-popover-open.filter-saved-main-menu .filter-saved-heading").Select(x => x.TextContent.Trim()).ToList();

@@ -27,6 +27,10 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     [CascadingParameter]
     public IFilterableComponent? Parent { get; set; }
 
+    // Set when the list is in a pop-up dialog (a picker, a form's list): such a list never applies the default.
+    [CascadingParameter]
+    private IMudDialogInstance? Dialog { get; set; }
+
     private IShiftList? ShiftList { get; set; }
 
     public ODataFilterGenerator? ODataFilters { get; private set; }
@@ -49,6 +53,15 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     ];
 
     private List<SavedFilter> PinnedSaved => savedFilters.Where(x => !x.Unpinned).ToList();
+
+    // The saved filter applied when the list opens (by name; one per list, kept in this browser).
+    private string? defaultName;
+    private bool IsDefault(SavedFilter savedFilter) => string.Equals(savedFilter.Name, defaultName, StringComparison.OrdinalIgnoreCase);
+
+    // The default waiting to be applied on open: the list's first load is held back (ActiveOperations, as the filters
+    // themselves do while they register) until its values are in the panel, so the list never loads without them.
+    private SavedFilter? defaultOnOpen;
+    private readonly Guid defaultOnOpenOperation = Guid.NewGuid();
 
     // The filters the list was last loaded with (taken each time the list loads). A saved filter is "on" when they are
     // exactly its filters and nothing else; until the first load the panel's own values are used.
@@ -116,11 +129,26 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
             ShiftList = list;
             ShiftBlazorEvents.OnBeforeGridDataBound += OnListFetched;
             savedFilters = SettingManager.GetSavedFilters(ShiftList.GetIdentifier()) ?? [];
+            defaultName = SettingManager.GetDefaultSavedFilter(ShiftList.GetIdentifier());
+
+            // Only a list that is the page itself: not one inside a form or a pop-up (a picker of the same rows must
+            // not filter itself because of a default chosen on the page).
+            if (!ShiftList.IsEmbed && Dialog == null)
+            {
+                defaultOnOpen = savedFilters.FirstOrDefault(IsDefault);
+                if (defaultOnOpen != null)
+                    ShiftList.ActiveOperations.Add(defaultOnOpenOperation);
+            }
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // The page's filters have registered by now (they are drawn after the panel): put the default's values in
+        // before anything is awaited, then let the held-back first load go.
+        if (defaultOnOpen != null)
+            ApplyDefaultOnOpen();
+
         if (!savedRowChanged && focusInMenu == null)
             return;
 
@@ -351,8 +379,52 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         ReloadList(true);
     }
 
+    private void ApplyDefaultOnOpen()
+    {
+        var savedFilter = defaultOnOpen!;
+        defaultOnOpen = null;
+
+        if (PutBack(savedFilter))
+            RemoveSavedFilter(savedFilter);   // its values no longer fit the page: as when it is picked by hand
+
+        ShiftList?.ActiveOperations.Remove(defaultOnOpenOperation);
+
+        // If the list had already loaded without it (it shouldn't: the load waits), load again with it.
+        if (appliedFilters != null)
+            ReloadList(true);
+
+        StateHasChanged();
+    }
+
+    // The radio in the Saved menu: makes a saved filter the default and applies it at once, so the list shows what the
+    // page will open with; on the default itself it removes the default and leaves the filters as they are.
+    private void ToggleDefault(SavedFilter savedFilter)
+    {
+        var index = savedFilters.IndexOf(savedFilter);
+        focusInMenu = $".mud-popover-open.filter-saved-main-menu .filter-saved-menu-row[data-i=\"{index}\"] .filter-saved-default";
+
+        if (IsDefault(savedFilter))
+        {
+            SetDefault(null);
+            return;
+        }
+
+        SetDefault(savedFilter.Name);
+        RestoreFilters(savedFilter);
+    }
+
+    private void SetDefault(string? name)
+    {
+        defaultName = name;
+        if (ShiftList != null)
+            SettingManager.SetDefaultSavedFilter(ShiftList.GetIdentifier(), name);
+    }
+
     private void RemoveSavedFilter(SavedFilter savedFilter)
     {
+        if (IsDefault(savedFilter))
+            SetDefault(null);
+
         savedFilters.Remove(savedFilter);
         savedRowChanged = true;
         PersistSavedFilters();
@@ -366,10 +438,24 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
 
     private void RestoreFilters(SavedFilter savedFilter)
     {
+        if (Parent == null)
+            return;
+
+        if (PutBack(savedFilter))
+            RemoveSavedFilter(savedFilter);
+
+        StateHasChanged();
+        ReloadList(true);
+    }
+
+    // Puts a saved filter's values in the panel (the visible filters only). True when one of them no longer fits the
+    // page (a field or a choice that has gone), which is why a saved filter is dropped.
+    private bool PutBack(SavedFilter savedFilter)
+    {
         var filterSet = savedFilter.Filters;
 
         if (Parent == null)
-            return;
+            return false;
 
         // Only the filters the user can see. A hidden filter is the page's own limit on its list (one company's rows,
         // one parent's items...): clearing it here would show rows the page never meant to show.
@@ -406,11 +492,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
             }
         }
 
-        if (hasFailure)
-            RemoveSavedFilter(savedFilter);
-
-        StateHasChanged();
-        ReloadList(true);
+        return hasFailure;
     }
 
     private void ReloadList(bool immediate)
@@ -449,6 +531,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         if (ShiftList != null)
         {
             ShiftBlazorEvents.OnBeforeGridDataBound -= OnListFetched;
+            ShiftList.ActiveOperations.Remove(defaultOnOpenOperation);
         }
 
         if (script != null)
