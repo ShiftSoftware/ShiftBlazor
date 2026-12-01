@@ -36,6 +36,19 @@ export function fitSavedRow(row, dotNetRef) {
     row._shiftFit();
 }
 
+// Puts the cursor in a field of a menu once the menu is on screen (MudBlazor draws menus a moment later, elsewhere in
+// the page). onTouch: also on touch screens, where the keyboard that opens can cover the menu.
+export function focusWhenShown(selector, onTouch) {
+    if (!onTouch && window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+    let tries = 0;
+    const tryFocus = () => {
+        const el = document.querySelector(selector);
+        if (el) { el.focus({ preventScroll: true }); return; }
+        if (++tries < 30) requestAnimationFrame(tryFocus);
+    };
+    tryFocus();
+}
+
 // Stops watching the row (the panel is going away).
 export function unfitSavedRow(row) {
     row?._shiftObserver?.disconnect();

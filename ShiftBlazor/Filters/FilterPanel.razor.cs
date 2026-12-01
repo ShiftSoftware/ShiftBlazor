@@ -15,7 +15,6 @@ namespace ShiftSoftware.ShiftBlazor.Filters;
 public partial class FilterPanel : ComponentBase, IAsyncDisposable
 {
     [Inject] private SettingManager SettingManager { get; set; } = default!;
-    [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private MessageService MessageService { get; set; } = default!;
     [Inject] private IJSRuntime JsRuntime { get; set; } = default!;
 
@@ -37,8 +36,27 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     private bool IsLoading { get; set; }
 
     public record BasicFilter(string Field, ODataOperator Operator, string? Value);
-    public record SavedFilter(string Name, Color Color, List<BasicFilter> Filters);
+    /// <summary>A saved filter. <paramref name="Unpinned"/>: left out of the row under the filters (it is only in the
+    /// Saved menu). Saved filters from before pinning existed have no such value, so they read as pinned.</summary>
+    public record SavedFilter(string Name, Color Color, List<BasicFilter> Filters, bool Unpinned = false);
     private List<SavedFilter> savedFilters = [];
+
+    // New saved filters take these colours in turn (the colours the old save dialog offered).
+    private static readonly Color[] SavedColors =
+    [
+        Color.Primary, Color.Secondary, Color.Tertiary, Color.Info,
+        Color.Success, Color.Warning, Color.Error, Color.Dark,
+    ];
+
+    private List<SavedFilter> PinnedSaved => savedFilters.Where(x => !x.Unpinned).ToList();
+
+    // The Saved menu.
+    private bool SavedMenuOpen { get; set; }
+    private string SavedSearch { get; set; } = string.Empty;
+    private bool SaveNewOpen { get; set; }
+    private string SaveNewName { get; set; } = string.Empty;
+    private string? focusInMenu;   // what gets the cursor once the menu is drawn
+    private bool focusOnOpen;      // ...and whether that is the menu just opening
 
     // The saved filters' row. filterPanel.js keeps it on one line and reports how many chips it had to hide at the end.
     private ElementReference SavedRow;
@@ -47,7 +65,9 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     private bool savedRowChanged = true;
     private DotNetObjectReference<FilterPanel>? selfRef;
     private IJSObjectReference? script;
-    private bool scriptLoaded;
+    // One load shared by every render: a render that comes while the file is still loading waits for the same load
+    // (it must not take "not loaded yet" for "failed").
+    private Task<IJSObjectReference?>? scriptLoading;
 
     protected override void OnInitialized()
     {
@@ -67,22 +87,38 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!savedRowChanged)
+        if (!savedRowChanged && focusInMenu == null)
             return;
 
-        savedRowChanged = false;
-        if (!scriptLoaded)
-        {
-            scriptLoaded = true;
-            script = await FilterPanelScript.ImportAsync(JsRuntime);
-        }
+        scriptLoading ??= FilterPanelScript.ImportAsync(JsRuntime);
+        script = await scriptLoading;
         if (script == null)
-            return;   // without the script the row still stays one line; the chips past its end are just cut off
+        {
+            // Without the script everything still works: the row stays one line (the chips past its end are just cut
+            // off) and the menu's fields get the cursor when clicked.
+            savedRowChanged = false;
+            focusInMenu = null;
+            return;
+        }
 
-        selfRef ??= DotNetObjectReference.Create(this);
         try
         {
-            await script.InvokeVoidAsync("fitSavedRow", SavedRow, selfRef);
+            if (savedRowChanged)
+            {
+                savedRowChanged = false;
+                selfRef ??= DotNetObjectReference.Create(this);
+                await script.InvokeVoidAsync("fitSavedRow", SavedRow, selfRef);
+            }
+
+            if (focusInMenu != null)
+            {
+                var selector = focusInMenu;
+                focusInMenu = null;
+                // Opening the menu puts the cursor in the search box, but not on touch screens, where the keyboard would
+                // cover the list. Everything else (the name box, back to a pin or the search after a change): always.
+                await script.InvokeVoidAsync("focusWhenShown", selector, !focusOnOpen);
+                focusOnOpen = false;
+            }
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
         {
@@ -108,10 +144,11 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         _ => $"var(--mud-palette-{color.ToString().ToLowerInvariant()})",
     };
 
-    // Picking one from the "+N" list closes the list; deleting leaves it open, to delete another.
+    // Picking a saved filter (in the row, in "+N" or in the Saved menu) closes the open list or menu.
     private void ApplySaved(SavedFilter savedFilter)
     {
         SavedMoreOpen = false;
+        SavedMenuOpen = false;
         RestoreFilters(savedFilter);
     }
 
@@ -121,10 +158,135 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
             SavedMoreOpen = false;
     }
 
-    private void SavedChipKey(KeyboardEventArgs e, SavedFilter savedFilter)
+    private void ToggleSavedMenu()
     {
-        if (e.Key is "Delete" or "Backspace")
-            RemoveSavedFilter(savedFilter);
+        if (SavedMenuOpen)
+        {
+            CloseSavedMenu();
+            return;
+        }
+
+        SavedMoreOpen = false;
+        SavedSearch = string.Empty;
+        SaveNewOpen = false;
+        SaveNewName = string.Empty;
+        SavedMenuOpen = true;
+        focusInMenu = ".mud-popover-open.filter-saved-main-menu .filter-saved-search input";
+        focusOnOpen = true;
+    }
+
+    private void CloseSavedMenu()
+    {
+        SavedMenuOpen = false;
+        SaveNewOpen = false;
+    }
+
+    private void SavedMenuKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            CloseSavedMenu();
+    }
+
+    // Enter in the search box puts back the first saved filter that matches.
+    private void SavedSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter")
+            return;
+
+        var first = MatchingSaved(pinned: true).Concat(MatchingSaved(pinned: false)).FirstOrDefault();
+        if (first != null)
+            ApplySaved(first);
+    }
+
+    // The menu lists the pinned ones first, then the others; the search keeps those whose name contains it.
+    private List<SavedFilter> MatchingSaved(bool pinned)
+    {
+        var search = SavedSearch.Trim();
+        return savedFilters
+            .Where(x => x.Unpinned != pinned)
+            .Where(x => search.Length == 0 || x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase))
+            .ToList();
+    }
+
+    private int ActiveFilterCount => CurrentFilters().Count;
+
+    // The filters a new saved filter keeps: every filter in the panel that is set (the same ones saving always kept).
+    private List<BasicFilter> CurrentFilters() => Parent?.Filters
+        .Where(x => !x.Value.IsHidden)
+        .Where(x => x.Value.HasValue() || x.Value.IsNoValueOperator)
+        .Select(x => new BasicFilter(x.Value.Field, x.Value.Operator, x.Value.ValueToString()))
+        .ToList() ?? [];
+
+    private void OpenSaveNew()
+    {
+        if (ActiveFilterCount == 0)
+            return;
+
+        SaveNewOpen = true;
+        focusInMenu = ".mud-popover-open.filter-saved-main-menu .filter-saved-new input";
+    }
+
+    private void SaveNewKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            SaveNew();
+    }
+
+    // Saves the panel's filters under the typed name ("My filter N" when none is typed). A saved filter with the same
+    // name is replaced and keeps its colour; a new one takes the next colour. Either way it is pinned and comes first.
+    private void SaveNew()
+    {
+        var filters = CurrentFilters();
+        if (filters.Count == 0)
+        {
+            MessageService.Warning("There are no filters to save.");
+            return;
+        }
+
+        var name = SaveNewName.Trim();
+        if (name.Length == 0)
+            name = UnusedDefaultName();
+
+        var replaced = savedFilters.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+        var color = replaced?.Color ?? SavedColors[savedFilters.Count % SavedColors.Length];
+
+        savedFilters.RemoveAll(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+        savedFilters.Insert(0, new SavedFilter(name, color, filters));
+        savedRowChanged = true;
+        PersistSavedFilters();
+        CloseSavedMenu();
+    }
+
+    // "My filter N" with the first N no saved filter uses, so an unnamed save never replaces an existing one.
+    private string UnusedDefaultName()
+    {
+        for (var n = savedFilters.Count + 1; ; n++)
+        {
+            var name = $"My filter {n}";
+            if (!savedFilters.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+                return name;
+        }
+    }
+
+    private void TogglePin(SavedFilter savedFilter)
+    {
+        var index = savedFilters.IndexOf(savedFilter);
+        if (index < 0)
+            return;
+
+        savedFilters[index] = savedFilter with { Unpinned = !savedFilter.Unpinned };
+        savedRowChanged = true;
+        PersistSavedFilters();
+        // The row moves between Pinned and Others and is drawn anew: the cursor goes back to its pin, as in the
+        // prototype, so the keyboard stays in the menu (Escape still closes it).
+        focusInMenu = $".mud-popover-open.filter-saved-main-menu .filter-saved-menu-row[data-i=\"{index}\"] .filter-saved-pin";
+    }
+
+    // Deleting from the menu: the cursor goes back to the search box, so the keyboard stays in the menu.
+    private void DeleteFromMenu(SavedFilter savedFilter)
+    {
+        RemoveSavedFilter(savedFilter);
+        focusInMenu = ".mud-popover-open.filter-saved-main-menu .filter-saved-search input";
     }
 
     private static string DescribeFilter(BasicFilter filter)
@@ -149,37 +311,6 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     private void SetFilterAndReload()
     {
         ReloadList(true);
-    }
-
-    private async Task OpenSaveFilterDialog()
-    {
-        var currentFilters = Parent?.Filters
-            .Where(x => !x.Value.IsHidden)
-            .Where(x => x.Value.HasValue() || x.Value.IsNoValueOperator)
-            .Select(x => new BasicFilter(x.Value.Field, x.Value.Operator, x.Value.ValueToString()))
-            .ToList() ?? [];
-
-        if (currentFilters.Count == 0)
-        {
-            MessageService.Warning("There are no filters to save.");
-            return;
-        }
-
-        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
-        var parameters = new DialogParameters<SaveFilterDialog> { { x => x.Filters, currentFilters } };
-        var dialog = await DialogService.ShowAsync<SaveFilterDialog>("", parameters, options);
-        var result = await dialog.Result;
-
-        if (result is null || result.Canceled || result.Data is not SavedFilter saved)
-            return;
-
-        // Replace any existing saved filter with the same name (case-insensitive).
-        savedFilters.RemoveAll(x => string.Equals(x.Name, saved.Name, StringComparison.OrdinalIgnoreCase));
-        savedFilters.Insert(0, saved);
-        savedRowChanged = true;
-
-        PersistSavedFilters();
-        StateHasChanged();
     }
 
     private void RemoveSavedFilter(SavedFilter savedFilter)

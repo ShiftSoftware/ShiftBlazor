@@ -47,10 +47,10 @@ public class FilterPanelExtrasTests : ShiftBlazorTestContext
         var cut = Render<FilterPanelFixture>();
 
         var buttons = cut.FindAll(".filter-panel-actions .mud-button-root").Select(x => x.TextContent.Trim()).ToList();
-        Assert.Equal(["Save Filter", "Reset", "Filter"], buttons);
+        Assert.Equal(["Saved", "Reset", "Filter"], buttons);
         // Saving and the saved filters share the start; Reset and Filter are a group of their own at the end.
-        var row = cut.Find(".filter-panel-actions").Children.Select(x => x.ClassList.Contains("filter-saved-row") ? "saved" : x.ClassList.Contains("filter-panel-actions-end") ? "end" : x.TextContent.Trim()).ToList();
-        Assert.Equal(["Save Filter", "saved", "end"], row);
+        var row = cut.Find(".filter-panel-actions").Children.Select(x => x.ClassList.Contains("filter-saved-row") ? "saved" : x.ClassList.Contains("filter-panel-actions-end") ? "end" : x.ClassList.Contains("filter-saved-menu-anchor") ? "Saved menu" : x.ClassList.Contains("mud-overlay") ? null : x.TextContent.Trim()).ToList();
+        Assert.Equal(["Saved menu", "saved", "end"], row.Where(x => x != null));
         Assert.Equal(["Reset", "Filter"], cut.FindAll(".filter-panel-actions-end .mud-button-root").Select(x => x.TextContent.Trim()));
     }
 

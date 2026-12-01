@@ -75,13 +75,73 @@
 
     @FilterTempalte
 
-    @* The last row, as in the prototype: saving and the saved filters at the start, Reset and Filter at the end, with a
-       line between them. The saved filters stay on one line: chips that don't fit are hidden from the end (filterPanel.js,
-       fitSavedRow) and "+N" lists them, each still with its own apply and delete. *@
+    @* The last row, as in the prototype: the Saved menu and the pinned saved filters at the start, Reset and Filter at the
+       end, with a line between them. The pinned filters stay on one line: chips that don't fit are hidden from the end
+       (filterPanel.js, fitSavedRow) and "+N" lists them. Everything else about saved filters (saving the current filters,
+       search, pin, delete) is in the Saved menu. *@
     <div class="filter-panel-actions">
-        <MudButton StartIcon="@Icons.Material.Filled.BookmarkAdd" Size="Size.Small" Variant="Variant.Outlined" OnClick="OpenSaveFilterDialog" Disabled="IsLoading">Save Filter</MudButton>
-        <div class="filter-saved-row" role="group" aria-label="Saved filters" @ref="SavedRow">
-            @foreach (var savedFilter in savedFilters)
+        <span class="filter-saved-menu-anchor">
+            <MudTooltip Text="All saved filters: search, pin, delete, save the current ones" Placement="Placement.Top" Disabled="SavedMenuOpen">
+                <MudButton StartIcon="@Icons.Material.Filled.Bookmarks" EndIcon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Variant="Variant.Outlined"
+                           Class="filter-saved-btn" OnClick="ToggleSavedMenu" Disabled="IsLoading"
+                           aria-haspopup="dialog" aria-expanded="@(SavedMenuOpen ? "true" : "false")" aria-label="@($"Saved filters: {savedFilters.Count}")">
+                    Saved
+                    @if (savedFilters.Count > 0)
+                    {
+                        <span class="filter-saved-count">@savedFilters.Count</span>
+                    }
+                </MudButton>
+            </MudTooltip>
+            <MudPopover Open="SavedMenuOpen" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Paper Elevation="8" Class="filter-menu filter-saved-menu filter-saved-main-menu">
+                <div role="dialog" aria-label="Saved filters" tabindex="-1" class="filter-saved-dialog" @onkeydown="SavedMenuKey">
+                    <div class="filter-saved-search">
+                        <MudIcon Icon="@Icons.Material.Filled.Search" />
+                        <input value="@SavedSearch" @oninput="e => SavedSearch = e.Value?.ToString() ?? string.Empty" @onkeydown="SavedSearchKey"
+                               placeholder="Search saved filters…" aria-label="Search saved filters" autocomplete="off" spellcheck="false" />
+                    </div>
+                    <button type="button" class="filter-saved-menu-item" disabled="@(ActiveFilterCount == 0)" @onclick="OpenSaveNew">
+                        <span class="filter-saved-menu-icon"><MudIcon Icon="@Icons.Material.Filled.BookmarkAdd" /></span>
+                        <span class="filter-saved-menu-label">Save current filters</span>
+                        <span class="filter-saved-menu-hint">@(ActiveFilterCount > 0 ? $"{ActiveFilterCount} active" : "none active")</span>
+                    </button>
+                    @if (SaveNewOpen)
+                    {
+                        <div class="filter-saved-new">
+                            <input value="@SaveNewName" @oninput="e => SaveNewName = e.Value?.ToString() ?? string.Empty" @onkeydown="SaveNewKey"
+                                   maxlength="50" placeholder="Name it, e.g. My stock" aria-label="Name for the saved filter" autocomplete="off" />
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="SaveNew">Save</MudButton>
+                        </div>
+                    }
+                    <hr />
+                    <div class="filter-saved-list">
+                        @{ var pinned = MatchingSaved(pinned: true); var others = MatchingSaved(pinned: false); }
+                        @if (pinned.Count > 0)
+                        {
+                            <h4 class="filter-saved-heading">Pinned</h4>
+                            @foreach (var savedFilter in pinned)
+                            {
+                                @SavedMenuRow(savedFilter)
+                            }
+                        }
+                        @if (others.Count > 0)
+                        {
+                            <h4 class="filter-saved-heading">@(savedFilters.Any(x => !x.Unpinned) ? "Others" : "Saved filters")</h4>
+                            @foreach (var savedFilter in others)
+                            {
+                                @SavedMenuRow(savedFilter)
+                            }
+                        }
+                        @if (pinned.Count == 0 && others.Count == 0)
+                        {
+                            <div class="filter-saved-nomatch">@(savedFilters.Count > 0 ? "No saved filters match" : "Nothing saved yet")</div>
+                        }
+                    </div>
+                </div>
+            </MudPopover>
+        </span>
+        <MudOverlay Visible="SavedMenuOpen" LockScroll="false" OnClick="CloseSavedMenu" />
+        <div class="filter-saved-row" role="group" aria-label="Pinned saved filters" @ref="SavedRow">
+            @foreach (var savedFilter in PinnedSaved)
             {
                 <MudTooltip Placement="Placement.Top" RootClass="filter-saved-item" @key="savedFilter">
                     <TooltipContent>
@@ -97,13 +157,18 @@
                     </ChildContent>
                 </MudTooltip>
             }
+            @if (PinnedSaved.Count == 0)
+            {
+                <span class="filter-saved-empty">@(savedFilters.Count > 0 ? "Pin a saved filter to show it here" : "No saved filters yet")</span>
+            }
             @* filterPanel.js shows this and writes "+N" in it; Blazor leaves the text alone because it renders the span empty. *@
             <span class="filter-saved-more" hidden @onkeydown="SavedMoreKey">
                 <button type="button" class="filter-saved-more-btn" dir="ltr" aria-haspopup="true" aria-expanded="@(SavedMoreOpen ? "true" : "false")"
-                        aria-label="@($"{SavedHiddenCount} more saved filters")" @onclick="() => SavedMoreOpen = !SavedMoreOpen"><span class="filter-saved-more-text"></span></button>
+                        aria-label="@($"{SavedHiddenCount} more pinned filters")" @onclick="() => SavedMoreOpen = !SavedMoreOpen"><span class="filter-saved-more-text"></span></button>
                 <MudPopover Open="SavedMoreOpen" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Paper Elevation="8" Class="filter-menu filter-saved-menu">
-                    <div class="filter-saved-menu-list" role="group" aria-label="More saved filters">
-                        @foreach (var savedFilter in savedFilters.Skip(savedFilters.Count - Math.Min(SavedHiddenCount, savedFilters.Count)))
+                    <div class="filter-saved-menu-list" role="group" aria-label="More pinned filters">
+                        <h4 class="filter-saved-heading">More pinned</h4>
+                        @foreach (var savedFilter in PinnedSaved.Skip(PinnedSaved.Count - Math.Min(SavedHiddenCount, PinnedSaved.Count)))
                         {
                             <div @key="savedFilter">@SavedChip(savedFilter)</div>
                         }
@@ -121,17 +186,29 @@
 </form>
 
 @code {
-    // One saved filter: a click on the name puts its filters back, the × deletes it (Delete or Backspace on the name
-    // too, as MudChip did). Its colour is the one chosen when it was saved; here it tints the chip and fills the dot.
-    // The × comes FIRST: when a saved filter is deleted, the next one slides into its place, so its × lands exactly
-    // under the mouse and clicking one spot again and again deletes them one after another (in the row and in "+N").
+    // A pinned saved filter in the row: a click puts its filters back. Its colour tints the chip and fills the dot.
+    // Deleting and unpinning are in the Saved menu.
     private RenderFragment SavedChip(SavedFilter savedFilter) =>
         @<span class="filter-saved-chip" style="@($"--c: {ColorVar(savedFilter.Color)}")">
-            <button type="button" class="filter-saved-delete" tabindex="-1" aria-label="@($"Delete saved filter {savedFilter.Name}")" @onclick="() => RemoveSavedFilter(savedFilter)">
-                <MudIcon Icon="@Icons.Material.Filled.Close" />
-            </button>
-            <button type="button" class="filter-saved-apply" @onclick="() => ApplySaved(savedFilter)" @onkeydown="e => SavedChipKey(e, savedFilter)">
+            <button type="button" class="filter-saved-apply" @onclick="() => ApplySaved(savedFilter)">
                 <span class="filter-saved-dot"></span><span class="filter-saved-name">@savedFilter.Name</span>
             </button>
         </span>;
+
+    // One saved filter in the Saved menu: apply (its name), pin or unpin, delete.
+    private RenderFragment SavedMenuRow(SavedFilter savedFilter) =>
+        @<div class="filter-saved-menu-row" data-i="@savedFilters.IndexOf(savedFilter)" @key="savedFilter.Name">
+            <button type="button" class="filter-saved-menu-item filter-saved-menu-apply" title="@string.Join(" · ", savedFilter.Filters.Select(DescribeFilter))" @onclick="() => ApplySaved(savedFilter)">
+                <span class="filter-saved-dot" style="@($"--c: {ColorVar(savedFilter.Color)}")"></span>
+                <span class="filter-saved-menu-label">@savedFilter.Name</span>
+            </button>
+            <button type="button" class="@(savedFilter.Unpinned ? "filter-saved-icon filter-saved-pin" : "filter-saved-icon filter-saved-pin on")" aria-pressed="@(savedFilter.Unpinned ? "false" : "true")"
+                    aria-label="@($"{(savedFilter.Unpinned ? "Pin" : "Unpin")} {savedFilter.Name}")" title="@(savedFilter.Unpinned ? "Pin: show in the row" : "Unpin: hide from the row")"
+                    @onclick="() => TogglePin(savedFilter)">
+                <MudIcon Icon="@Icons.Material.Filled.PushPin" />
+            </button>
+            <button type="button" class="filter-saved-icon filter-saved-remove" aria-label="@($"Delete {savedFilter.Name}")" title="Delete" @onclick="() => DeleteFromMenu(savedFilter)">
+                <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" />
+            </button>
+        </div>;
 }

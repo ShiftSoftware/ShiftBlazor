@@ -1098,8 +1098,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     max-width: 220px;
 }
 
-/* A saved filter: tinted with its colour, a small × that deletes it, a dot of the colour and its name. The × is first,
-   so the next chip's × slides in under the mouse after a delete (see FilterPanel.razor, SavedChip). */
+/* A pinned saved filter: tinted with its colour, a dot of the colour and its name. (Deleting is in the Saved menu.) */
 .filter-saved-chip {
     display: inline-flex;
     align-items: center;
@@ -1123,7 +1122,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     min-width: 0;
     height: 100%;
     padding: 0;
-    padding-inline: 3px 10px;
+    padding-inline: 8px 10px;
     border: 0;
     border-radius: 11px;
     background: transparent;
@@ -1144,32 +1143,6 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.filter-saved-delete {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    margin-inline-start: 2px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--mud-palette-text-secondary);
-    cursor: pointer;
-}
-
-.filter-saved-delete .mud-icon-root {
-    width: 13px;
-    height: 13px;
-    font-size: 13px;
-}
-
-.filter-saved-delete:hover {
-    background: var(--mud-palette-action-default-hover);
-    color: var(--mud-palette-text-primary);
 }
 
 .filter-saved-apply:focus-visible,
@@ -1199,13 +1172,239 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     background: rgba(var(--mud-palette-primary-rgb), .08);
 }
 
-/* "+N": the hidden saved filters, one per line, each still with its own ×. */
+/* "+N": the pinned saved filters that didn't fit, one per line. */
 .filter-saved-menu-list {
-    padding: 6px;
+    padding: 4px 6px 6px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
+}
+
+.filter-saved-menu-list > .filter-saved-heading {
+    margin-inline: 6px;
+}
+
+/* No pinned saved filter to show in the row. */
+.filter-saved-empty {
+    color: var(--mud-palette-text-disabled);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The Saved button: "Saved", how many there are, and the arrow of a menu. */
+.filter-panel-actions .filter-saved-btn.mud-button-root {
+    padding-inline: 8px 2px;
+}
+
+.filter-panel-actions .filter-saved-btn .mud-button-icon-end {
+    margin-inline-start: -1px;
+}
+
+.filter-saved-count {
+    min-width: 16px;
+    height: 16px;
+    margin-inline-start: 5px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: rgba(var(--mud-palette-primary-rgb), .14);
+    color: var(--mud-palette-primary);
+    font-size: 10.5px;
+    line-height: 16px;
+    text-align: center;
+    letter-spacing: 0;
+}
+
+/* The Saved menu: search, "Save current filters", then every saved filter (pinned first) with pin and delete. */
+.mud-popover.filter-saved-main-menu {
+    min-width: 320px;
+    max-width: min(340px, calc(100vw - 16px));
+    max-height: min(420px, calc(100vh - 16px));
+    overflow: auto;
+    padding: 4px 0;
+    font-size: 13px;
+}
+
+/* The menu takes the keyboard focus when an empty spot in it is clicked, so Escape still closes it; no ring for that. */
+.filter-saved-dialog:focus {
+    outline: 0;
+}
+
+.filter-saved-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 10px 6px;
+    padding: 0 8px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-saved-search .mud-icon-root {
+    font-size: 18px;
+}
+
+.filter-saved-search input,
+.filter-saved-new input {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+}
+
+.filter-saved-new {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+}
+
+.filter-saved-new input {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    font-size: 12.5px;
+}
+
+.filter-saved-new input:focus {
+    border-color: var(--mud-palette-primary);
+}
+
+.mud-popover.filter-saved-main-menu hr {
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--mud-palette-table-lines);
+}
+
+.filter-saved-heading {
+    margin: 4px 12px 2px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.filter-saved-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 5px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.filter-saved-menu-item:hover,
+.filter-saved-menu-item:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+    outline: 0;
+}
+
+.filter-saved-menu-item[disabled] {
+    opacity: .5;
+    cursor: default;
+}
+
+.filter-saved-menu-item[disabled]:hover {
+    background: transparent;
+}
+
+.filter-saved-menu-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-saved-menu-icon .mud-icon-root {
+    font-size: 16px;
+}
+
+.filter-saved-menu-label {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-saved-menu-hint {
+    flex: none;
+    color: var(--mud-palette-text-disabled);
+    font-size: 12px;
+}
+
+.filter-saved-menu-row {
+    display: flex;
+    align-items: center;
+}
+
+.filter-saved-menu-row .filter-saved-menu-apply {
+    flex: 1;
+}
+
+.filter-saved-menu-row .filter-saved-dot {
+    margin-inline: 2px 0;
+}
+
+/* Pin and delete: quiet round buttons at the end of each row. */
+.filter-saved-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mud-palette-text-disabled);
+    cursor: pointer;
+}
+
+.filter-saved-icon:last-child {
+    margin-inline-end: 6px;
+}
+
+.filter-saved-icon .mud-icon-root {
+    font-size: 17px;
+}
+
+.filter-saved-icon:hover,
+.filter-saved-icon:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+    outline: 0;
+}
+
+.filter-saved-icon.on {
+    color: var(--mud-palette-primary);
+}
+
+/* An unpinned pin leans over. */
+.filter-saved-pin:not(.on) .mud-icon-root {
+    transform: rotate(45deg);
+}
+
+.filter-saved-nomatch {
+    padding: 8px 14px;
+    color: var(--mud-palette-text-disabled);
+    font-size: 13px;
 }
 
 /* Phones: the saved chips get a whole line; Save Filter goes under them at the start, Reset and Filter at the end.

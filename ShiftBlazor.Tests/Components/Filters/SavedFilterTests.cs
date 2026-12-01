@@ -14,8 +14,9 @@ using static ShiftSoftware.ShiftBlazor.Filters.FilterPanel;
 namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters;
 
 /// <summary>
-/// What saved filters do: saving the panel's filters under a name, showing them as chips, putting a saved filter's
-/// values back in the panel, deleting one, and keeping them in the browser's settings. A new look must keep all of it.
+/// What saved filters do: saving the panel's filters under a name, showing the pinned ones as chips, putting a saved
+/// filter's values back in the panel, pinning, deleting, and keeping them in the browser's settings. Saving, pinning and
+/// deleting are in the Saved menu, as in the prototype.
 /// </summary>
 public class SavedFilterTests : ShiftBlazorTestContext
 {
@@ -86,13 +87,18 @@ public class SavedFilterTests : ShiftBlazorTestContext
     }
 
     [Fact]
-    public void Saving_with_no_filter_set_saves_nothing()
+    public void Saving_with_no_filter_set_is_greyed_out_and_saves_nothing()
     {
-        Render<MudDialogProvider>();
         var cut = Render<FilterPanelFixture>();
+        ClearNumber(cut);   // the non-nullable Number filter starts at 0, which counts as set (known old bug)
 
-        ClickSave(cut);
+        OpenMenu(cut);
+        var save = SaveCurrentItem(cut);
+        Assert.True(save.HasAttribute("disabled"));
+        Assert.Equal("none active", save.QuerySelector(".filter-saved-menu-hint")!.TextContent.Trim());
+        cut.InvokeAsync(() => save.Click());
 
+        Assert.Empty(cut.FindAll(".filter-saved-new"));
         Assert.Null(Settings.GetSavedFilters(ListId));
         Assert.Empty(ChipNames(cut));
     }
@@ -100,41 +106,180 @@ public class SavedFilterTests : ShiftBlazorTestContext
     [Fact]
     public void Saving_puts_the_new_filter_first_and_a_same_name_replaces_the_old_one()
     {
-        Seed(Saved("Old", new BasicFilter("StringType", ODataOperator.Contains, "x")), Saved("mine", new BasicFilter("StringType", ODataOperator.Contains, "y")));
-        var dialogs = Render<MudDialogProvider>();
+        Seed(Saved("Old", new BasicFilter("StringType", ODataOperator.Contains, "x")), Saved("mine", new BasicFilter("StringType", ODataOperator.Contains, "y")) with { Color = Color.Error });
         var cut = Render<FilterPanelFixture>();
         var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
         cut.InvokeAsync(() => list.Filters.Values.Single(x => x.Field == "StringType").Value = "abc");
 
-        ClickSave(cut);
-        SaveDialog(dialogs, "Mine");
+        SaveCurrent(cut, "Mine");
 
         cut.WaitForAssertion(() => Assert.Equal(["Mine", "Old"], ChipNames(cut)));
+        Assert.Empty(cut.FindAll(".mud-popover-open.filter-saved-main-menu"));   // saving closes the menu
         var saved = Settings.GetSavedFilters(ListId)!;
         Assert.Equal(["Mine", "Old"], saved.Select(x => x.Name));
+        Assert.Equal(Color.Error, saved[0].Color);   // the one it replaced keeps its colour
+        Assert.False(saved[0].Unpinned);
         // Every field with a value is saved with its operator (the empty Number box is saved as 0: a known old bug,
         // a non-nullable number filter starts at 0).
         Assert.Contains(new BasicFilter("StringType", ODataOperator.Equal, "abc"), saved[0].Filters);
     }
 
     [Fact]
-    public void The_delete_x_comes_first_so_the_next_chips_x_lands_under_the_mouse()
+    public void Chips_only_apply_and_deleting_is_in_the_menu()
     {
-        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")));
         var cut = Render<FilterPanelFixture>();
 
-        Assert.All(cut.FindAll(".filter-saved-chip"), chip => Assert.Contains("filter-saved-delete", chip.Children[0].ClassList));
+        Assert.Equal(["BUTTON"], Chip(cut, "Mine").Children.Select(x => x.TagName));
+        Assert.Contains("filter-saved-apply", Chip(cut, "Mine").Children[0].ClassList);
     }
 
     [Fact]
-    public void Delete_or_backspace_on_a_saved_filter_deletes_it_as_the_old_chip_did()
+    public void Saving_without_a_name_uses_my_filter_n_and_never_replaces_one_already_called_that()
+    {
+        Seed(Saved("My filter 2", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.InvokeAsync(() => list.Filters.Values.Single(x => x.Field == "StringType").Value = "abc");
+
+        SaveCurrent(cut, "  ");
+
+        cut.WaitForAssertion(() => Assert.Equal(["My filter 3", "My filter 2"], Settings.GetSavedFilters(ListId)!.Select(x => x.Name)));
+    }
+
+    [Fact]
+    public void New_saved_filters_take_the_next_colour_in_turn()
+    {
+        Seed(Saved("A", new BasicFilter("StringType", ODataOperator.Contains, "x")), Saved("B", new BasicFilter("StringType", ODataOperator.Contains, "y")));
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.InvokeAsync(() => list.Filters.Values.Single(x => x.Field == "StringType").Value = "abc");
+
+        SaveCurrent(cut, "C");
+
+        cut.WaitForAssertion(() => Assert.Equal(Color.Tertiary, Settings.GetSavedFilters(ListId)![0].Color));   // 3rd colour for the 3rd
+    }
+
+    [Fact]
+    public void The_menu_lists_pinned_then_others_and_unpinning_takes_a_chip_out_of_the_row_but_keeps_it()
     {
         Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
         var cut = Render<FilterPanelFixture>();
 
-        cut.InvokeAsync(() => Chip(cut, "Mine").QuerySelector(".filter-saved-apply")!.KeyDown("Delete"));
+        OpenMenu(cut);
+        Assert.Equal(["Pinned"], MenuHeadings(cut));
+        cut.InvokeAsync(() => MenuRow(cut, "Theirs").QuerySelector(".filter-saved-pin")!.Click());
+        cut.Render();
 
-        cut.WaitForAssertion(() => Assert.Equal(["Theirs"], ChipNames(cut)));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(["Mine"], ChipNames(cut));
+            Assert.Equal(["Pinned", "Others"], MenuHeadings(cut));
+            Assert.Equal(["Mine", "Theirs"], MenuNames(cut));
+        });
+        var saved = Settings.GetSavedFilters(ListId)!;
+        Assert.Equal([false, true], saved.Select(x => x.Unpinned));
+        Assert.Equal(["Mine", "Theirs"], saved.Select(x => x.Name));   // same order, nothing lost
+
+        cut.InvokeAsync(() => MenuRow(cut, "Theirs").QuerySelector(".filter-saved-pin")!.Click());
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Equal(["Mine", "Theirs"], ChipNames(cut)));
+    }
+
+    [Fact]
+    public void After_pin_or_delete_the_cursor_goes_back_into_the_menu_so_escape_still_closes_it()
+    {
+        var script = JSInterop.SetupModule(x => x.Arguments.Count > 0 && x.Arguments[0] is string path && path.StartsWith(ScriptPath));
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var cut = Render<FilterPanelFixture>();
+        OpenMenu(cut);
+
+        cut.InvokeAsync(() => MenuRow(cut, "Theirs").QuerySelector(".filter-saved-pin")!.Click());
+        cut.Render();
+
+        // Back to that row's pin (its place in the saved list, which pinning doesn't change); on touch screens too.
+        cut.WaitForAssertion(() => Assert.Contains(script.Invocations["focusWhenShown"], x =>
+            (string)x.Arguments[0]! == ".mud-popover-open.filter-saved-main-menu .filter-saved-menu-row[data-i=\"1\"] .filter-saved-pin" && (bool)x.Arguments[1]!));
+        Assert.Equal("1", MenuRow(cut, "Theirs").GetAttribute("data-i"));
+
+        cut.InvokeAsync(() => MenuRow(cut, "Mine").QuerySelector(".filter-saved-remove")!.Click());
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Equal(".mud-popover-open.filter-saved-main-menu .filter-saved-search input",
+            (string)script.Invocations["focusWhenShown"].Last().Arguments[0]!));
+
+        // Escape anywhere in the menu (it takes the focus when an empty spot is clicked) closes it.
+        Assert.Equal("-1", cut.Find(".mud-popover-open .filter-saved-dialog").GetAttribute("tabindex"));
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-dialog").KeyDown("Escape"));
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".mud-popover-open.filter-saved-main-menu")));
+    }
+
+    [Fact]
+    public void Opening_the_menu_puts_the_cursor_in_search_except_on_touch_screens()
+    {
+        var script = JSInterop.SetupModule(x => x.Arguments.Count > 0 && x.Arguments[0] is string path && path.StartsWith(ScriptPath));
+        var cut = Render<FilterPanelFixture>();
+
+        OpenMenu(cut);
+
+        cut.WaitForAssertion(() =>
+        {
+            var focus = Assert.Single(script.Invocations["focusWhenShown"]);
+            Assert.Equal(".mud-popover-open.filter-saved-main-menu .filter-saved-search input", focus.Arguments[0]);
+            Assert.Equal(false, focus.Arguments[1]);   // "not on touch screens"
+        });
+    }
+
+    [Fact]
+    public void With_none_pinned_the_row_says_so()
+    {
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")) with { Unpinned = true });
+        var cut = Render<FilterPanelFixture>();
+
+        Assert.Empty(ChipNames(cut));
+        Assert.Equal("Pin a saved filter to show it here", cut.Find(".filter-saved-empty").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Search_keeps_the_matching_ones_and_enter_puts_back_the_first()
+    {
+        Seed(
+            Saved("Allocated this month", new BasicFilter("StringType", ODataOperator.Contains, "a")),
+            Saved("No warranty", new BasicFilter("StringType", ODataOperator.Contains, "w")),
+            Saved("Land Cruiser", new BasicFilter("StringType", ODataOperator.Contains, "lc")) with { Unpinned = true });
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+
+        OpenMenu(cut);
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-search input").Input("LAND"));
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Equal(["Land Cruiser"], MenuNames(cut)));
+        Assert.Equal(["Others"], MenuHeadings(cut));
+
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-search input").Input("zzz"));
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Equal("No saved filters match", cut.Find(".mud-popover-open .filter-saved-nomatch").TextContent.Trim()));
+
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-search input").Input("war"));
+        cut.Render();
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-search input").KeyDown("Enter"));
+        cut.WaitForAssertion(() => Assert.Equal("w", list.Filters.Values.Single(x => x.Field == "StringType").Value));
+        cut.Render();
+        Assert.Empty(cut.FindAll(".mud-popover-open.filter-saved-main-menu"));   // putting one back closes the menu
+    }
+
+    [Fact]
+    public void A_saved_filter_kept_before_pinning_existed_reads_as_pinned()
+    {
+        // What the browser holds for a filter saved by the old version: no "Unpinned".
+        const string old = "{\"Name\":\"Old\",\"Color\":1,\"Filters\":[{\"Field\":\"StringType\",\"Operator\":0,\"Value\":\"x\"}]}";
+
+        var saved = System.Text.Json.JsonSerializer.Deserialize<SavedFilter>(old)!;
+
+        Assert.False(saved.Unpinned);
+        Assert.Equal("Old", saved.Name);
+        Assert.Equal(Color.Primary, saved.Color);
+        Assert.Equal("x", Assert.Single(saved.Filters).Value);
     }
 
     [Fact]
@@ -173,6 +318,44 @@ public class SavedFilterTests : ShiftBlazorTestContext
         Assert.Equal(1, runtime.FailedImports);   // it was tried once, failed, and the panel carried on without it
     }
 
+    [Fact]
+    public void The_row_is_fitted_even_when_the_panel_redraws_while_the_script_is_still_loading()
+    {
+        var script = JSInterop.SetupModule(x => x.Arguments.Count > 0 && x.Arguments[0] is string path && path.StartsWith(ScriptPath));
+        var runtime = new SlowImport(JSInterop.JSRuntime);
+        Services.AddSingleton<IJSRuntime>(runtime);
+        Services.AddSingleton<IJSInProcessRuntime>(runtime);
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")));
+        var cut = Render<FilterPanelFixture>();
+        var panel = cut.FindComponent<global::ShiftSoftware.ShiftBlazor.Filters.FilterPanel>();
+
+        panel.Render();   // the panel draws again before the file has arrived (as the list loading does in a browser)
+        panel.Render();
+        runtime.Gate.SetResult();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(script.Invocations["fitSavedRow"]));
+        Assert.Single(JSInterop.Invocations["import"]);   // loaded once
+    }
+
+    private sealed class SlowImport(IJSRuntime inner) : IJSInProcessRuntime
+    {
+        public readonly TaskCompletionSource Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TResult Invoke<TResult>(string identifier, params object?[]? args) => ((IJSInProcessRuntime)inner).Invoke<TResult>(identifier, args);
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
+            identifier == "import" ? Later<TValue>(identifier, args) : inner.InvokeAsync<TValue>(identifier, args);
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+            identifier == "import" ? Later<TValue>(identifier, args) : inner.InvokeAsync<TValue>(identifier, cancellationToken, args);
+
+        private async ValueTask<TValue> Later<TValue>(string identifier, object?[]? args)
+        {
+            await Gate.Task;
+            return await inner.InvokeAsync<TValue>(identifier, args);
+        }
+    }
+
     private sealed class ImportFails(IJSRuntime inner) : IJSInProcessRuntime
     {
         // Local storage (saved filters) uses the in-process calls; those pass straight through.
@@ -196,7 +379,7 @@ public class SavedFilterTests : ShiftBlazorTestContext
     private const string ScriptPath = "./_content/ShiftSoftware.ShiftBlazor/filterPanel.js?v=";
 
     [Fact]
-    public void Plus_n_lists_the_saved_filters_that_did_not_fit_and_each_still_applies_and_deletes()
+    public void Plus_n_lists_the_pinned_filters_that_did_not_fit_and_each_still_applies()
     {
         Seed(
             Saved("One", new BasicFilter("StringType", ODataOperator.Contains, "1")),
@@ -209,22 +392,18 @@ public class SavedFilterTests : ShiftBlazorTestContext
         // What filterPanel.js reports when the last two chips don't fit.
         cut.InvokeAsync(() => panel.Instance.SavedRowFitted(2));
         cut.InvokeAsync(() => cut.Find(".filter-saved-more-btn").Click());
+        Assert.Equal("More pinned", cut.WaitForElement(".mud-popover-open.filter-saved-menu .filter-saved-heading").TextContent.Trim());
 
         cut.Render();   // the click redraws the panel; the list itself is drawn by the popover provider
         var menuNames = () => cut.FindAll(".mud-popover-open.filter-saved-menu .filter-saved-name").Select(x => x.TextContent.Trim()).ToList();
         cut.WaitForAssertion(() => Assert.Equal(["Two", "Three"], menuNames()));
-        Assert.Equal("2 more saved filters", cut.Find(".filter-saved-more-btn").GetAttribute("aria-label"));
+        Assert.Equal("2 more pinned filters", cut.Find(".filter-saved-more-btn").GetAttribute("aria-label"));
 
         cut.InvokeAsync(() => cut.FindAll(".mud-popover-open.filter-saved-menu .filter-saved-chip")
             .Single(x => x.TextContent.Trim() == "Two").QuerySelector(".filter-saved-apply")!.Click());
         cut.WaitForAssertion(() => Assert.Equal("2", list.Filters.Values.Single(x => x.Field == "StringType").Value));
-
-        cut.InvokeAsync(() => cut.Find(".filter-saved-more-btn").Click());
         cut.Render();
-        cut.WaitForAssertion(() => Assert.Equal(["Two", "Three"], menuNames()));
-        cut.InvokeAsync(() => cut.FindAll(".mud-popover-open.filter-saved-menu .filter-saved-chip")
-            .Single(x => x.TextContent.Trim() == "Three").QuerySelector(".filter-saved-delete")!.Click());
-        cut.WaitForAssertion(() => Assert.Equal(["One", "Two"], Settings.GetSavedFilters(ListId)!.Select(x => x.Name)));
+        Assert.Empty(cut.FindAll(".mud-popover-open.filter-saved-menu"));   // putting one back closes the list
     }
 
     // ---- How the row is used. These change with the row's look; what they check does not. ----
@@ -238,15 +417,49 @@ public class SavedFilterTests : ShiftBlazorTestContext
     private static void ApplyChip(IRenderedComponent<FilterPanelFixture> cut, string name) =>
         cut.InvokeAsync(() => Chip(cut, name).QuerySelector(".filter-saved-apply")!.Click());
 
-    private static void DeleteChip(IRenderedComponent<FilterPanelFixture> cut, string name) =>
-        cut.InvokeAsync(() => Chip(cut, name).QuerySelector(".filter-saved-delete")!.Click());
-
-    private static void ClickSave(IRenderedComponent<FilterPanelFixture> cut) =>
-        cut.FindAll(".filter-panel-actions button").Single(x => x.TextContent.Trim() == "Save Filter").Click();
-
-    private static void SaveDialog(IRenderedComponent<MudDialogProvider> dialogs, string name)
+    private static void DeleteChip(IRenderedComponent<FilterPanelFixture> cut, string name)
     {
-        dialogs.WaitForElement(".mud-dialog input").Input(name);
-        dialogs.FindAll(".mud-dialog button").Single(x => x.TextContent.Trim() == "Save").Click();
+        OpenMenu(cut);
+        cut.InvokeAsync(() => MenuRow(cut, name).QuerySelector(".filter-saved-remove")!.Click());
+        cut.Render();
+    }
+
+    private static void OpenMenu(IRenderedComponent<FilterPanelFixture> cut)
+    {
+        if (cut.FindAll(".mud-popover-open.filter-saved-main-menu").Count > 0)
+            return;
+        cut.InvokeAsync(() => cut.Find("button.filter-saved-btn").Click());
+        cut.Render();   // the click redraws the panel; the menu itself is drawn by the popover provider
+        cut.WaitForElement(".mud-popover-open.filter-saved-main-menu");
+    }
+
+    private static IElement SaveCurrentItem(IRenderedComponent<FilterPanelFixture> cut) =>
+        cut.FindAll(".mud-popover-open.filter-saved-main-menu button.filter-saved-menu-item")
+            .Single(x => x.QuerySelector(".filter-saved-menu-label")?.TextContent.Trim() == "Save current filters");
+
+    private static void SaveCurrent(IRenderedComponent<FilterPanelFixture> cut, string name)
+    {
+        OpenMenu(cut);
+        cut.InvokeAsync(() => SaveCurrentItem(cut).Click());
+        cut.Render();
+        cut.WaitForElement(".mud-popover-open .filter-saved-new input");
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-new input").Input(name));
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-new input").KeyDown("Enter"));
+        cut.Render();
+    }
+
+    private static IElement MenuRow(IRenderedComponent<FilterPanelFixture> cut, string name) =>
+        cut.FindAll(".mud-popover-open .filter-saved-menu-row").Single(x => x.QuerySelector(".filter-saved-menu-label")!.TextContent.Trim() == name);
+
+    private static List<string> MenuNames(IRenderedComponent<FilterPanelFixture> cut) =>
+        cut.FindAll(".mud-popover-open .filter-saved-menu-row .filter-saved-menu-label").Select(x => x.TextContent.Trim()).ToList();
+
+    private static List<string> MenuHeadings(IRenderedComponent<FilterPanelFixture> cut) =>
+        cut.FindAll(".mud-popover-open.filter-saved-main-menu .filter-saved-heading").Select(x => x.TextContent.Trim()).ToList();
+
+    private static void ClearNumber(IRenderedComponent<FilterPanelFixture> cut)
+    {
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.InvokeAsync(() => list.Filters.Values.Single(x => x.Field == "IntType").Value = null);
     }
 }
