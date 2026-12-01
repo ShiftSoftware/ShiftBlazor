@@ -104,6 +104,35 @@ export function unfitSummaryRow(row) {
     if (row) row._shiftObserver = null;
 }
 
+// A popup (the date filter's calendar) that would stick out of the screen is moved back inside, 8 px from the edge.
+// MudBlazor places it (centered under its box); this only adds a sideways shift, measured again each time it opens.
+// MudBlazor first draws a new popup far off screen and moves it into place a moment later, so this waits until the popup
+// is on screen and has stayed in the same place for two frames before measuring it.
+export function keepOnScreen(selector) {
+    const edge = 8;
+    let tries = 0, last = null, reset = false;
+    const fit = () => {
+        const el = document.querySelector(selector);
+        if (el && !reset) {
+            el.style.marginLeft = "0px";   // measure where MudBlazor puts it, without an earlier shift
+            reset = true;
+        }
+        const room = document.documentElement.clientWidth;
+        const r = el?.getBoundingClientRect();
+        const placed = r && r.width > 0 && r.right > 0 && r.left < room;
+        if (!placed || last === null || Math.abs(r.left - last) > 0.5) {
+            last = placed ? r.left : null;
+            if (++tries < 60) requestAnimationFrame(fit);
+            return;
+        }
+        let shift = 0;
+        if (r.right > room - edge) shift = room - edge - r.right;
+        if (r.left + shift < edge) shift = edge - r.left;
+        if (shift !== 0) el.style.marginLeft = shift + "px";
+    };
+    requestAnimationFrame(fit);
+}
+
 // Stops watching the row (the panel is going away).
 export function unfitSavedRow(row) {
     row?._shiftObserver?.disconnect();

@@ -1,6 +1,9 @@
 ﻿@using System.Globalization
 @using ShiftSoftware.ShiftBlazor.Filters.Models
 @inherits FilterUIBase
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JsRuntime
 
 @* 
     TODO:
@@ -52,11 +55,13 @@
     }
 
     @* Centered under the box (it used to start at the box's left edge and grow right, so on the right half of the
-       screen the second month ran off the edge). *@
-    <MudPopover Open="IsPickerOpen" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+       screen the second month ran off the edge), and compact (main.css, "filter-date-picker"): the same two months
+       with smaller days and no year banner, about 450 px instead of 630. *@
+    <MudPopover Open="IsPickerOpen" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" Class="filter-date-picker">
         <MudDateRangePicker DateRange="_dateRangeValue"
                             DateRangeChanged="RangeChangedHandler"
                             Elevation="0"
+                            ShowToolbar="false"
                             PickerVariant="PickerVariant.Static" />
     </MudPopover>
 
@@ -133,6 +138,8 @@
 
     private void OpenPicker()
     {
+        if (!IsPickerOpen)
+            keepCalendarOnScreen = true;
         IsPickerOpen = true;
         _IsMenuOpen = false;
     }
@@ -233,6 +240,47 @@
                     ClosePicker();
                 }
                 break;
+        }
+    }
+
+    // The calendar opens centered under the box. Near the screen's edge that can still put part of it off screen
+    // (it is wider than a narrow box): once it is drawn, filterPanel.js moves it back inside, 8 px from the edge.
+    private bool keepCalendarOnScreen;
+    private Task<Microsoft.JSInterop.IJSObjectReference?>? scriptLoading;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        if (!keepCalendarOnScreen)
+            return;
+        keepCalendarOnScreen = false;
+
+        scriptLoading ??= FilterPanelScript.ImportAsync(JsRuntime);
+        var script = await scriptLoading;
+        if (script == null)
+            return;
+
+        try
+        {
+            await script.InvokeVoidAsync("keepOnScreen", ".mud-popover-open.filter-date-picker");
+        }
+        catch (Exception e) when (e is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or TaskCanceledException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (scriptLoading is { IsCompletedSuccessfully: true } && scriptLoading.Result is { } script)
+        {
+            try
+            {
+                await script.DisposeAsync();
+            }
+            catch (Exception e) when (e is Microsoft.JSInterop.JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+            {
+            }
         }
     }
 }

@@ -128,6 +128,45 @@ public class FilterPanelExtrasTests : ShiftBlazorTestContext
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".filter-panel-progress")));
     }
 
+    [Fact]
+    public void Date_calendar_is_two_compact_months_centered_under_the_box_and_still_picks_a_range()
+    {
+        var cut = Render<FilterPanelFixture>();
+        var date = UiOf(cut, "DateTimeType");
+
+        date.FindAll("input")[0].Focus();   // the start box: the calendar opens, as it always did
+
+        var calendar = cut.WaitForElement(".mud-popover-open.filter-date-picker");
+        Assert.Contains("mud-popover-anchor-bottom-center", calendar.ClassList);
+        Assert.Contains("mud-popover-top-center", calendar.ClassList);
+        Assert.Equal(2, calendar.QuerySelectorAll(".mud-picker-calendar-container").Length);   // still two months
+        Assert.Empty(calendar.QuerySelectorAll(".mud-picker-toolbar"));                        // no year banner
+
+        var days = calendar.QuerySelectorAll(".mud-picker-calendar-container:first-child button.mud-day:not(.mud-hidden)").ToList();
+        cut.InvokeAsync(() => days[9].Click());
+        cut.InvokeAsync(() => cut.FindAll(".mud-popover-open.filter-date-picker .mud-picker-calendar-container:first-child button.mud-day:not(.mud-hidden)")[14].Click());
+
+        cut.WaitForAssertion(() =>
+        {
+            var range = Assert.IsType<DateRange>(date.Instance.Filter.Value);
+            Assert.NotNull(range.Start);
+            Assert.NotNull(range.End);
+            Assert.True(range.End > range.Start);
+        });
+    }
+
+    [Fact]
+    public void Opening_the_date_calendar_keeps_it_on_screen()
+    {
+        var script = JSInterop.SetupModule(x => x.Arguments.Count > 0 && x.Arguments[0] is string path && path.Contains("filterPanel.js"));
+        var cut = Render<FilterPanelFixture>();
+
+        UiOf(cut, "DateTimeType").FindAll("input")[0].Focus();
+
+        cut.WaitForAssertion(() => Assert.Equal(".mud-popover-open.filter-date-picker",
+            Assert.Single(script.Invocations["keepOnScreen"]).Arguments[0]));
+    }
+
     private static IRenderedComponent<FilterUIBase> UiOf(IRenderedComponent<FilterPanelFixture> cut, string field) =>
         cut.FindComponents<FilterUIBase>().Single(x => x.Instance.Filter.Field == field);
 }
