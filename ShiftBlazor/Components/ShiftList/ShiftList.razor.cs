@@ -514,6 +514,18 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         if (!IsFilterPanelOpen)
             ToggleFilterPanel();
     }
+
+    // The × of a filter in the find row: the filter goes back to empty (its starting operator, no value) and the list
+    // reloads. Empty, not the page's starting value: a filter the page filled in would otherwise come straight back.
+    private void RemoveAppliedFilter(Guid id)
+    {
+        if (!Filters.TryGetValue(id, out var filter) || filter.IsHidden)
+            return;
+
+        filter.Value = null;
+        filter.Operator = filter.OriginalState.Operator;
+        Reload();
+    }
     public HashSet<Guid> ActiveOperations { get; set; } = [];
     private CancellationTokenSource? ReloadBlockTokenSource;
     public bool IsLoading { get; set; }

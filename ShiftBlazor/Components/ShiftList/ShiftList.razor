@@ -158,7 +158,7 @@
                         @* While the filter panel is hidden: what the list is filtered by, in one line. *@
                         @if (EnableFilterPanel && !IsFilterPanelOpen && AppliedFilters.Count > 0)
                         {
-                            <ShiftSoftware.ShiftBlazor.Filters.UI.FilterSummary Items="AppliedFilters" OnOpen="OpenFilterPanel" />
+                            <ShiftSoftware.ShiftBlazor.Filters.UI.FilterSummary Items="AppliedFilters" OnOpen="OpenFilterPanel" OnRemove="RemoveAppliedFilter" />
                         }
 
                         @* Before the box, not after: the row is end-docked, so a counter placed

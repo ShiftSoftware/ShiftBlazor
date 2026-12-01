@@ -2187,14 +2187,44 @@ tr:has(> td .attention-row--info) > td {
     min-width: 0;
 }
 
+/* × first, then the words: the padding and the round corner are at the words' far end. */
+.filter-summary-x {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-inline-start: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.filter-summary-x .mud-icon-root {
+    width: 15px;
+    height: 15px;
+    font-size: 15px;
+}
+
+.filter-summary-x:hover,
+.filter-summary-x:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+    outline: 0;
+}
+
 .filter-summary-main {
     display: block;
     min-width: 0;
     max-width: 280px;
     height: 100%;
-    padding: 0 10px;
+    padding: 0;
+    padding-inline: 2px 10px;
     border: 0;
-    border-radius: 13px;
+    border-radius: 0 13px 13px 0;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -2203,6 +2233,10 @@ tr:has(> td .attention-row--info) > td {
     overflow: hidden;
     text-overflow: ellipsis;
     cursor: pointer;
+}
+
+[dir="rtl"] .filter-summary-main {
+    border-radius: 13px 0 0 13px;
 }
 
 .filter-summary-main b {

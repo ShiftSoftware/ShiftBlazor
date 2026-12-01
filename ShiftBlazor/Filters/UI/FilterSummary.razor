@@ -6,11 +6,17 @@
     The filters the list is filtered by, in one line, while the filter panel is hidden (as in the prototype):
     "VIN contains JTMHV", "Spec Changed: Yes"... As many whole ones as fit, the next one shortened when a useful part
     of it fits, the rest as "+N" (filterPanel.js, fitSummaryRow). A click on one, or on "+N", opens the panel.
+    The × removes that filter and the list reloads at once (the panel, with its Filter button, is hidden). The × comes
+    FIRST: the next filter slides into the removed one's place, so its × lands under the mouse, and clicking one spot
+    again and again removes them one after another.
 *@
 <div class="filter-summary" role="group" aria-label="Active filters" @ref="Row">
-    @foreach (var item in Items.Select(FilterSummaryItem.Of))
+    @foreach (var (item, index) in Items.Where(x => !removing.Contains(x.Id)).Select(FilterSummaryItem.Of).Select((x, i) => (x, i)))
     {
         <span class="filter-summary-item" @key="item.Id">
+            <button type="button" class="filter-summary-x" aria-label="@($"Remove the {item.Label} filter")" title="Remove" @onclick="() => Remove(item.Id, index)">
+                <MudIcon Icon="@Icons.Material.Filled.Close" />
+            </button>
             <button type="button" class="filter-summary-main" dir="auto" title="@item.Sentence" aria-label="@($"{item.Sentence}. Show filters")" @onclick="Open">
                 <b><bdi>@item.Label</bdi></b>@(item.Operator == ":" ? ":" : " ")@if (item.Operator != ":") {<span class="filter-summary-op">@item.Operator</span>}@(item.Value.Length > 0 ? " " : "")@if (item.Value.Length > 0) {<bdi class="filter-summary-value">@item.Value</bdi>}
             </button>
@@ -29,6 +35,16 @@
     [Parameter]
     public EventCallback OnOpen { get; set; }
 
+    /// <summary>Removes a filter (by its Id) and reloads the list.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnRemove { get; set; }
+
+    // Removed here but not yet gone from Items (the list is still reloading): not shown, so the next filter takes the
+    // place at once and a second click on the same spot reaches it.
+    private readonly HashSet<Guid> removing = [];
+    private IReadOnlyList<Filters.Models.FilterModelBase>? shownItems;
+    private string? focusAfterRemove;
+
     private ElementReference Row;
     private Task<IJSObjectReference?>? scriptLoading;
     private string fitted = string.Empty;
@@ -36,6 +52,12 @@
 
     protected override void OnParametersSet()
     {
+        if (!ReferenceEquals(shownItems, Items))
+        {
+            shownItems = Items;
+            removing.Clear();
+        }
+
         // A lookup's names can arrive after the list has loaded: redraw then.
         foreach (var book in Items.Select(x => x.ValueTexts).Where(books.Add))
             book.Changed += OnNamesArrived;
@@ -45,13 +67,23 @@
 
     private Task Open() => OnOpen.InvokeAsync();
 
+    private async Task Remove(Guid id, int index)
+    {
+        removing.Add(id);
+        // The cursor goes to the × now in this place (or the one before it when this was the last one).
+        var left = Items.Count(x => !removing.Contains(x.Id));
+        focusAfterRemove = left > 0 ? $".filter-summary-item:nth-of-type({Math.Min(index, left - 1) + 1}) .filter-summary-x" : null;
+        await OnRemove.InvokeAsync(id);
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // Fit again only when the words changed (the row's width changing is watched in the script).
-        var words = string.Join("\u001e", Items.Select(x => FilterSummaryItem.Of(x).Sentence));
-        if (words == fitted)
+        var words = string.Join("\u001e", Items.Where(x => !removing.Contains(x.Id)).Select(x => FilterSummaryItem.Of(x).Sentence));
+        var focus = focusAfterRemove;
+        focusAfterRemove = null;
+        if (words == fitted && focus == null)
             return;
-        fitted = words;
 
         scriptLoading ??= FilterPanelScript.ImportAsync(JsRuntime);
         var script = await scriptLoading;
@@ -60,7 +92,13 @@
 
         try
         {
-            await script.InvokeVoidAsync("fitSummaryRow", Row);
+            if (words != fitted)
+            {
+                fitted = words;
+                await script.InvokeVoidAsync("fitSummaryRow", Row);
+            }
+            if (focus != null)
+                await script.InvokeVoidAsync("focusWhenShown", ".shift-list-find-bar .filter-summary " + focus, true);
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
         {

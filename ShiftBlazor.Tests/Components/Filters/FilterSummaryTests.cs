@@ -148,6 +148,53 @@ public class FilterSummaryTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void The_x_comes_first_and_removes_only_that_filter_and_reloads()
+    {
+        var script = JSInterop.SetupModule(x => x.Arguments.Count > 0 && x.Arguments[0] is string path && path.Contains("filterPanel.js"));
+        PanelHidden();
+        var cut = Render<FilterPanelFixture>();
+        ClearNumber(cut);
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        Filter(cut, "BoolType", ODataOperator.Equal, true, reload: false);
+        Filter(cut, "StringType", ODataOperator.StartsWith, "abc");
+        cut.WaitForAssertion(() => Assert.Equal(2, Chips(cut).Count));
+        Assert.All(cut.FindAll(".filter-summary-item"), x => Assert.Contains("filter-summary-x", x.Children[0].ClassList));
+        var before = listRequests;
+
+        cut.InvokeAsync(() => cut.FindAll(".filter-summary-item")[0].QuerySelector(".filter-summary-x")!.Click());
+        cut.Render();
+
+        Assert.Equal(["Yes or no: Yes"], Chips(cut));   // gone at once, before the list has reloaded
+        cut.WaitForAssertion(() => Assert.True(listRequests > before));
+        var text = list.Filters.Values.Single(x => x.Field == "StringType");
+        Assert.Null(text.Value);
+        Assert.Equal(text.OriginalState.Operator, text.Operator);   // back to its starting operator
+        Assert.Equal(true, list.Filters.Values.Single(x => x.Field == "BoolType").Value);
+        cut.WaitForAssertion(() => Assert.Equal(["Yes or no: Yes"], Chips(cut)));
+        // The cursor goes to the x now in that place.
+        Assert.Contains(script.Invocations["focusWhenShown"], x => ((string)x.Arguments[0]!).EndsWith(".filter-summary-item:nth-of-type(1) .filter-summary-x"));
+    }
+
+    [Fact]
+    public void Removing_from_the_row_never_touches_the_pages_hidden_filter()
+    {
+        PanelHidden();
+        var cut = Render<HiddenFilterFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.InvokeAsync(() =>
+        {
+            list.Filters.Values.Single(x => !x.IsHidden).Value = "abc";
+            list.Reload();
+        });
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".filter-summary-item")));
+
+        cut.InvokeAsync(() => cut.Find(".filter-summary-x").Click());
+
+        cut.WaitForAssertion(() => Assert.Null(list.Filters.Values.Single(x => !x.IsHidden).Value));
+        Assert.Equal("42", list.Filters.Values.Single(x => x.IsHidden).Value);
+    }
+
+    [Fact]
     public void Plus_n_opens_the_panel_too()
     {
         PanelHidden();
