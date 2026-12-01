@@ -76,8 +76,8 @@
     @FilterTempalte
 
     @* The last row, as in the prototype: saving and the saved filters at the start, Reset and Filter at the end, with a
-       line between them. The saved filters stay on one line: chips that don't fit are hidden from the end (main.js,
-       shiftFitSavedRow) and "+N" lists them, each still with its own apply and delete. *@
+       line between them. The saved filters stay on one line: chips that don't fit are hidden from the end (filterPanel.js,
+       fitSavedRow) and "+N" lists them, each still with its own apply and delete. *@
     <div class="filter-panel-actions">
         <MudButton StartIcon="@Icons.Material.Filled.BookmarkAdd" Size="Size.Small" Variant="Variant.Outlined" OnClick="OpenSaveFilterDialog" Disabled="IsLoading">Save Filter</MudButton>
         <div class="filter-saved-row" role="group" aria-label="Saved filters" @ref="SavedRow">
@@ -97,7 +97,7 @@
                     </ChildContent>
                 </MudTooltip>
             }
-            @* main.js shows this and writes "+N" in it; Blazor leaves the text alone because it renders the span empty. *@
+            @* filterPanel.js shows this and writes "+N" in it; Blazor leaves the text alone because it renders the span empty. *@
             <span class="filter-saved-more" hidden @onkeydown="SavedMoreKey">
                 <button type="button" class="filter-saved-more-btn" dir="ltr" aria-haspopup="true" aria-expanded="@(SavedMoreOpen ? "true" : "false")"
                         aria-label="@($"{SavedHiddenCount} more saved filters")" @onclick="() => SavedMoreOpen = !SavedMoreOpen"><span class="filter-saved-more-text"></span></button>

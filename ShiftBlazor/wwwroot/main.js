@@ -292,40 +292,6 @@ window.removeSlideDownEvent = function (element) {
     element.children[0].ontransitionend = null;
 }
 
-// Filter panel: the saved filters stay on one line. Whole chips only: the ones that don't fit are hidden from the
-// end and "+N" says how many; .NET (FilterPanel.SavedRowFitted) is told the count so "+N" can list them. It runs
-// again whenever the row's width changes, and FilterPanel calls it again when a saved filter is added or deleted.
-window.shiftFitSavedRow = function (row, dotNetRef) {
-    if (!row) return;
-    row._shiftFitRef = dotNetRef;
-    row._shiftFit ??= () => {
-        if (!row.isConnected) return;
-        const items = [...row.querySelectorAll(":scope > .filter-saved-item")];
-        const more = row.querySelector(":scope > .filter-saved-more");
-        const text = more?.querySelector(".filter-saved-more-text");
-        items.forEach(x => x.hidden = false);
-        if (more) more.hidden = true;
-        let n = 0;
-        while (row.scrollWidth > row.clientWidth + 1 && n < items.length) {
-            items[items.length - 1 - n].hidden = true;
-            n++;
-            if (more) {
-                more.hidden = false;
-                if (text) text.textContent = "+" + n;
-            }
-        }
-        if (row._shiftHidden !== n) {
-            row._shiftHidden = n;
-            row._shiftFitRef?.invokeMethodAsync("SavedRowFitted", n).catch(() => { /* the panel is gone */ });
-        }
-    };
-    if (!row._shiftObserver) {
-        row._shiftObserver = new ResizeObserver(() => row._shiftFit());
-        row._shiftObserver.observe(row);
-    }
-    row._shiftFit();
-};
-
 function responsiveFix() {
     fixAllStickyColumns();
     resizeMenuItems();

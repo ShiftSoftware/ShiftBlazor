@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using AngleSharp.Dom;
+using Microsoft.JSInterop;
 using MudBlazor;
 using RichardSzalay.MockHttp;
 using ShiftBlazor.Tests.Shared.DTOs;
@@ -140,13 +141,59 @@ public class SavedFilterTests : ShiftBlazorTestContext
     public void The_row_is_fitted_to_one_line_on_first_show_and_again_after_a_delete()
     {
         Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var script = JSInterop.SetupModule(x => x.Arguments.Count > 0 && x.Arguments[0] is string path && path.StartsWith(ScriptPath));
         var cut = Render<FilterPanelFixture>();
-        cut.WaitForAssertion(() => Assert.Single(JSInterop.Invocations["shiftFitSavedRow"]));
+        cut.WaitForAssertion(() => Assert.Single(script.Invocations["fitSavedRow"]));
 
         DeleteChip(cut, "Mine");
 
-        cut.WaitForAssertion(() => Assert.Equal(2, JSInterop.Invocations["shiftFitSavedRow"].Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, script.Invocations["fitSavedRow"].Count));
+        // Loaded once, from its own file, with the package version in its address (so a browser never keeps an old copy).
+        var imports = JSInterop.Invocations["import"];
+        var path = Assert.Single(imports).Arguments[0] as string;
+        Assert.Matches(@"^\./_content/ShiftSoftware\.ShiftBlazor/filterPanel\.js\?v=[^&]+$", path);
     }
+
+    [Fact]
+    public void If_the_script_cannot_load_saved_filters_still_show_apply_and_delete()
+    {
+        // As a browser does when the file can't be fetched: the import fails with a JSException.
+        var runtime = new ImportFails(JSInterop.JSRuntime);
+        Services.AddSingleton<IJSRuntime>(runtime);
+        Services.AddSingleton<IJSInProcessRuntime>(runtime);
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+
+        Assert.Equal(["Mine", "Theirs"], ChipNames(cut));
+        ApplyChip(cut, "Theirs");
+        cut.WaitForAssertion(() => Assert.Equal("x", list.Filters.Values.Single(x => x.Field == "StringType").Value));
+        DeleteChip(cut, "Mine");
+        cut.WaitForAssertion(() => Assert.Equal(["Theirs"], ChipNames(cut)));
+        Assert.Equal(1, runtime.FailedImports);   // it was tried once, failed, and the panel carried on without it
+    }
+
+    private sealed class ImportFails(IJSRuntime inner) : IJSInProcessRuntime
+    {
+        // Local storage (saved filters) uses the in-process calls; those pass straight through.
+        public TResult Invoke<TResult>(string identifier, params object?[]? args) => ((IJSInProcessRuntime)inner).Invoke<TResult>(identifier, args);
+
+        public int FailedImports;
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
+            identifier == "import" ? Fail<TValue>() : inner.InvokeAsync<TValue>(identifier, args);
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+            identifier == "import" ? Fail<TValue>() : inner.InvokeAsync<TValue>(identifier, cancellationToken, args);
+
+        private ValueTask<TValue> Fail<TValue>()
+        {
+            FailedImports++;
+            return ValueTask.FromException<TValue>(new JSException("blocked"));
+        }
+    }
+
+    private const string ScriptPath = "./_content/ShiftSoftware.ShiftBlazor/filterPanel.js?v=";
 
     [Fact]
     public void Plus_n_lists_the_saved_filters_that_did_not_fit_and_each_still_applies_and_deletes()
@@ -159,7 +206,7 @@ public class SavedFilterTests : ShiftBlazorTestContext
         var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
         var panel = cut.FindComponent<global::ShiftSoftware.ShiftBlazor.Filters.FilterPanel>();
 
-        // What main.js reports when the last two chips don't fit.
+        // What filterPanel.js reports when the last two chips don't fit.
         cut.InvokeAsync(() => panel.Instance.SavedRowFitted(2));
         cut.InvokeAsync(() => cut.Find(".filter-saved-more-btn").Click());
 

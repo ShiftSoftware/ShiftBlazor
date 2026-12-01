@@ -12,7 +12,7 @@ using System.Reflection;
 
 namespace ShiftSoftware.ShiftBlazor.Filters;
 
-public partial class FilterPanel : ComponentBase, IDisposable
+public partial class FilterPanel : ComponentBase, IAsyncDisposable
 {
     [Inject] private SettingManager SettingManager { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
@@ -40,12 +40,14 @@ public partial class FilterPanel : ComponentBase, IDisposable
     public record SavedFilter(string Name, Color Color, List<BasicFilter> Filters);
     private List<SavedFilter> savedFilters = [];
 
-    // The saved filters' row. main.js keeps it on one line and reports how many chips it had to hide at the end.
+    // The saved filters' row. filterPanel.js keeps it on one line and reports how many chips it had to hide at the end.
     private ElementReference SavedRow;
     private int SavedHiddenCount { get; set; }
     private bool SavedMoreOpen { get; set; }
     private bool savedRowChanged = true;
     private DotNetObjectReference<FilterPanel>? selfRef;
+    private IJSObjectReference? script;
+    private bool scriptLoaded;
 
     protected override void OnInitialized()
     {
@@ -69,14 +71,21 @@ public partial class FilterPanel : ComponentBase, IDisposable
             return;
 
         savedRowChanged = false;
+        if (!scriptLoaded)
+        {
+            scriptLoaded = true;
+            script = await FilterPanelScript.ImportAsync(JsRuntime);
+        }
+        if (script == null)
+            return;   // without the script the row still stays one line; the chips past its end are just cut off
+
         selfRef ??= DotNetObjectReference.Create(this);
         try
         {
-            await JsRuntime.InvokeVoidAsync("shiftFitSavedRow", SavedRow, selfRef);
+            await script.InvokeVoidAsync("fitSavedRow", SavedRow, selfRef);
         }
-        catch (JSException)
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
         {
-            // An app with an older main.js: the row still stays one line, the chips past its end are just cut off.
         }
     }
 
@@ -263,12 +272,26 @@ public partial class FilterPanel : ComponentBase, IDisposable
         ReloadList(true);
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         if (ShiftList != null)
         {
             ShiftBlazorEvents.OnBeforeGridDataBound -= OnListFetched;
         }
+
+        if (script != null)
+        {
+            try
+            {
+                await script.InvokeVoidAsync("unfitSavedRow", SavedRow);
+                await script.DisposeAsync();
+            }
+            catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+            {
+                // The page is closing or the connection is gone: nothing left to stop.
+            }
+        }
+
         selfRef?.Dispose();
         GC.SuppressFinalize(this);
     }
