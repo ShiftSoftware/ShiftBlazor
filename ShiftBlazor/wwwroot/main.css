@@ -948,78 +948,27 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     font-weight: 500;
 }
 
-/* Lookup filters (Company, Branch...): the same chips, in line before the search box and clickable (they open the list
-   of picked values, as the count chip did). */
-.filter-chips-menu.mud-menu {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 65%;
-}
-
-/* The chips and the search box share the one line (otherwise the box wraps under the chips). */
-.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-menu) {
-    flex-wrap: nowrap;
-    align-items: center;
-}
-
-.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-menu) > :not(.filter-chips-menu) {
-    flex: 1 1 0;
-    min-width: 24px;
-}
-
+/* Lookup filters (Company, Branch...): the same chips, in line before the search box. A click on them opens the
+   lookup's list, as a click on a choice filter does. */
 .filter-chips.filter-chips-inline {
     position: static;
+    flex: 0 1 auto;
+    max-width: 65%;
     pointer-events: auto;
     cursor: pointer;
     min-width: 0;
     margin-inline-end: 4px;
 }
 
-/* The list of a lookup's picks (click "first +N"): a fixed width, every chip as wide as the list, name at the start
-   (one line, "..." when long), × pinned to the end. So all × stay in one column and the column never moves (a list
-   sized to its longest name got narrower when that name was removed): after one is removed the next moves up under
-   the mouse, and the same spot can be clicked again to remove the next. */
-.filter-picks-menu .filter-picks {
-    width: 232px;
-    padding: 4px;
+/* The chips and the search box share the one line (otherwise the box wraps under the chips). */
+.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-inline) {
+    flex-wrap: nowrap;
+    align-items: center;
 }
 
-/* The chips here set their own size firmly (!important): an app's stylesheet may force its own chip size on every
-   small chip (VOLTS: 20 px, padding 10px !important), and the × must sit inside the pill whatever the app does. */
-.filter-picks-menu .filter-picks .mud-chip.mud-chip-size-small {
-    width: 100%;
-    height: 20px !important;
-    margin: 0;
-    padding-inline: 10px 0 !important;
-}
-
-.filter-picks-menu .filter-picks .mud-chip-content {
-    position: relative;
-    display: block;
-    width: 100%;
-    padding-inline-end: 21px;
-    line-height: 20px;   /* a block (for the "..."), so the text is centred by its line, not by flex */
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    text-align: start;
-}
-
-/* The × inside the pill's rounded end, with the pill's grey around it (3 px top and bottom, 5 px at the end).
-   As specific as MudBlazor's small-chip rule, which gives the × a -4 px margin that pushed it onto the pill's edge. */
-.filter-picks-menu .filter-picks .mud-chip.mud-chip-size-small .mud-chip-close-button {
-    position: absolute;
-    top: 50%;
-    inset-inline-end: 3px;
-    margin: 0;
-    padding: 0;
-    transform: translateY(-50%);
-}
-
-.filter-picks-menu .filter-picks .mud-chip-close-button .mud-icon-root {
-    width: 14px;
-    height: 14px;
-    font-size: 14px;
+.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-inline) > :not(.filter-chips-inline) {
+    flex: 1 1 0;
+    min-width: 24px;
 }
 
 /* The field name at the top of a choice or yes/no list. MudSelect also renders its items next to the field (to know

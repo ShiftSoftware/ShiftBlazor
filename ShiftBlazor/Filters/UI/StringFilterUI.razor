@@ -113,7 +113,7 @@
 
 			// Every filter box stays one line, as in the prototype: the picks are always grouped as "first" and "+N",
 			// even when a page asks for one chip per pick (GroupSelectedValues = false), which made the box grow a line
-			// per row of chips. Each pick can still be removed: click the chips for the list of picks, each with its x.
+			// per row of chips. Each pick can still be removed: click the box, and untick it in the list (or x clears all).
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.GroupSelectedValues)] = true;
 
 			if (stringFilter.AutocompleteOptions != null)

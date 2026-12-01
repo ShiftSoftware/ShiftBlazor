@@ -54,44 +54,35 @@ public class LookupFilterChipsTests : ShiftBlazorTestContext
             Assert.Equal(["Ann"], UiOf(cut, "GuidType").FindAll(".filter-chip").Select(x => x.TextContent.Trim())));
     }
 
-    [Fact]
-    public void Clicking_the_chips_lists_every_pick_and_removing_one_updates_the_filter()
+    [Theory]
+    [InlineData("GuidType")]
+    [InlineData("StringType")]   // the page turned grouping off; in the filter panel the box still stays one line
+    public void Clicking_first_plus_n_opens_the_lookup_list_like_a_choice_filter_and_unticking_removes_a_pick(string field)
     {
         var cut = Render<LookupFilterFixture>();
-        Pick(cut, "GuidType", ThreePicks);
+        Pick(cut, field, ThreePicks);
+        cut.WaitForAssertion(() =>
+            Assert.Equal(["Ann", "+2"], UiOf(cut, field).FindAll(".filter-chips-inline .filter-chip").Select(x => x.TextContent.Trim())));
 
-        cut.WaitForElement(".filter-chips-inline").Click();
+        // The chips are a label for the box's search field: a click on them focuses it, as a click into the box does
+        // (a browser does that for a label; bUnit doesn't, so the test focuses the field the label points to).
+        var chips = UiOf(cut, field).Find(".filter-chips-inline");
+        Assert.Equal("LABEL", chips.TagName);
+        var input = UiOf(cut, field).Find($"input#{chips.GetAttribute("for")}");
+        input.Focus();
 
-        var listed = cut.WaitForElements(".mud-popover-open .mud-chip");
-        // The picks list that lines its × buttons up in one column (main.css .filter-picks-menu).
-        Assert.NotNull(cut.Find(".mud-popover-open.filter-picks-menu .filter-picks"));
-        Assert.Equal(["Ann", "Bob", "Cy"], listed.Select(x => x.TextContent.Trim()));
+        // The lookup's own list opens, with its title, as a choice filter's list does; no separate menu of picked chips.
+        var items = cut.WaitForElements(".mud-popover-open.filter-lookup-menu .mud-list-item");
+        Assert.Equal(["Ann", "Bob"], items.Select(x => x.TextContent.Trim()));
+        Assert.Empty(cut.FindAll(".mud-popover-open .mud-chip"));
 
-        cut.FindAll(".mud-popover-open .mud-chip-close-button")[1].Click();   // remove Bob
+        items[1].Click();   // untick Bob
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal(["1", "3"], (IEnumerable<string>)FilterOf(cut, "GuidType").Value!);
-            Assert.Equal(["Ann", "+1"], UiOf(cut, "GuidType").FindAll(".filter-chips-inline .filter-chip").Select(x => x.TextContent.Trim()));
+            Assert.Equal(["1", "3"], (IEnumerable<string>)FilterOf(cut, field).Value!);
+            Assert.Equal(["Ann", "+1"], UiOf(cut, field).FindAll(".filter-chips-inline .filter-chip").Select(x => x.TextContent.Trim()));
         });
-    }
-
-    [Fact]
-    public void Lookup_with_grouping_turned_off_still_stays_one_line_and_each_pick_can_be_removed()
-    {
-        var cut = Render<LookupFilterFixture>();
-
-        Pick(cut, "StringType", ThreePicks);
-
-        // The page asked for one chip per pick; in the filter panel the box stays one line: "first" and "+N".
-        cut.WaitForAssertion(() =>
-            Assert.Equal(["Ann", "+2"], UiOf(cut, "StringType").FindAll(".filter-chips-inline .filter-chip").Select(x => x.TextContent.Trim())));
-
-        // Removing one pick: click the chips, then that pick's x in the list.
-        UiOf(cut, "StringType").Find(".filter-chips-inline").Click();
-        cut.WaitForElements(".mud-popover-open .mud-chip-close-button")[1].Click();   // remove Bob
-
-        cut.WaitForAssertion(() => Assert.Equal(["1", "3"], (IEnumerable<string>)FilterOf(cut, "StringType").Value!));
     }
 
     [Theory]
