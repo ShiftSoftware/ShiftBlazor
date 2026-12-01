@@ -116,19 +116,74 @@ public class SavedFilterTests : ShiftBlazorTestContext
         Assert.Contains(new BasicFilter("StringType", ODataOperator.Equal, "abc"), saved[0].Filters);
     }
 
+    [Fact]
+    public void Delete_or_backspace_on_a_saved_filter_deletes_it_as_the_old_chip_did()
+    {
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var cut = Render<FilterPanelFixture>();
+
+        cut.InvokeAsync(() => Chip(cut, "Mine").QuerySelector(".filter-saved-apply")!.KeyDown("Delete"));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Theirs"], ChipNames(cut)));
+    }
+
+    [Fact]
+    public void The_row_is_fitted_to_one_line_on_first_show_and_again_after_a_delete()
+    {
+        Seed(Saved("Mine", new BasicFilter("StringType", ODataOperator.Contains, "abc")), Saved("Theirs", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        var cut = Render<FilterPanelFixture>();
+        cut.WaitForAssertion(() => Assert.Single(JSInterop.Invocations["shiftFitSavedRow"]));
+
+        DeleteChip(cut, "Mine");
+
+        cut.WaitForAssertion(() => Assert.Equal(2, JSInterop.Invocations["shiftFitSavedRow"].Count));
+    }
+
+    [Fact]
+    public void Plus_n_lists_the_saved_filters_that_did_not_fit_and_each_still_applies_and_deletes()
+    {
+        Seed(
+            Saved("One", new BasicFilter("StringType", ODataOperator.Contains, "1")),
+            Saved("Two", new BasicFilter("StringType", ODataOperator.Contains, "2")),
+            Saved("Three", new BasicFilter("StringType", ODataOperator.Contains, "3")));
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        var panel = cut.FindComponent<global::ShiftSoftware.ShiftBlazor.Filters.FilterPanel>();
+
+        // What main.js reports when the last two chips don't fit.
+        cut.InvokeAsync(() => panel.Instance.SavedRowFitted(2));
+        cut.InvokeAsync(() => cut.Find(".filter-saved-more-btn").Click());
+
+        cut.Render();   // the click redraws the panel; the list itself is drawn by the popover provider
+        var menuNames = () => cut.FindAll(".mud-popover-open.filter-saved-menu .filter-saved-name").Select(x => x.TextContent.Trim()).ToList();
+        cut.WaitForAssertion(() => Assert.Equal(["Two", "Three"], menuNames()));
+        Assert.Equal("2 more saved filters", cut.Find(".filter-saved-more-btn").GetAttribute("aria-label"));
+
+        cut.InvokeAsync(() => cut.FindAll(".mud-popover-open.filter-saved-menu .filter-saved-chip")
+            .Single(x => x.TextContent.Trim() == "Two").QuerySelector(".filter-saved-apply")!.Click());
+        cut.WaitForAssertion(() => Assert.Equal("2", list.Filters.Values.Single(x => x.Field == "StringType").Value));
+
+        cut.InvokeAsync(() => cut.Find(".filter-saved-more-btn").Click());
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Equal(["Two", "Three"], menuNames()));
+        cut.InvokeAsync(() => cut.FindAll(".mud-popover-open.filter-saved-menu .filter-saved-chip")
+            .Single(x => x.TextContent.Trim() == "Three").QuerySelector(".filter-saved-delete")!.Click());
+        cut.WaitForAssertion(() => Assert.Equal(["One", "Two"], Settings.GetSavedFilters(ListId)!.Select(x => x.Name)));
+    }
+
     // ---- How the row is used. These change with the row's look; what they check does not. ----
 
     private static List<string> ChipNames(IRenderedComponent<FilterPanelFixture> cut) =>
-        cut.FindAll(".filter-panel-actions .mud-chip .mud-chip-content").Select(x => x.TextContent.Trim()).ToList();
+        cut.FindAll(".filter-saved-row > .filter-saved-item .filter-saved-name").Select(x => x.TextContent.Trim()).ToList();
 
     private static IElement Chip(IRenderedComponent<FilterPanelFixture> cut, string name) =>
-        cut.FindAll(".filter-panel-actions .mud-chip-container").Single(x => x.QuerySelector(".mud-chip-content")!.TextContent.Trim() == name);
+        cut.FindAll(".filter-saved-row > .filter-saved-item .filter-saved-chip").Single(x => x.QuerySelector(".filter-saved-name")!.TextContent.Trim() == name);
 
     private static void ApplyChip(IRenderedComponent<FilterPanelFixture> cut, string name) =>
-        cut.InvokeAsync(() => Chip(cut, name).QuerySelector(".mud-chip")!.Click());
+        cut.InvokeAsync(() => Chip(cut, name).QuerySelector(".filter-saved-apply")!.Click());
 
     private static void DeleteChip(IRenderedComponent<FilterPanelFixture> cut, string name) =>
-        cut.InvokeAsync(() => Chip(cut, name).QuerySelector(".mud-chip-close-button")!.Click());
+        cut.InvokeAsync(() => Chip(cut, name).QuerySelector(".filter-saved-delete")!.Click());
 
     private static void ClickSave(IRenderedComponent<FilterPanelFixture> cut) =>
         cut.FindAll(".filter-panel-actions button").Single(x => x.TextContent.Trim() == "Save Filter").Click();

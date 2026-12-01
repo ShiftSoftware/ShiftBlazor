@@ -75,13 +75,15 @@
 
     @FilterTempalte
 
-    @* As in the prototype: saving and the saved filters at the start of the row, Reset and Filter at the end. *@
-    <MudStack Row Class="mt-3 filter-panel-actions" AlignItems="AlignItems.Center">
+    @* The last row, as in the prototype: saving and the saved filters at the start, Reset and Filter at the end, with a
+       line between them. The saved filters stay on one line: chips that don't fit are hidden from the end (main.js,
+       shiftFitSavedRow) and "+N" lists them, each still with its own apply and delete. *@
+    <div class="filter-panel-actions">
         <MudButton StartIcon="@Icons.Material.Filled.BookmarkAdd" Size="Size.Small" Variant="Variant.Outlined" OnClick="OpenSaveFilterDialog" Disabled="IsLoading">Save Filter</MudButton>
-        <MudChipSet T="string">
+        <div class="filter-saved-row" role="group" aria-label="Saved filters" @ref="SavedRow">
             @foreach (var savedFilter in savedFilters)
             {
-                <MudTooltip Placement="Placement.Top">
+                <MudTooltip Placement="Placement.Top" RootClass="filter-saved-item" @key="savedFilter">
                     <TooltipContent>
                         <MudStack Spacing="0" Class="pa-1" AlignItems="AlignItems.Start">
                             @foreach (var filter in savedFilter.Filters)
@@ -91,20 +93,43 @@
                         </MudStack>
                     </TooltipContent>
                     <ChildContent>
-                        <MudChip T="string"
-                                 Color="savedFilter.Color"
-                                 Variant="Variant.Filled"
-                                 OnClick="() => RestoreFilters(savedFilter)"
-                                 OnClose="(chip) => RemoveSavedFilter(savedFilter)">
-                            @savedFilter.Name
-                        </MudChip>
+                        @SavedChip(savedFilter)
                     </ChildContent>
                 </MudTooltip>
             }
-        </MudChipSet>
-        <MudSpacer/>
-        <MudButton StartIcon="@Icons.Material.Filled.PlaylistRemove" Size="Size.Small" Variant="Variant.Filled" OnClick="Reset" Disabled="IsLoading">Reset</MudButton>
-        <MudButton StartIcon="@Icons.Material.Filled.Search" Size="Size.Small" Variant="Variant.Filled" ButtonType="ButtonType.Submit" Color="Color.Primary" Disabled="IsLoading">Filter</MudButton>
-    </MudStack>
+            @* main.js shows this and writes "+N" in it; Blazor leaves the text alone because it renders the span empty. *@
+            <span class="filter-saved-more" hidden @onkeydown="SavedMoreKey">
+                <button type="button" class="filter-saved-more-btn" dir="ltr" aria-haspopup="true" aria-expanded="@(SavedMoreOpen ? "true" : "false")"
+                        aria-label="@($"{SavedHiddenCount} more saved filters")" @onclick="() => SavedMoreOpen = !SavedMoreOpen"><span class="filter-saved-more-text"></span></button>
+                <MudPopover Open="SavedMoreOpen" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Paper Elevation="8" Class="filter-menu filter-saved-menu">
+                    <div class="filter-saved-menu-list" role="group" aria-label="More saved filters">
+                        @foreach (var savedFilter in savedFilters.Skip(savedFilters.Count - Math.Min(SavedHiddenCount, savedFilters.Count)))
+                        {
+                            <div @key="savedFilter">@SavedChip(savedFilter)</div>
+                        }
+                    </div>
+                </MudPopover>
+            </span>
+        </div>
+        <MudOverlay Visible="SavedMoreOpen" LockScroll="false" OnClick="() => SavedMoreOpen = false" />
+        <div class="filter-panel-actions-end">
+            <MudButton StartIcon="@Icons.Material.Filled.PlaylistRemove" Size="Size.Small" Variant="Variant.Outlined" OnClick="Reset" Disabled="IsLoading">Reset</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Search" Size="Size.Small" Variant="Variant.Filled" ButtonType="ButtonType.Submit" Color="Color.Primary" Disabled="IsLoading">Filter</MudButton>
+        </div>
+    </div>
 
 </form>
+
+@code {
+    // One saved filter: a click on the name puts its filters back, the × deletes it (Delete or Backspace on the name
+    // too, as MudChip did). Its colour is the one chosen when it was saved; here it tints the chip and fills the dot.
+    private RenderFragment SavedChip(SavedFilter savedFilter) =>
+        @<span class="filter-saved-chip" style="@($"--c: {ColorVar(savedFilter.Color)}")">
+            <button type="button" class="filter-saved-apply" @onclick="() => ApplySaved(savedFilter)" @onkeydown="e => SavedChipKey(e, savedFilter)">
+                <span class="filter-saved-dot"></span><span class="filter-saved-name">@savedFilter.Name</span>
+            </button>
+            <button type="button" class="filter-saved-delete" tabindex="-1" aria-label="@($"Delete saved filter {savedFilter.Name}")" @onclick="() => RemoveSavedFilter(savedFilter)">
+                <MudIcon Icon="@Icons.Material.Filled.Close" />
+            </button>
+        </span>;
+}

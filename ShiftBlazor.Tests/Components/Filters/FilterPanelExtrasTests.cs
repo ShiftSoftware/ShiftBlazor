@@ -48,9 +48,10 @@ public class FilterPanelExtrasTests : ShiftBlazorTestContext
 
         var buttons = cut.FindAll(".filter-panel-actions .mud-button-root").Select(x => x.TextContent.Trim()).ToList();
         Assert.Equal(["Save Filter", "Reset", "Filter"], buttons);
-        // Saving and the saved filters share the start; the spacer pushes Reset and Filter to the end.
-        var row = cut.Find(".filter-panel-actions").Children.Select(x => x.ClassList.Contains("mud-chipset") ? "chips" : x.ClassList.Contains("flex-grow-1") ? "spacer" : x.TextContent.Trim()).ToList();
-        Assert.Equal(["Save Filter", "chips", "spacer", "Reset", "Filter"], row);
+        // Saving and the saved filters share the start; Reset and Filter are a group of their own at the end.
+        var row = cut.Find(".filter-panel-actions").Children.Select(x => x.ClassList.Contains("filter-saved-row") ? "saved" : x.ClassList.Contains("filter-panel-actions-end") ? "end" : x.TextContent.Trim()).ToList();
+        Assert.Equal(["Save Filter", "saved", "end"], row);
+        Assert.Equal(["Reset", "Filter"], cut.FindAll(".filter-panel-actions-end .mud-button-root").Select(x => x.TextContent.Trim()));
     }
 
     [Fact]

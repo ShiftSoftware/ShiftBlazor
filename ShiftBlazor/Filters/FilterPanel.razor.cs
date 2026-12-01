@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using MudBlazor;
 using ShiftSoftware.ShiftBlazor.Components;
 using ShiftSoftware.ShiftBlazor.Enums;
@@ -15,6 +17,7 @@ public partial class FilterPanel : ComponentBase, IDisposable
     [Inject] private SettingManager SettingManager { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private MessageService MessageService { get; set; } = default!;
+    [Inject] private IJSRuntime JsRuntime { get; set; } = default!;
 
     [Parameter]
     public Type? DTO { get; set; }
@@ -37,6 +40,13 @@ public partial class FilterPanel : ComponentBase, IDisposable
     public record SavedFilter(string Name, Color Color, List<BasicFilter> Filters);
     private List<SavedFilter> savedFilters = [];
 
+    // The saved filters' row. main.js keeps it on one line and reports how many chips it had to hide at the end.
+    private ElementReference SavedRow;
+    private int SavedHiddenCount { get; set; }
+    private bool SavedMoreOpen { get; set; }
+    private bool savedRowChanged = true;
+    private DotNetObjectReference<FilterPanel>? selfRef;
+
     protected override void OnInitialized()
     {
         ODataFilters = new ODataFilterGenerator(IsAnd);
@@ -51,6 +61,61 @@ public partial class FilterPanel : ComponentBase, IDisposable
             ShiftBlazorEvents.OnBeforeGridDataBound += OnListFetched;
             savedFilters = SettingManager.GetSavedFilters(ShiftList.GetIdentifier()) ?? [];
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!savedRowChanged)
+            return;
+
+        savedRowChanged = false;
+        selfRef ??= DotNetObjectReference.Create(this);
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("shiftFitSavedRow", SavedRow, selfRef);
+        }
+        catch (JSException)
+        {
+            // An app with an older main.js: the row still stays one line, the chips past its end are just cut off.
+        }
+    }
+
+    [JSInvokable]
+    public void SavedRowFitted(int hidden)
+    {
+        if (SavedHiddenCount == hidden)
+            return;
+
+        SavedHiddenCount = hidden;
+        if (hidden == 0)
+            SavedMoreOpen = false;
+        StateHasChanged();
+    }
+
+    // The CSS colour of a saved filter's MudBlazor colour (the palette the save dialog offers).
+    private static string ColorVar(Color color) => color switch
+    {
+        Color.Default or Color.Inherit or Color.Transparent => "var(--mud-palette-text-secondary)",
+        _ => $"var(--mud-palette-{color.ToString().ToLowerInvariant()})",
+    };
+
+    // Picking one from the "+N" list closes the list; deleting leaves it open, to delete another.
+    private void ApplySaved(SavedFilter savedFilter)
+    {
+        SavedMoreOpen = false;
+        RestoreFilters(savedFilter);
+    }
+
+    private void SavedMoreKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            SavedMoreOpen = false;
+    }
+
+    private void SavedChipKey(KeyboardEventArgs e, SavedFilter savedFilter)
+    {
+        if (e.Key is "Delete" or "Backspace")
+            RemoveSavedFilter(savedFilter);
     }
 
     private static string DescribeFilter(BasicFilter filter)
@@ -102,6 +167,7 @@ public partial class FilterPanel : ComponentBase, IDisposable
         // Replace any existing saved filter with the same name (case-insensitive).
         savedFilters.RemoveAll(x => string.Equals(x.Name, saved.Name, StringComparison.OrdinalIgnoreCase));
         savedFilters.Insert(0, saved);
+        savedRowChanged = true;
 
         PersistSavedFilters();
         StateHasChanged();
@@ -110,6 +176,7 @@ public partial class FilterPanel : ComponentBase, IDisposable
     private void RemoveSavedFilter(SavedFilter savedFilter)
     {
         savedFilters.Remove(savedFilter);
+        savedRowChanged = true;
         PersistSavedFilters();
     }
 
@@ -202,6 +269,7 @@ public partial class FilterPanel : ComponentBase, IDisposable
         {
             ShiftBlazorEvents.OnBeforeGridDataBound -= OnListFetched;
         }
+        selfRef?.Dispose();
         GC.SuppressFinalize(this);
     }
 }

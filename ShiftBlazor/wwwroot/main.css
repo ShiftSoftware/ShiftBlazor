@@ -1040,6 +1040,208 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     z-index: 2;
 }
 
+/* The last row (A compact): Save Filter and the saved filters at the start, Reset and Filter at the end, a line above
+   the row and a line between the two groups. They do different jobs, so they never share a spot: however many saved
+   filters there are, the row stays one line (main.js hides the chips that don't fit; "+N" lists them). */
+.filter-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px solid var(--mud-palette-table-lines);
+}
+
+.filter-panel-actions .mud-button-root {
+    flex: none;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+
+.filter-panel-actions .mud-button-root .mud-button-icon-start {
+    margin-inline-end: 4px;
+}
+
+.filter-panel-actions .mud-button-root .mud-icon-root {
+    font-size: 16px;
+}
+
+.filter-panel-actions-end {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid var(--mud-palette-table-lines);
+}
+
+/* 3 px of room around the chips so a focus ring isn't cut off by the row's overflow. */
+.filter-saved-row {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    padding: 3px;
+    margin: -3px;
+}
+
+/* A hidden chip (MudTooltip's root is inline-block, which would beat the hidden attribute). */
+.filter-saved-row > [hidden] {
+    display: none !important;
+}
+
+.filter-saved-row > .filter-saved-item {
+    flex: none;
+    max-width: 220px;
+}
+
+/* A saved filter: tinted with its colour, a dot of the colour, its name, and a small × that deletes it. */
+.filter-saved-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 220px;
+    height: 22px;
+    border-radius: 11px;
+    font-size: 11.5px;
+    color: var(--mud-palette-text-primary);
+    background: color-mix(in srgb, var(--c) 12%, var(--mud-palette-surface));
+    border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+
+.filter-saved-chip:hover {
+    border-color: var(--c);
+}
+
+.filter-saved-apply {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    padding-inline: 8px 2px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.filter-saved-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
+}
+
+.filter-saved-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-saved-delete {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-inline-end: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.filter-saved-delete .mud-icon-root {
+    width: 13px;
+    height: 13px;
+    font-size: 13px;
+}
+
+.filter-saved-delete:hover {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+}
+
+.filter-saved-apply:focus-visible,
+.filter-saved-more-btn:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.filter-saved-more {
+    flex: none;
+}
+
+.filter-saved-more-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-primary);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.filter-saved-more-btn:hover {
+    background: rgba(var(--mud-palette-primary-rgb), .08);
+}
+
+/* "+N": the hidden saved filters, one per line, each still with its own ×. */
+.filter-saved-menu-list {
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+/* Phones: the saved chips get a whole line; Save Filter goes under them at the start, Reset and Filter at the end.
+   Fingers get 32 px chips. */
+@media (max-width: 600px) {
+    .filter-panel-actions {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .filter-saved-row {
+        order: -1;
+        flex: 1 1 100%;
+    }
+
+    .filter-panel-actions-end {
+        margin-inline-start: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    .filter-panel-actions .mud-button-root {
+        height: 36px;
+    }
+
+    .filter-saved-chip,
+    .filter-saved-more-btn {
+        height: 32px;
+        border-radius: 16px;
+        font-size: 12.5px;
+    }
+
+    .filter-saved-apply {
+        border-radius: 16px;
+    }
+}
+
 /* Dense menus (the operator menu, the choice and yes/no dropdowns and the lookup lists, tagged "filter-menu").
    Only on screens with a mouse and room, as in the prototype: phones and touch keep MudBlazor's roomy rows. */
 @media (min-width: 601px) and (hover: hover) and (pointer: fine) {
