@@ -1639,6 +1639,14 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     font-size: 11px;
 }
 
+/* After the first click MudBlazor shows the range: each day then fills its whole cell (no gap, so the highlight
+   between start and end joins up). Its own rule makes that 40 px, the old 36 px day plus its 2 px gaps; here the cell
+   is 30 px (28 + 1 + 1), so without this the days spread out and slip from under the weekday names. */
+.mud-popover.filter-date-picker .mud-picker-calendar .mud-day.mud-range {
+    width: 30px;
+    margin: 0;
+}
+
 .mud-popover.filter-date-picker .mud-picker-calendar-header-switch {
     padding: 6px 8px 2px;
 }
