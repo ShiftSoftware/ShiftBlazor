@@ -2153,6 +2153,84 @@ tr:has(> td .attention-row--info) > td {
     white-space: nowrap;
 }
 
+/* While the filter panel is hidden: the filters the list is filtered by, on one line at the start of this row (as in the
+   prototype). It takes the room the box doesn't use, so the box stays where it is; Find's scope warning stays first. */
+.shift-list-find-bar > .filter-summary {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    margin-inline-end: auto;
+}
+
+.filter-summary > [hidden] {
+    display: none !important;
+}
+
+.filter-summary-item,
+.filter-summary-more {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    border-radius: 13px;
+    font-size: 12.5px;
+    background: rgba(var(--mud-palette-primary-rgb), .08);
+    border: 1px solid rgba(var(--mud-palette-primary-rgb), .3);
+    color: var(--mud-palette-text-primary);
+}
+
+.filter-summary-item.squeeze {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.filter-summary-main {
+    display: block;
+    min-width: 0;
+    max-width: 280px;
+    height: 100%;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 13px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 24px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.filter-summary-main b {
+    font-weight: 500;
+}
+
+.filter-summary-op {
+    color: var(--mud-palette-primary);
+}
+
+.filter-summary-main:hover,
+.filter-summary-main:focus-visible {
+    background: rgba(var(--mud-palette-primary-rgb), .08);
+    outline: 0;
+}
+
+.filter-summary-more {
+    padding: 0 10px;
+    color: var(--mud-palette-primary);
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.filter-summary-more:hover {
+    background: rgba(var(--mud-palette-primary-rgb), .14);
+}
+
 /* =============== List Find End =============== */
 
 /* Revision compare: the dialog is full screen, so the toolbar and the two revision headings stay

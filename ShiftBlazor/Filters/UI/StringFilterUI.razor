@@ -97,7 +97,7 @@
 			// Show the picked values as "first" and "+N" (same menu behind it) instead of only their count.
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.SelectedValuesGroupTemplate)] =
 				typeof(StringFilterUI).GetMethod(nameof(GroupTemplate), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-					.MakeGenericMethod(stringFilter.DtoType).Invoke(null, null)!;
+					.MakeGenericMethod(stringFilter.DtoType).Invoke(null, [Filter])!;
 			// The list that opens looks like the other filter lists (compact rows, field name on top), as in the prototype.
 			// A page that passes its own DropdownClass or BeforeItemsTemplate (AdditionalParameters, below) keeps its own.
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.DropdownClass)] = "filter-menu filter-lookup-menu";
@@ -178,11 +178,12 @@
 	private RenderFragment ListTitle => @<div class="filter-operator-title filter-menu-title">@Label</div>;
 
 	// The autocomplete's type is only known at run time (the filter's DTO), hence the generic method above.
-	private static RenderFragment<Components.ShiftAutocomplete.SelectedValuesGroupContext<T>> GroupTemplate<T>() where T : ShiftEntityDTOBase =>
+	private static RenderFragment<Components.ShiftAutocomplete.SelectedValuesGroupContext<T>> GroupTemplate<T>(FilterModelBase filter) where T : ShiftEntityDTOBase =>
 		group => builder =>
 		{
 			builder.OpenComponent<FilterAutocompleteGroup<T>>(0);
 			builder.AddAttribute(1, nameof(FilterAutocompleteGroup<T>.Group), group);
+			builder.AddAttribute(2, nameof(FilterAutocompleteGroup<T>.Filter), filter);
 			builder.CloseComponent();
 		};
 

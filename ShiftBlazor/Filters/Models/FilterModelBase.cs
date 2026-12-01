@@ -56,6 +56,13 @@ public abstract class FilterModelBase
         OriginalState = (FilterModelBase)this.MemberwiseClone();
     }
 
+    /// <summary>Names of picked IDs as the box shows them (lookup filters); shared with copies of this filter.</summary>
+    internal ValueTextBook ValueTexts { get; } = new();
+
+    /// <summary>The filter as it is now, for the row shown while the panel is hidden: later changes to this filter don't
+    /// change the copy (a new value is always a new object), but names that arrive later do (the book is shared).</summary>
+    internal FilterModelBase SummaryCopy() => (FilterModelBase)MemberwiseClone();
+
     internal FilterModelBase Clone()
     {
         OriginalState = (FilterModelBase)this.MemberwiseClone();

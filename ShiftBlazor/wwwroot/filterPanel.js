@@ -49,6 +49,61 @@ export function focusWhenShown(selector, onTouch) {
     tryFocus();
 }
 
+// The filters shown while the panel is hidden (FilterSummary.razor): as many whole ones as fit; the next one shortened
+// when at least 110 px of it fits; the rest become "+N", whose tooltip lists them. Runs again when the row's width changes.
+export function fitSummaryRow(row) {
+    if (!row) return;
+    row._shiftFit ??= () => {
+        if (!row.isConnected) return;
+        const items = [...row.querySelectorAll(":scope > .filter-summary-item")];
+        const more = row.querySelector(":scope > .filter-summary-more");
+        const overflows = () => row.scrollWidth > row.clientWidth + 1;
+        const setMore = hidden => {
+            if (!more) return;
+            more.hidden = !hidden.length;
+            more.textContent = "+" + hidden.length;
+            more.setAttribute("aria-label", hidden.length + " more filters. Show filters");
+            more.title = hidden.map(x => x.querySelector(".filter-summary-main")?.title ?? "").join(" · ");
+        };
+        items.forEach(x => { x.hidden = false; x.classList.remove("squeeze"); });
+        setMore([]);
+        const hidden = [];
+        while (overflows() && hidden.length < items.length) {
+            const x = items[items.length - 1 - hidden.length];
+            x.hidden = true;
+            hidden.unshift(x);
+            setMore(hidden);
+        }
+        if (hidden.length) {
+            const x = hidden[0];
+            x.hidden = false;
+            x.classList.add("squeeze");
+            setMore(hidden.slice(1));
+            if (overflows() || x.querySelector(".filter-summary-main").offsetWidth < 110) {
+                x.hidden = true;
+                x.classList.remove("squeeze");
+                setMore(hidden);
+            }
+        }
+        // Never only "+N": the first one shortened, then "+N".
+        if (items.length && items.every(x => x.hidden)) {
+            items[0].hidden = false;
+            items[0].classList.add("squeeze");
+            setMore(items.slice(1));
+        }
+    };
+    if (!row._shiftObserver) {
+        row._shiftObserver = new ResizeObserver(() => row._shiftFit());
+        row._shiftObserver.observe(row);
+    }
+    row._shiftFit();
+}
+
+export function unfitSummaryRow(row) {
+    row?._shiftObserver?.disconnect();
+    if (row) row._shiftObserver = null;
+}
+
 // Stops watching the row (the panel is going away).
 export function unfitSavedRow(row) {
     row?._shiftObserver?.disconnect();

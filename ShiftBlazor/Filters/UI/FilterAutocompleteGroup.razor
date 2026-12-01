@@ -21,6 +21,15 @@
     [Parameter, EditorRequired]
     public SelectedValuesGroupContext<T> Group { get; set; } = default!;
 
+    /// <summary>The lookup filter, told the names of its picks as they load (for the row shown while the panel is hidden).</summary>
+    [Parameter]
+    public Filters.Models.FilterModelBase? Filter { get; set; }
+
+    protected override void OnParametersSet() =>
+        Filter?.ValueTexts.Learn(Group.SelectedValues
+            .Where(x => !string.IsNullOrEmpty(x.Value) && !string.IsNullOrWhiteSpace(x.Text))
+            .Select(x => (x.Value, x.Text!)));
+
     // A restored value has only its ID until its name has loaded.
     private static string TextOf(ShiftEntitySelectDTO x) => string.IsNullOrWhiteSpace(x.Text) ? "…" : x.Text;
 
