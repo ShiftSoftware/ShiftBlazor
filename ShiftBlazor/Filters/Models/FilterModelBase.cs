@@ -28,6 +28,24 @@ public abstract class FilterModelBase
     internal FilterModelBase OriginalState;
     public bool IsNoValueOperator => Operator == ODataOperator.IsEmpty || Operator == ODataOperator.IsNotEmpty;
 
+    /// <summary>
+    /// The operators this kind of filter supports, in the order the operator menu lists them.
+    /// Empty when the filter has no operator menu (yes/no filters).
+    /// </summary>
+    public virtual IReadOnlyList<ODataOperator> AvailableOperators => [];
+
+    /// <summary>
+    /// What the operator menu offers: the field's protected-data rule when it has one,
+    /// otherwise <see cref="AvailableOperators"/>.
+    /// </summary>
+    public IReadOnlyList<ODataOperator> MenuOperators => AllowedOperators ?? AvailableOperators;
+
+    /// <summary>
+    /// True when the operator differs from the one the list started with, so the panel can show
+    /// that a filter is using a non-default operator. Reset sets it back to false.
+    /// </summary>
+    public bool IsOperatorChanged => Operator != OriginalState.Operator;
+
     public abstract ODataFilterGenerator ToODataFilter();
     public abstract object? ParseValue(object? obj);
     public abstract string? ValueToString();
@@ -37,6 +55,13 @@ public abstract class FilterModelBase
     {
         OriginalState = (FilterModelBase)this.MemberwiseClone();
     }
+
+    /// <summary>Names of picked IDs as the box shows them (lookup filters); shared with copies of this filter.</summary>
+    internal ValueTextBook ValueTexts { get; } = new();
+
+    /// <summary>The filter as it is now, for the row shown while the panel is hidden: later changes to this filter don't
+    /// change the copy (a new value is always a new object), but names that arrive later do (the book is shared).</summary>
+    internal FilterModelBase SummaryCopy() => (FilterModelBase)MemberwiseClone();
 
     internal FilterModelBase Clone()
     {

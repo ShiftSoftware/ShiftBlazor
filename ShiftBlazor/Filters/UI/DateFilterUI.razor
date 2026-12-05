@@ -1,12 +1,17 @@
 ﻿@using System.Globalization
 @using ShiftSoftware.ShiftBlazor.Filters.Models
 @inherits FilterUIBase
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JsRuntime
 
 @* 
     TODO:
     Use TextField instead of DatePicker as base input
 *@
-<MudField Class="@("custom-date-range-picker " + ClassName)"
+<MudField Class="@($"custom-date-range-picker {ClassName} {FieldClass}")"
+          Variant="Variant.Outlined"
+          Margin="Margin.Dense"
           Adornment="Adornment.End"
           AdornmentIcon="@Icons.Material.Filled.FilterAlt"
           InnerPadding="false"
@@ -15,20 +20,7 @@
           @onkeydown="FieldKeyDownHandler"
           OnAdornmentClick="OpenMenu">
 
-    <MudMenu Style="padding: 4px 0;" OpenChanged="OnMenuOpened" Disabled="ParentDisabled">
-        <ActivatorContent>
-            <div @onclick="context.ToggleAsync" style="display:flex;align-items:center;cursor:pointer;">
-                <MudText>@Filter.Operator.Describe()</MudText>
-                <MudIcon Color="Color.Default" Style="margin-inline-start: 5px" Icon="@MenuIcon" />
-            </div>
-        </ActivatorContent>
-        <ChildContent>
-            <MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.Equal))">@ODataOperator.Equal.Describe()</MudMenuItem>
-            <MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotEqual))">@ODataOperator.NotEqual.Describe()</MudMenuItem>
-            <MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.IsNotEmpty))">@ODataOperator.IsNotEmpty.Describe()</MudMenuItem>
-            <MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.IsEmpty))">@ODataOperator.IsEmpty.Describe()</MudMenuItem>
-        </ChildContent>
-    </MudMenu>
+    <FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
     @if (Filter.Operator != ODataOperator.IsEmpty && Filter.Operator != ODataOperator.IsNotEmpty)
     {
@@ -56,11 +48,20 @@
             <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" Size="Size.Small" OnClick="ClearInput" />
         }
     }
+    else
+    {
+        @* "Is empty" / "Is not empty" need no value: say so in the field instead of leaving a gap. *@
+        <span class="filter-no-value">@Filter.Operator.Describe()</span>
+    }
 
-    <MudPopover Open="IsPickerOpen" AnchorOrigin="Origin.BottomLeft" >
+    @* Centered under the box (it used to start at the box's left edge and grow right, so on the right half of the
+       screen the second month ran off the edge), and compact (main.css, "filter-date-picker"): the same two months
+       with smaller days and no year banner, about 450 px instead of 630. *@
+    <MudPopover Open="IsPickerOpen" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" Class="filter-date-picker">
         <MudDateRangePicker DateRange="_dateRangeValue"
                             DateRangeChanged="RangeChangedHandler"
                             Elevation="0"
+                            ShowToolbar="false"
                             PickerVariant="PickerVariant.Static" />
     </MudPopover>
 
@@ -137,6 +138,8 @@
 
     private void OpenPicker()
     {
+        if (!IsPickerOpen)
+            keepCalendarOnScreen = true;
         IsPickerOpen = true;
         _IsMenuOpen = false;
     }
@@ -237,6 +240,47 @@
                     ClosePicker();
                 }
                 break;
+        }
+    }
+
+    // The calendar opens centered under the box. Near the screen's edge that can still put part of it off screen
+    // (it is wider than a narrow box): once it is drawn, filterPanel.js moves it back inside, 8 px from the edge.
+    private bool keepCalendarOnScreen;
+    private Task<Microsoft.JSInterop.IJSObjectReference?>? scriptLoading;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        if (!keepCalendarOnScreen)
+            return;
+        keepCalendarOnScreen = false;
+
+        scriptLoading ??= FilterPanelScript.ImportAsync(JsRuntime);
+        var script = await scriptLoading;
+        if (script == null)
+            return;
+
+        try
+        {
+            await script.InvokeVoidAsync("keepOnScreen", ".mud-popover-open.filter-date-picker");
+        }
+        catch (Exception e) when (e is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or TaskCanceledException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (scriptLoading is { IsCompletedSuccessfully: true } && scriptLoading.Result is { } script)
+        {
+            try
+            {
+                await script.DisposeAsync();
+            }
+            catch (Exception e) when (e is Microsoft.JSInterop.JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+            {
+            }
         }
     }
 }

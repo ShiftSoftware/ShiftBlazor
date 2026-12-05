@@ -505,6 +505,27 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public Dictionary<Guid, FilterModelBase> Filters { get; set; } = [];
     private Debouncer Debouncer { get; set; } = new Debouncer();
     private bool IsFilterPanelOpen { get; set; }
+
+    // The filters the list was last loaded with (see BuildFilter), shown in the find row while the panel is hidden.
+    private List<FilterModelBase> AppliedFilters { get; set; } = [];
+
+    private void OpenFilterPanel()
+    {
+        if (!IsFilterPanelOpen)
+            ToggleFilterPanel();
+    }
+
+    // The × of a filter in the find row: the filter goes back to empty (its starting operator, no value) and the list
+    // reloads. Empty, not the page's starting value: a filter the page filled in would otherwise come straight back.
+    private void RemoveAppliedFilter(Guid id)
+    {
+        if (!Filters.TryGetValue(id, out var filter) || filter.IsHidden)
+            return;
+
+        filter.Value = null;
+        filter.Operator = filter.OriginalState.Operator;
+        Reload();
+    }
     public HashSet<Guid> ActiveOperations { get; set; } = [];
     private CancellationTokenSource? ReloadBlockTokenSource;
     public bool IsLoading { get; set; }
@@ -1458,6 +1479,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         try
         {
             var filterPanel = Filters.Select(x => x.Value.ToODataFilter().ToString()).Where(x => !string.IsNullOrWhiteSpace(x));
+
+            // What this load is filtered by, for the row shown while the filter panel is hidden (the user's filters
+            // only: a hidden filter is the page's own limit, never shown).
+            AppliedFilters = Filters.Values
+                .Where(x => !x.IsHidden && !string.IsNullOrWhiteSpace(x.ToODataFilter().ToString()))
+                .OrderBy(x => x.UIOptions.Order)
+                .Select(x => x.SummaryCopy())
+                .ToList();
 
             // Convert MudBlazor's FilterDefinitions to OData query
             var userFilters = state.FilterDefinitions.ToODataFilter().Select(x => string.Join(" or ", x));

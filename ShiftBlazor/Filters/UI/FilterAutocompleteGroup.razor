@@ -1,0 +1,39 @@
+@using ShiftSoftware.ShiftBlazor.Components.ShiftAutocomplete
+@typeparam T where T : ShiftEntityDTOBase
+
+@*
+    The picked values of a lookup filter (Company, Branch...) as "first value" and "+N", as in the prototype.
+    It works like the choice filters (Dealer Status...): a click opens the lookup's own list, where each picked value
+    is ticked and a click on it unticks it. There is no separate menu of picked values. The × at the end of the box
+    clears them all.
+*@
+@* A label for the box's search field: a click on the chips focuses that field, exactly as a click into the box does,
+   and the autocomplete opens its list itself. *@
+<label for="@Group.ShiftAutocomplete.InputId" class="filter-chips filter-chips-inline" title="@AllTexts">
+    <span class="filter-chip">@First</span>
+    @if (Group.SelectedValues.Count > 1)
+    {
+        <span class="filter-chip more" dir="ltr">+@(Group.SelectedValues.Count - 1)</span>
+    }
+</label>
+
+@code {
+    [Parameter, EditorRequired]
+    public SelectedValuesGroupContext<T> Group { get; set; } = default!;
+
+    /// <summary>The lookup filter, told the names of its picks as they load (for the row shown while the panel is hidden).</summary>
+    [Parameter]
+    public Filters.Models.FilterModelBase? Filter { get; set; }
+
+    protected override void OnParametersSet() =>
+        Filter?.ValueTexts.Learn(Group.SelectedValues
+            .Where(x => !string.IsNullOrEmpty(x.Value) && !string.IsNullOrWhiteSpace(x.Text))
+            .Select(x => (x.Value, x.Text!)));
+
+    // A restored value has only its ID until its name has loaded.
+    private static string TextOf(ShiftEntitySelectDTO x) => string.IsNullOrWhiteSpace(x.Text) ? "…" : x.Text;
+
+    private string First => Group.SelectedValues.Count > 0 ? TextOf(Group.SelectedValues[0]) : string.Empty;
+
+    private string AllTexts => string.Join(", ", Group.SelectedValues.Select(TextOf));
+}

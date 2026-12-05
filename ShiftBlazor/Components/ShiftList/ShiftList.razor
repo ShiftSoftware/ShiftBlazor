@@ -155,6 +155,12 @@
                             </span>
                         }
 
+                        @* While the filter panel is hidden: what the list is filtered by, in one line. *@
+                        @if (EnableFilterPanel && !IsFilterPanelOpen && AppliedFilters.Count > 0)
+                        {
+                            <ShiftSoftware.ShiftBlazor.Filters.UI.FilterSummary Items="AppliedFilters" OnOpen="OpenFilterPanel" OnRemove="RemoveAppliedFilter" />
+                        }
+
                         @* Before the box, not after: the row is end-docked, so a counter placed
                            after it would shove the box away from the edge the moment a search
                            becomes active. This way the box never moves and the count grows inward. *@
@@ -192,7 +198,7 @@
                 @if (EnableFilterPanel)
                 {
                     <MudCollapse Expanded="IsFilterPanelOpen" Style="border:none" Class="light-toolbar">
-                        <MudForm Class="pa-4">
+                        <MudForm Class="pa-2">
 
                             <CascadingValue Value="Filters">
                                 <FilterPanel DTO="typeof(T)" />
