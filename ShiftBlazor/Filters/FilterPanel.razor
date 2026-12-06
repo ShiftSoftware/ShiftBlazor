@@ -113,7 +113,7 @@
                         </div>
                     }
                     <hr />
-                    <div class="filter-saved-colhead"><span>Saved filters</span><span>Default on page load</span></div>
+                    <div class="filter-saved-colhead"><span>Saved filters</span>@if (CanHaveDefault) {<span>Default on page load</span>}</div>
                     <div class="filter-saved-list">
                         @{ var pinned = MatchingSaved(pinned: true); var others = MatchingSaved(pinned: false); }
                         @if (pinned.Count > 0)
@@ -147,7 +147,7 @@
                 <MudTooltip Placement="Placement.Top" RootClass="filter-saved-item" @key="savedFilter">
                     <TooltipContent>
                         <MudStack Spacing="0" Class="pa-1" AlignItems="AlignItems.Start">
-                            @if (IsDefault(savedFilter))
+                            @if (ShownAsDefault(savedFilter))
                             {
                                 <MudText Typo="Typo.caption"><b>Default on page load</b></MudText>
                             }
@@ -194,7 +194,7 @@
     // A pinned saved filter in the row: a click puts its filters back. Its colour tints the chip and fills the dot.
     // Deleting and unpinning are in the Saved menu.
     private RenderFragment SavedChip(SavedFilter savedFilter) =>
-        @<span class="@($"filter-saved-chip{(IsSavedOn(savedFilter) ? " on" : "")}{(IsDefault(savedFilter) ? " default" : "")}")" style="@($"--c: {ColorVar(savedFilter.Color)}")">
+        @<span class="@($"filter-saved-chip{(IsSavedOn(savedFilter) ? " on" : "")}{(ShownAsDefault(savedFilter) ? " default" : "")}")" style="@($"--c: {ColorVar(savedFilter.Color)}")">
             <button type="button" class="filter-saved-apply" aria-pressed="@(IsSavedOn(savedFilter) ? "true" : "false")"
                     title="@(IsSavedOn(savedFilter) ? "On. Click to clear the filters" : null)" @onclick="() => ApplySaved(savedFilter)">
                 <span class="filter-saved-dot"></span><MudIcon Icon="@Icons.Material.Filled.Check" Class="filter-saved-check" /><span class="filter-saved-name">@savedFilter.Name</span>
@@ -203,13 +203,13 @@
 
     // One saved filter in the Saved menu: apply (its name), pin or unpin, delete.
     private RenderFragment SavedMenuRow(SavedFilter savedFilter) =>
-        @<div class="@(IsDefault(savedFilter) ? "filter-saved-menu-row default" : "filter-saved-menu-row")" data-i="@savedFilters.IndexOf(savedFilter)" @key="savedFilter.Name">
+        @<div class="@(ShownAsDefault(savedFilter) ? "filter-saved-menu-row default" : "filter-saved-menu-row")" data-i="@savedFilters.IndexOf(savedFilter)" @key="savedFilter.Name">
             <button type="button" class="filter-saved-menu-item filter-saved-menu-apply" aria-pressed="@(IsSavedOn(savedFilter) ? "true" : "false")"
                     title="@string.Join(" · ", savedFilter.Filters.Select(DescribeFilter))" @onclick="() => ApplySaved(savedFilter)">
                 <span class="filter-saved-dot" style="@($"--c: {ColorVar(savedFilter.Color)}")"></span>
                 <span class="filter-saved-menu-label">
                     <span class="filter-saved-menu-name">@savedFilter.Name</span>
-                    @if (IsDefault(savedFilter))
+                    @if (ShownAsDefault(savedFilter))
                     {
                         <small class="filter-saved-menu-sub">Default</small>
                     }
@@ -219,11 +219,14 @@
                     <MudIcon Icon="@Icons.Material.Filled.Check" Class="filter-saved-menu-check" />
                 }
             </button>
-            <button type="button" class="@(IsDefault(savedFilter) ? "filter-saved-icon filter-saved-default on" : "filter-saved-icon filter-saved-default")" role="radio"
-                    aria-checked="@(IsDefault(savedFilter) ? "true" : "false")" aria-label="@($"Default on page load: {savedFilter.Name}")"
-                    title="@(IsDefault(savedFilter) ? "Default on page load. Click to remove" : "Set as default on page load")" @onclick="() => ToggleDefault(savedFilter)">
-                <MudIcon Icon="@(IsDefault(savedFilter) ? Icons.Material.Filled.RadioButtonChecked : Icons.Material.Filled.RadioButtonUnchecked)" />
-            </button>
+            @if (CanHaveDefault)
+            {
+                <button type="button" class="@(ShownAsDefault(savedFilter) ? "filter-saved-icon filter-saved-default on" : "filter-saved-icon filter-saved-default")" role="radio"
+                        aria-checked="@(ShownAsDefault(savedFilter) ? "true" : "false")" aria-label="@($"Default on page load: {savedFilter.Name}")"
+                        title="@(ShownAsDefault(savedFilter) ? "Default on page load. Click to remove" : "Set as default on page load")" @onclick="() => ToggleDefault(savedFilter)">
+                    <MudIcon Icon="@(ShownAsDefault(savedFilter) ? Icons.Material.Filled.RadioButtonChecked : Icons.Material.Filled.RadioButtonUnchecked)" />
+                </button>
+            }
             <button type="button" class="@(savedFilter.Unpinned ? "filter-saved-icon filter-saved-pin" : "filter-saved-icon filter-saved-pin on")" aria-pressed="@(savedFilter.Unpinned ? "false" : "true")"
                     aria-label="@($"{(savedFilter.Unpinned ? "Pin" : "Unpin")} {savedFilter.Name}")" title="@(savedFilter.Unpinned ? "Pin: show in the row" : "Unpin: hide from the row")"
                     @onclick="() => TogglePin(savedFilter)">

@@ -150,6 +150,46 @@ public class DefaultSavedFilterTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void A_list_inside_a_form_neither_offers_nor_shows_the_default()
+    {
+        // Its saved filters are the page list's (kept under the same name), so a default picked here would become the
+        // page's default.
+        Settings.SetSavedFilters(ListId, [Saved("Mine", "abc"), Saved("Theirs", "xyz")]);
+        Settings.SetDefaultSavedFilter(ListId, "Mine");
+
+        var cut = Render<EmbeddedListFixture>();
+        cut_WaitFirst();
+        OpenMenu(cut);
+
+        Assert.Empty(cut.FindAll(".mud-popover-open .filter-saved-default"));
+        Assert.Equal(["Saved filters"], cut.FindAll(".mud-popover-open .filter-saved-colhead span").Select(x => x.TextContent.Trim()));
+        Assert.Empty(cut.FindAll(".mud-popover-open .filter-saved-menu-sub"));
+        Assert.Empty(cut.FindAll(".mud-popover-open .filter-saved-menu-row.default"));
+        Assert.DoesNotContain("default", Chip(cut, "Mine").ClassList);
+        Assert.Equal("Mine", Settings.GetDefaultSavedFilter(ListId));   // the page's own default is left as it is
+    }
+
+    [Fact]
+    public async Task A_list_in_a_pop_up_neither_applies_nor_offers_the_default()
+    {
+        Settings.SetSavedFilters(ListId, [Saved("Mine", "abc")]);
+        Settings.SetDefaultSavedFilter(ListId, "Mine");
+
+        var host = Render<IncludeMudProviders>();
+        await host.InvokeAsync(() => Services.GetRequiredService<IDialogService>().ShowAsync<DialogListFixture>(""));
+
+        Assert.NotNull(host.FindComponent<ShiftSoftware.ShiftBlazor.Filters.FilterPanel>().Instance);
+        cut_WaitFirst();
+        Thread.Sleep(300);
+        Assert.All(Requests, x => Assert.DoesNotContain("abc", x));
+
+        OpenMenu(host);
+        Assert.NotEmpty(host.FindAll(".mud-popover-open .filter-saved-menu-row"));
+        Assert.Empty(host.FindAll(".mud-popover-open .filter-saved-default"));
+        Assert.Equal("Mine", Settings.GetDefaultSavedFilter(ListId));
+    }
+
+    [Fact]
     public void The_radio_makes_a_saved_filter_the_default_applies_it_and_a_second_click_removes_only_the_default()
     {
         Settings.SetSavedFilters(ListId, [Saved("Mine", "abc"), Saved("Theirs", "xyz")]);
@@ -230,7 +270,7 @@ public class DefaultSavedFilterTests : ShiftBlazorTestContext
 
     // ---- helpers ----
 
-    private static void OpenMenu(IRenderedComponent<FilterPanelFixture> cut)
+    private static void OpenMenu<TFixture>(IRenderedComponent<TFixture> cut) where TFixture : Microsoft.AspNetCore.Components.IComponent
     {
         cut.InvokeAsync(() => cut.Find("button.filter-saved-btn").Click());
         cut.Render();
@@ -243,6 +283,6 @@ public class DefaultSavedFilterTests : ShiftBlazorTestContext
     private static IElement Radio(IRenderedComponent<FilterPanelFixture> cut, string name) =>
         MenuRow(cut, name).QuerySelector(".filter-saved-default")!;
 
-    private static IElement Chip(IRenderedComponent<FilterPanelFixture> cut, string name) =>
+    private static IElement Chip<TFixture>(IRenderedComponent<TFixture> cut, string name) where TFixture : Microsoft.AspNetCore.Components.IComponent =>
         cut.FindAll(".filter-saved-row > .filter-saved-item .filter-saved-chip").Single(x => x.QuerySelector(".filter-saved-name")!.TextContent.Trim() == name);
 }

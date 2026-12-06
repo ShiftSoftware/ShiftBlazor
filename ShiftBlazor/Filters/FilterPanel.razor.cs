@@ -59,6 +59,15 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     private string? defaultName;
     private bool IsDefault(SavedFilter savedFilter) => string.Equals(savedFilter.Name, defaultName, StringComparison.OrdinalIgnoreCase);
 
+    // Only a list that is the page itself has a default: not one inside a form or a pop-up (a picker of the same rows
+    // must not filter itself because of a default chosen on the page). Such a list keeps its saved filters under the
+    // same name as the page's list, so it doesn't offer or show the default either: picking one there would set the
+    // page's default.
+    private bool CanHaveDefault => ShiftList != null && !ShiftList.IsEmbed && Dialog == null;
+
+    // What the Saved menu, the chips and their tooltips mark as the default.
+    private bool ShownAsDefault(SavedFilter savedFilter) => CanHaveDefault && IsDefault(savedFilter);
+
     // The default waiting to be applied on open: the list's first load is held back (ActiveOperations, as the filters
     // themselves do while they register) until its values are in the panel, so the list never loads without them.
     private SavedFilter? defaultOnOpen;
@@ -132,9 +141,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
             savedFilters = SettingManager.GetSavedFilters(ShiftList.GetIdentifier()) ?? [];
             defaultName = SettingManager.GetDefaultSavedFilter(ShiftList.GetIdentifier());
 
-            // Only a list that is the page itself: not one inside a form or a pop-up (a picker of the same rows must
-            // not filter itself because of a default chosen on the page).
-            if (!ShiftList.IsEmbed && Dialog == null)
+            if (CanHaveDefault)
             {
                 defaultOnOpen = savedFilters.FirstOrDefault(IsDefault);
                 if (defaultOnOpen != null)

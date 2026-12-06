@@ -1454,7 +1454,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     font-weight: 500;
 }
 
-.filter-saved-colhead span:last-child {
+.filter-saved-colhead span + span {
     color: var(--mud-palette-text-secondary);
     font-size: 11.5px;
 }
