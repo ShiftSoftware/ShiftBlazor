@@ -91,6 +91,38 @@ public class DefaultSavedFilterTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void A_default_on_the_lists_own_ID_box_is_in_the_only_load()
+    {
+        // A list with no filters of its own: only the ID box the list adds. The default goes there, and the list's
+        // first load waits for it.
+        Settings.SetSavedFilters(ListId, [new SavedFilter("One row", Color.Primary, [new BasicFilter("ID", ODataOperator.Equal, "7")])]);
+        Settings.SetDefaultSavedFilter(ListId, "One row");
+
+        var cut = Render<IdOnlyListFixture>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(Requests));
+        Thread.Sleep(400);   // longer than the list's own debounce: a second load would have gone out by now
+        var only = Assert.Single(Requests);
+        Assert.Contains("ID eq '7'", only);
+    }
+
+    [Fact]
+    public void Released_after_the_first_load_has_read_the_filters_the_list_loads_again()
+    {
+        // In a slow browser the first load can stop waiting (it waits 300 ms at most) before the default is in. Then it
+        // went out without the default and the list stayed unfiltered.
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.WaitForAssertion(() => Assert.NotEmpty(Requests));
+        Thread.Sleep(300);
+        var loads = Requests.Count;
+
+        cut.InvokeAsync(() => ((IHeldFirstLoad)list).ReleaseFirstLoad());
+
+        cut.WaitForAssertion(() => Assert.Equal(loads + 1, Requests.Count));
+    }
+
+    [Fact]
     public void Without_a_default_nothing_is_applied()
     {
         Settings.SetSavedFilters(ListId, [Saved("Mine", "abc")]);

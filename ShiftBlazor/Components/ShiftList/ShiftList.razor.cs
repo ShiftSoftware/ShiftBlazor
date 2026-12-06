@@ -28,7 +28,7 @@ using System.Text.RegularExpressions;
 namespace ShiftSoftware.ShiftBlazor.Components;
 
 [CascadingTypeParameter(nameof(T))]
-public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponent, ISortableComponent, IFilterableComponent, IShiftList where T : ShiftEntityDTOBase, new()
+public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponent, ISortableComponent, IFilterableComponent, IShiftList, IHeldFirstLoad where T : ShiftEntityDTOBase, new()
 {
     [Inject] ISnackbar Snackbar { get; set; } = default!;
     [Inject] ODataQuery OData { get; set; } = default!;
@@ -1493,6 +1493,8 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             DataGrid!.FilterDefinitions.Remove(emptyFields[i]);
         }
 
+        FiltersReadByALoad = true;
+
         try
         {
             var filterPanel = Filters.Select(x => x.Value.ToODataFilter().ToString()).Where(x => !string.IsNullOrWhiteSpace(x));
@@ -2093,6 +2095,15 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             Debouncer.Debounce(100, DataGrid!.ReloadServerData);
         }
+    }
+
+    // Set once a load has read the filters (BuildFilter).
+    private bool FiltersReadByALoad;
+
+    void IHeldFirstLoad.ReleaseFirstLoad()
+    {
+        if (ReloadBlockTokenSource?.IsCancellationRequested == false || FiltersReadByALoad)
+            Reload();
     }
 
     private async Task PrintItem(string id)

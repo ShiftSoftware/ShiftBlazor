@@ -395,11 +395,10 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         if (PutBack(savedFilter))
             RemoveSavedFilter(savedFilter);   // its values no longer fit the page: as when it is picked by hand
 
+        // The list's first load waits for this, but only a moment (300 ms): it goes now if it is still waiting, and
+        // loads again if it has already read the filters without the default.
         ShiftList?.ActiveOperations.Remove(defaultOnOpenOperation);
-
-        // If the list had already loaded without it (it shouldn't: the load waits), load again with it.
-        if (appliedFilters != null)
-            ReloadList(true);
+        (ShiftList as IHeldFirstLoad)?.ReleaseFirstLoad();
 
         StateHasChanged();
     }
