@@ -509,6 +509,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     // The filters the list was last loaded with (see BuildFilter), shown in the find row while the panel is hidden.
     private List<FilterModelBase> AppliedFilters { get; set; } = [];
 
+    // Operator and value of every visible filter as the list was last loaded with them (see BuildFilter), so the find
+    // row's × can put back what was loaded before it removes a filter.
+    private Dictionary<Guid, (ODataOperator Operator, object? Value)> LoadedFilterState { get; set; } = [];
+
     private void OpenFilterPanel()
     {
         if (!IsFilterPanelOpen)
@@ -517,10 +521,23 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     // The × of a filter in the find row: the filter goes back to empty (its starting operator, no value) and the list
     // reloads. Empty, not the page's starting value: a filter the page filled in would otherwise come straight back.
+    // The row shows what the list was loaded with, and the reload sends what the panel's boxes hold, so first every
+    // other filter goes back to how the list was loaded: a change made in the panel without pressing Filter, then
+    // hidden with the panel, is dropped rather than sent by a click on another filter's ×.
     private void RemoveAppliedFilter(Guid id)
     {
         if (!Filters.TryGetValue(id, out var filter) || filter.IsHidden)
             return;
+
+        foreach (var (key, loaded) in LoadedFilterState)
+        {
+            if (Filters.TryGetValue(key, out var other) && !other.IsHidden)
+            {
+                // Operator before value, as when a saved filter is put back.
+                other.Operator = loaded.Operator;
+                other.Value = loaded.Value;
+            }
+        }
 
         filter.Value = null;
         filter.Operator = filter.OriginalState.Operator;
@@ -1487,6 +1504,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 .OrderBy(x => x.UIOptions.Order)
                 .Select(x => x.SummaryCopy())
                 .ToList();
+            LoadedFilterState = Filters
+                .Where(x => !x.Value.IsHidden)
+                .ToDictionary(x => x.Key, x => (x.Value.Operator, x.Value.Value));
 
             // Convert MudBlazor's FilterDefinitions to OData query
             var userFilters = state.FilterDefinitions.ToODataFilter().Select(x => string.Join(" or ", x));

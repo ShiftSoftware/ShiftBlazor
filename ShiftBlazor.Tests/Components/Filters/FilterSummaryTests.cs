@@ -17,11 +17,13 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters;
 public class FilterSummaryTests : ShiftBlazorTestContext
 {
     private int listRequests;
+    private string? lastQuery;
 
     public FilterSummaryTests()
     {
-        MockHttp.When(HttpMethod.Get, BaseUrl + "/TestItem").Respond(_ =>
+        MockHttp.When(HttpMethod.Get, BaseUrl + "/TestItem").Respond(request =>
         {
+            Volatile.Write(ref lastQuery, Uri.UnescapeDataString(request.RequestUri!.Query));
             Interlocked.Increment(ref listRequests);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -195,6 +197,35 @@ public class FilterSummaryTests : ShiftBlazorTestContext
         cut.WaitForAssertion(() => Assert.Equal(["Yes or no: Yes"], Chips(cut)));
         // The cursor goes to the x now in that place.
         Assert.Contains(script.Invocations["focusWhenShown"], x => ((string)x.Arguments[0]!).EndsWith(".filter-summary-item:nth-of-type(1) .filter-summary-x"));
+    }
+
+    [Fact]
+    public void The_x_sends_what_the_row_shows_not_a_change_made_in_the_panel_without_pressing_Filter()
+    {
+        // Sarmad's case: Text = abc is loaded; then xyz is typed in the panel without pressing Filter and the panel is
+        // closed. The row still says "abc", so the × on another filter must not send xyz.
+        PanelHidden();
+        var cut = Render<FilterPanelFixture>();
+        ClearNumber(cut);
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        Filter(cut, "BoolType", ODataOperator.Equal, true, reload: false);
+        Filter(cut, "StringType", ODataOperator.Contains, "abc");
+        cut.WaitForAssertion(() => Assert.Equal(2, Chips(cut).Count));
+        Filter(cut, "StringType", ODataOperator.StartsWith, "xyz", reload: false);
+        var before = listRequests;
+
+        cut.InvokeAsync(() => cut.FindAll(".filter-summary-item").Single(x => x.TextContent.Contains("Yes or no")).QuerySelector(".filter-summary-x")!.Click());
+
+        cut.WaitForAssertion(() => Assert.True(listRequests > before));
+        Thread.Sleep(200);
+        var query = Volatile.Read(ref lastQuery)!;
+        Assert.Contains("contains(StringType,'abc')", query);
+        Assert.DoesNotContain("xyz", query);
+        Assert.DoesNotContain("BoolType", query);
+        var text = list.Filters.Values.Single(x => x.Field == "StringType");
+        Assert.Equal("abc", text.Value);   // the panel holds what the list is loaded with again
+        Assert.Equal(ODataOperator.Contains, text.Operator);
+        cut.WaitForAssertion(() => Assert.EndsWith(" abc", Assert.Single(Chips(cut))));
     }
 
     [Fact]
