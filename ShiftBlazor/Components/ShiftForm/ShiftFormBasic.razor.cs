@@ -477,7 +477,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         {
             if (await OnSubmit.PreventableInvokeAsync(context)) return;
 
-            if (context.Validate())
+            if (await context.ValidateAsync())
             {
                 await ValidSubmitHandler(context);
             }
