@@ -136,16 +136,17 @@ public class SavedFilterTests : ShiftBlazorTestContext
     }
 
     [Fact]
-    public void Saving_without_a_name_uses_my_filter_n_and_never_replaces_one_already_called_that()
+    public void Saving_without_a_name_uses_the_first_free_my_filter_n_and_never_replaces_one_already_called_that()
     {
-        Seed(Saved("My filter 2", new BasicFilter("StringType", ODataOperator.Contains, "x")));
+        // Two saved already, but "My filter 2" is free: counting on from how many there are gave "My filter 3".
+        Seed(Saved("My filter 1", new BasicFilter("StringType", ODataOperator.Contains, "x")), Saved("Work", new BasicFilter("StringType", ODataOperator.Contains, "w")));
         var cut = Render<FilterPanelFixture>();
         var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
         cut.InvokeAsync(() => list.Filters.Values.Single(x => x.Field == "StringType").Value = "abc");
 
         SaveCurrent(cut, "  ");
 
-        cut.WaitForAssertion(() => Assert.Equal(["My filter 3", "My filter 2"], Settings.GetSavedFilters(ListId)!.Select(x => x.Name)));
+        cut.WaitForAssertion(() => Assert.Equal(["My filter 2", "My filter 1", "Work"], Settings.GetSavedFilters(ListId)!.Select(x => x.Name)));
     }
 
     [Fact]

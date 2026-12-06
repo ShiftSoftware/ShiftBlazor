@@ -339,7 +339,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     // "My filter N" with the first N no saved filter uses, so an unnamed save never replaces an existing one.
     private string UnusedDefaultName()
     {
-        for (var n = savedFilters.Count + 1; ; n++)
+        for (var n = 1; ; n++)
         {
             var name = $"My filter {n}";
             if (!savedFilters.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
