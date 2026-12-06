@@ -950,7 +950,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     // Fixed rather than generated so the automatic filter is recognisable later, when a filter the
     // host app declared on ID has to take precedence over it. Each list holds its own Filters
     // dictionary, so sharing the value across lists costs nothing.
-    private static readonly Guid DefaultIdFilterId = new("6bd4e4b6-2a1c-4c05-8e3f-1f0f2f6a51d2");
+    private static readonly Guid DefaultIdFilterId = FilterModelBase.ListIdFilterId;
 
     /// <summary>
     /// Gives the filter panel an ID filter unless the list opted out or declared its own. Filters

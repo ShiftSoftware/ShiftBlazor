@@ -31,6 +31,8 @@ public class DefaultSavedFilterTests : ShiftBlazorTestContext
                 Content = new StringContent("{\"value\":[],\"@odata.count\":0}", Encoding.UTF8, "application/json"),
             };
         });
+        MockHttp.When(HttpMethod.Get, BaseUrl + "/LookupPeople*")
+            .Respond("application/json", "{\"value\":[],\"@odata.count\":0}");
     }
 
     private SettingManager Settings => Services.GetRequiredService<SettingManager>();
@@ -55,6 +57,37 @@ public class DefaultSavedFilterTests : ShiftBlazorTestContext
         var only = Assert.Single(Requests);
         Assert.Contains("contains(StringType,'abc')", only);
         Assert.Equal("abc", list.Filters.Values.Single(x => x.Field == "StringType").Value);
+    }
+
+    [Fact]
+    public void A_default_on_a_page_filter_named_ID_goes_to_that_filter_not_the_lists_own_ID_box()
+    {
+        // As on a list with ShiftTagFilter: the tags filter's field is "ID" (Tags/ID), the same name as the ID filter
+        // the list adds by itself. That one is dropped once the page's filters are drawn, but the default is applied
+        // before that, and the picks must not land in the list's own ID text box.
+        Settings.SetSavedFilters(ListId, [new SavedFilter("Tagged", Color.Primary, [new BasicFilter("ID", ODataOperator.In, "[\"1\"]")])]);
+        Settings.SetDefaultSavedFilter(ListId, "Tagged");
+        // In a browser the list's first script call takes a moment, and only after it does the list drop its own ID
+        // filter. Here script calls finish at once, which hid the problem: hold this one until the end.
+        var sticky = JSInterop.SetupVoid("fixStickyColumn", _ => true);
+
+        var cut = Render<IdFieldClashFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(Requests));
+        Thread.Sleep(400);   // longer than the list's own debounce: a second load would have gone out by now
+        var only = Assert.Single(Requests);
+        Assert.Contains("Tags/any(", only);
+        Assert.Contains("in ('1')", only);
+        cut.Render();
+        Assert.Contains("on", cut.FindAll(".filter-saved-row > .filter-saved-item .filter-saved-chip").Single().ClassList);
+        var withValue = Assert.Single(list.Filters.Values, x => x.Value != null);
+        Assert.Equal(["1"], Assert.IsAssignableFrom<IEnumerable<string>>(withValue.Value));
+
+        // Once the call is done the list drops its own ID filter, as usual; the picks stay where they are.
+        cut.InvokeAsync(() => sticky.SetVoidResult());
+        cut.WaitForAssertion(() => Assert.Single(list.Filters.Values, x => x.Field == "ID"));
+        Assert.Same(withValue, list.Filters.Values.Single(x => x.Field == "ID"));
     }
 
     [Fact]

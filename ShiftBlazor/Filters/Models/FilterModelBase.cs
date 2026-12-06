@@ -26,6 +26,13 @@ public abstract class FilterModelBase
     public FilterUIOptions UIOptions { get; set; } = new();
     internal bool IsDefault { get; set; }
     internal FilterModelBase OriginalState;
+
+    /// <summary>
+    /// The Id of the ID filter a list adds by itself (ShiftList), so the filter panel can tell it from an ID filter
+    /// the page declared.
+    /// </summary>
+    internal static readonly Guid ListIdFilterId = new("6bd4e4b6-2a1c-4c05-8e3f-1f0f2f6a51d2");
+
     public bool IsNoValueOperator => Operator == ODataOperator.IsEmpty || Operator == ODataOperator.IsNotEmpty;
 
     /// <summary>

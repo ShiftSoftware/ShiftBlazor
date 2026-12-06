@@ -5,6 +5,7 @@ using MudBlazor;
 using ShiftSoftware.ShiftBlazor.Components;
 using ShiftSoftware.ShiftBlazor.Enums;
 using ShiftSoftware.ShiftBlazor.Events;
+using ShiftSoftware.ShiftBlazor.Filters.Models;
 using ShiftSoftware.ShiftBlazor.Interfaces;
 using ShiftSoftware.ShiftBlazor.Services;
 using ShiftSoftware.ShiftBlazor.Utils;
@@ -464,8 +465,13 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
             item.Value.Value = null;
         }
 
+        // Saved values find their filter by field name. The ID filter the list adds by itself gives way to a filter the
+        // page declared on a field also called ID (ShiftTagFilter's Tags/ID, say), as the list does: it drops its own
+        // once the page's filters are drawn, which can be after a default is put back here on page load.
         var currentFilterLookup = Parent.Filters
             .Where(x => !x.Value.IsHidden)
+            .Where(x => x.Key != FilterModelBase.ListIdFilterId ||
+                        !Parent.Filters.Any(y => y.Key != x.Key && y.Value.Field == x.Value.Field))
             .ToLookup(x => x.Value.Field, x => x.Value);
 
         var filterHistoryLookup = filterSet.ToLookup(x => x.Field, x => x);

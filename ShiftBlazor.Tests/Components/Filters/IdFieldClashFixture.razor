@@ -1,0 +1,18 @@
+@namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters
+@using global::ShiftBlazor.Tests.Shared.DTOs
+@using ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Enums
+
+@* Like a list with ShiftTagFilter: the list keeps its own ID filter (no DisableIdFilter), and the page adds a lookup
+   over a collection whose field is also called ID (Tags/any(item: item/ID in (...))). *@
+<MudPopoverProvider />
+<ShiftList T="TestItem" EntitySet="TestItem" EnableFilterPanel FilterPanelDefaultOpen>
+    <ChildContent>
+        <StringFilter T="TestItem" TProperty="string" Property="x => x.StringType" Label="Text" />
+        <ForeignFilter T="FilterPanelFixture.KeyAndNameDTO" TProperty="string" Property="x => x.ID" Label="Tags"
+                       DTOType="typeof(FilterPanelFixture.KeyAndNameDTO)" EntitySet="LookupPeople"
+                       Operator="ODataOperator.In" CollectionPrefix="@(new List<string> { "Tags" })" />
+
+        <PropertyColumn Property="x => x.StringType" />
+    </ChildContent>
+</ShiftList>
