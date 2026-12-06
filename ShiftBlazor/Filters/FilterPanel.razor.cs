@@ -57,7 +57,14 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
 
     // The saved filter applied when the list opens (by name; one per list, kept in this browser).
     private string? defaultName;
-    private bool IsDefault(SavedFilter savedFilter) => string.Equals(savedFilter.Name, defaultName, StringComparison.OrdinalIgnoreCase);
+    // Only one: the one with exactly that name, else the first whose name differs only in case (a save under the same
+    // name in other letters replaces the old one and keeps its default). Two whose names differ only in case can only
+    // come from hand-edited settings; both used to show as the default.
+    private bool IsDefault(SavedFilter savedFilter) =>
+        defaultName != null &&
+        ReferenceEquals(savedFilter,
+            savedFilters.FirstOrDefault(x => x.Name == defaultName) ??
+            savedFilters.FirstOrDefault(x => string.Equals(x.Name, defaultName, StringComparison.OrdinalIgnoreCase)));
 
     // Only a list that is the page itself has a default: not one inside a form or a pop-up (a picker of the same rows
     // must not filter itself because of a default chosen on the page). Such a list keeps its saved filters under the

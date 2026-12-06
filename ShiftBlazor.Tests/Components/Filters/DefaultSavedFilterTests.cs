@@ -275,6 +275,23 @@ public class DefaultSavedFilterTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void Two_names_that_differ_only_in_case_never_both_show_as_the_default()
+    {
+        // Only hand-edited settings can hold these two (saving under the same name in other letters replaces).
+        Settings.SetSavedFilters(ListId, [Saved("MINE", "xyz"), Saved("Mine", "abc")]);
+        Settings.SetDefaultSavedFilter(ListId, "Mine");
+        var cut = Render<FilterPanelFixture>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(Requests));
+        OpenMenu(cut);
+
+        Assert.Equal(["Mine"], cut.FindAll(".mud-popover-open .filter-saved-default[aria-checked='true']")
+            .Select(x => x.Closest(".filter-saved-menu-row")!.QuerySelector(".filter-saved-menu-name")!.TextContent.Trim()));
+        Assert.Contains("default", Chip(cut, "Mine").ClassList);
+        Assert.DoesNotContain("default", Chip(cut, "MINE").ClassList);
+        Assert.Contains("contains(StringType,'abc')", Requests[0]);
+    }
+
+    [Fact]
     public void Deleting_the_default_removes_the_default()
     {
         Settings.SetSavedFilters(ListId, [Saved("Mine", "abc"), Saved("Theirs", "xyz")]);
