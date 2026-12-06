@@ -12,7 +12,8 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters;
 
 /// <summary>
 /// While the filter panel is hidden, the find row shows what the list is filtered by, one line, as in the prototype.
-/// It only shows: a click opens the panel, nothing there changes a filter.
+/// A click on a filter (or on "+N") opens the panel and changes nothing; a filter's × removes that filter and the list
+/// reloads.
 /// </summary>
 public class FilterSummaryTests : ShiftBlazorTestContext
 {
@@ -83,7 +84,11 @@ public class FilterSummaryTests : ShiftBlazorTestContext
         Assert.StartsWith("Choice ", chips[1]);
         Assert.EndsWith(" enum1, enum3", chips[1]);
         Assert.Equal("Yes or no: Yes", chips[2]);
-        Assert.Empty(cut.FindAll(".filter-summary-item button.filter-remove, .filter-summary-item .x"));   // show-only
+        // Each one: its × first (named after its filter), then its words, nothing else.
+        Assert.All(cut.FindAll(".filter-summary-item"), x => Assert.Equal(["filter-summary-x", "filter-summary-main"],
+            x.QuerySelectorAll("button").Select(b => b.ClassName)));
+        Assert.Equal(["Remove the Text filter", "Remove the Choice filter", "Remove the Yes or no filter"],
+            cut.FindAll(".filter-summary-item .filter-summary-x").Select(x => x.GetAttribute("aria-label")));
     }
 
     [Theory]
