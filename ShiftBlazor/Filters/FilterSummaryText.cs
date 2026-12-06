@@ -45,7 +45,16 @@ internal sealed record FilterSummaryItem(Guid Id, string Label, string Operator,
 {
     public string Sentence => Operator == ":" ? $"{Label}: {Value}" : $"{Label} {Operator} {Value}".TrimEnd();
 
-    public static FilterSummaryItem Of(FilterModelBase filter)
+    /// <summary>
+    /// Whether its × would change anything. The × gives the filter back the operator the page started it with, and no
+    /// value; a filter the page starts as "is empty" (or "is not empty") is already that, so it gets no ×.
+    /// </summary>
+    public bool Removable { get; init; } = true;
+
+    public static FilterSummaryItem Of(FilterModelBase filter) =>
+        Describe(filter) with { Removable = filter.IsOperatorChanged || !filter.IsNoValueOperator };
+
+    private static FilterSummaryItem Describe(FilterModelBase filter)
     {
         var label = filter.UIOptions.Label ?? filter.Field;
         var culture = CultureInfo.CurrentCulture;

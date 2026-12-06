@@ -14,9 +14,13 @@
     @foreach (var (item, index) in Items.Where(x => !removing.Contains(x.Id)).Select(FilterSummaryItem.Of).Select((x, i) => (x, i)))
     {
         <span class="filter-summary-item" @key="item.Id">
-            <button type="button" class="filter-summary-x" aria-label="@($"Remove the {item.Label} filter")" title="Remove" @onclick="() => Remove(item.Id, index)">
-                <MudIcon Icon="@Icons.Material.Filled.Close" />
-            </button>
+            @* No × where removing would change nothing (a filter the page starts as "is empty"): a click on it opens the panel. *@
+            @if (item.Removable)
+            {
+                <button type="button" class="filter-summary-x" aria-label="@($"Remove the {item.Label} filter")" title="Remove" @onclick="() => Remove(item.Id, index)">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            }
             <button type="button" class="filter-summary-main" dir="auto" title="@item.Sentence" aria-label="@($"{item.Sentence}. Show filters")" @onclick="Open">
                 <b><bdi>@item.Label</bdi></b>@(item.Operator == ":" ? ":" : " ")@if (item.Operator != ":") {<span class="filter-summary-op">@item.Operator</span>}@(item.Value.Length > 0 ? " " : "")@if (item.Value.Length > 0) {<bdi class="filter-summary-value">@item.Value</bdi>}
             </button>
@@ -70,9 +74,10 @@
     private async Task Remove(Guid id, int index)
     {
         removing.Add(id);
-        // The cursor goes to the × now in this place (or the one before it when this was the last one).
+        // The cursor goes to the × now in this place (or the one before it when this was the last one); to its words when
+        // that filter has no × (its first button either way).
         var left = Items.Count(x => !removing.Contains(x.Id));
-        focusAfterRemove = left > 0 ? $".filter-summary-item:nth-of-type({Math.Min(index, left - 1) + 1}) .filter-summary-x" : null;
+        focusAfterRemove = left > 0 ? $".filter-summary-item:nth-of-type({Math.Min(index, left - 1) + 1}) button" : null;
         await OnRemove.InvokeAsync(id);
     }
 

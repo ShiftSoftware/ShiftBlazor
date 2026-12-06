@@ -201,7 +201,52 @@ public class FilterSummaryTests : ShiftBlazorTestContext
         Assert.Equal(true, list.Filters.Values.Single(x => x.Field == "BoolType").Value);
         cut.WaitForAssertion(() => Assert.Equal(["Yes or no: Yes"], Chips(cut)));
         // The cursor goes to the x now in that place.
-        Assert.Contains(script.Invocations["focusWhenShown"], x => ((string)x.Arguments[0]!).EndsWith(".filter-summary-item:nth-of-type(1) .filter-summary-x"));
+        Assert.Contains(script.Invocations["focusWhenShown"], x => ((string)x.Arguments[0]!).EndsWith(".filter-summary-item:nth-of-type(1) button"));   // its first button: the ×
+    }
+
+    [Fact]
+    public void A_filter_the_page_starts_as_is_empty_has_no_x_because_removing_it_would_change_nothing()
+    {
+        // Its × gave it back its starting operator, "is empty": the same request again, and the row unchanged.
+        PanelHidden();
+        var cut = Render<StartsEmptyFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.WaitForAssertion(() => Assert.True(listRequests > 0));
+        cut.InvokeAsync(() =>
+        {
+            list.Filters.Values.Single(x => x.Field == "ID").Value = "7";
+            list.Reload();
+        });
+
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".filter-summary-item").Count));
+        var items = cut.FindAll(".filter-summary-item");
+        var text = items.Single(x => x.QuerySelector(".filter-summary-main")!.GetAttribute("title")!.StartsWith("Text "));
+        var code = items.Single(x => x.QuerySelector(".filter-summary-main")!.GetAttribute("title")!.StartsWith("Code"));
+        Assert.Null(text.QuerySelector(".filter-summary-x"));
+        Assert.Equal(["filter-summary-main"], text.QuerySelectorAll("button").Select(x => x.ClassName));   // a click still opens the panel
+        Assert.NotNull(code.QuerySelector(".filter-summary-x"));   // an ordinary filter keeps its ×
+    }
+
+    [Fact]
+    public void A_filter_that_starts_as_is_empty_gets_its_x_back_once_its_operator_is_changed()
+    {
+        // Then the × does something: it puts "is empty" back.
+        PanelHidden();
+        var cut = Render<StartsEmptyFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.WaitForAssertion(() => Assert.True(listRequests > 0));
+        cut.InvokeAsync(() =>
+        {
+            var text = list.Filters.Values.Single(x => x.Field == "StringType");
+            text.Operator = ODataOperator.Contains;
+            text.Value = "abc";
+            list.Reload();
+        });
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find(".filter-summary-item").QuerySelector(".filter-summary-x")));
+        cut.InvokeAsync(() => cut.Find(".filter-summary-x").Click());
+
+        cut.WaitForAssertion(() => Assert.Contains("StringType eq null", Volatile.Read(ref lastQuery)));
     }
 
     [Fact]
