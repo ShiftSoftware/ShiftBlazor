@@ -1501,8 +1501,9 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
 }
 
 /* Phones: the saved chips get a whole line; Save Filter goes under them at the start, Reset and Filter at the end.
-   Fingers get 32 px chips. */
-@media (max-width: 600px) {
+   Fingers get 32 px chips. "Phone" is below 600 px everywhere in the filter panel, MudBlazor's own line (its calendar
+   shows two months from 600 px): at exactly 600 px the rules used to overlap (phone rows with the compact calendar). */
+@media (max-width: 599.98px) {
     .filter-panel-actions {
         flex-wrap: wrap;
         row-gap: 8px;
@@ -1537,7 +1538,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
 
 /* Dense menus (the operator menu, the choice and yes/no dropdowns and the lookup lists, tagged "filter-menu").
    Only on screens with a mouse and room, as in the prototype: phones and touch keep MudBlazor's roomy rows. */
-@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 600px) and (hover: hover) and (pointer: fine) {
     .mud-popover.filter-menu:has(.filter-operator-menu) {
         min-width: 220px;
     }
@@ -1674,7 +1675,7 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
 }
 
 /* Phones: 40 px fields, bigger buttons and text, as in the prototype. */
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
     .filter-field {
         --filter-field-height: 40px;
         --filter-field-font-size: 13.5px;
