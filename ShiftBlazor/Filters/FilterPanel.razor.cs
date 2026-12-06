@@ -121,6 +121,8 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     private string SaveNewName { get; set; } = string.Empty;
     private string? focusInMenu;   // what gets the cursor once the menu is drawn
     private bool focusOnOpen;      // ...and whether that is the menu just opening
+    private bool savedMenuWasOpen; // as last drawn, to see it close
+    private ElementReference SavedMenuAnchor;   // holds the Saved button
 
     // The saved filters' row. filterPanel.js keeps it on one line and reports how many chips it had to hide at the end.
     private ElementReference SavedRow;
@@ -164,7 +166,11 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         if (defaultOnOpen != null)
             ApplyDefaultOnOpen();
 
-        if (!savedRowChanged && focusInMenu == null)
+        // The Saved menu has just closed (Escape, a pick, a click elsewhere...).
+        var savedMenuClosed = savedMenuWasOpen && !SavedMenuOpen;
+        savedMenuWasOpen = SavedMenuOpen;
+
+        if (!savedRowChanged && focusInMenu == null && !savedMenuClosed)
             return;
 
         scriptLoading ??= FilterPanelScript.ImportAsync(JsRuntime);
@@ -180,6 +186,10 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
 
         try
         {
+            // If the cursor was in it, it goes back to the Saved button (it was left on the page itself).
+            if (savedMenuClosed)
+                await script.InvokeVoidAsync("refocusIfLost", SavedMenuAnchor, "button.filter-saved-btn");
+
             if (savedRowChanged)
             {
                 savedRowChanged = false;

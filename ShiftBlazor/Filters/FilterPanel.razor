@@ -80,7 +80,9 @@
        (filterPanel.js, fitSavedRow) and "+N" lists them. Everything else about saved filters (saving the current filters,
        search, pin, delete) is in the Saved menu. *@
     <div class="filter-panel-actions">
-        <span class="filter-saved-menu-anchor">
+        @* Escape on the Saved button closes the menu too: without the script, or on a touch screen, the cursor stays on
+           the button instead of moving into the menu. *@
+        <span class="filter-saved-menu-anchor" @ref="SavedMenuAnchor" @onkeydown="SavedMenuKey">
             <MudTooltip Text="All saved filters: search, pin, delete, save the current ones" Placement="Placement.Top" Disabled="SavedMenuOpen">
                 <MudButton StartIcon="@Icons.Material.Filled.Bookmarks" EndIcon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Variant="Variant.Outlined"
                            Class="filter-saved-btn" OnClick="ToggleSavedMenu" Disabled="IsLoading"

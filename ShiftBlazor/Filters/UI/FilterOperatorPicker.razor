@@ -1,5 +1,8 @@
 @using ShiftSoftware.ShiftBlazor.Enums
 @using ShiftSoftware.ShiftBlazor.Filters.Models
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JsRuntime
 
 @*
     The one operator picker every filter type uses: a small Material icon at the start of the field.
@@ -19,11 +22,11 @@
 }
 else
 {
-    <MudMenu Class="filter-operator" Disabled="Disabled" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" ListClass="filter-operator-menu" PopoverClass="filter-menu">
+    <MudMenu Class="filter-operator" Disabled="Disabled" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" ListClass="filter-operator-menu" PopoverClass="filter-menu" OpenChanged="MenuOpenChanged">
         <ActivatorContent>
             @* Above the button, as in the prototype: the menu opens below, so the tooltip never covers it. *@
             <MudTooltip Text="@Filter.Operator.Describe()" Placement="Placement.Top">
-                <button type="button"
+                <button type="button" @ref="Button"
                         class="@($"filter-operator-button{(Filter.IsOperatorChanged ? " changed" : "")}")"
                         aria-haspopup="menu"
                         aria-label="@AriaLabel"
@@ -68,6 +71,43 @@ else
     public bool Disabled { get; set; }
 
     private IReadOnlyList<ODataOperator> Operators => Filter.MenuOperators;
+
+    // When the menu closes with the cursor in it (Escape, or a pick with the keyboard), the cursor was left on the page
+    // itself; it goes back to this button (filterPanel.js, refocusIfLost).
+    private ElementReference Button;
+    private bool menuClosed;
+    private IJSObjectReference? script;
+
+    private void MenuOpenChanged(bool open) => menuClosed = !open;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!menuClosed)
+            return;
+
+        menuClosed = false;
+        try
+        {
+            script ??= await FilterPanelScript.ImportAsync(JsRuntime);
+            if (script != null)
+                await script.InvokeVoidAsync("refocusIfLost", Button);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (script != null)
+                await script.DisposeAsync();
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        {
+        }
+    }
 
     private ODataOperator DefaultOperator => Filter.OriginalState.Operator;
 

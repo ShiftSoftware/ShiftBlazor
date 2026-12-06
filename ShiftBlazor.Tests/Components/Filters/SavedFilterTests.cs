@@ -230,6 +230,26 @@ public class SavedFilterTests : ShiftBlazorTestContext
         cut.InvokeAsync(() => cut.Find(".mud-popover-open .filter-saved-dialog").KeyDown("Escape"));
         cut.Render();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".mud-popover-open.filter-saved-main-menu")));
+
+        // The cursor, left on the page itself, goes back to the Saved button.
+        cut.WaitForAssertion(() =>
+        {
+            var back = Assert.Single(script.Invocations["refocusIfLost"]);
+            Assert.Equal("button.filter-saved-btn", back.Arguments[1]);
+        });
+    }
+
+    [Fact]
+    public void Escape_on_the_saved_button_closes_the_menu_where_the_cursor_stays_on_the_button()
+    {
+        // Without the script, or on a touch screen, the cursor isn't moved into the menu.
+        var cut = Render<FilterPanelFixture>();
+        OpenMenu(cut);
+
+        cut.InvokeAsync(() => cut.Find("button.filter-saved-btn").KeyDown("Escape"));
+        cut.Render();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".mud-popover-open.filter-saved-main-menu")));
     }
 
     [Fact]

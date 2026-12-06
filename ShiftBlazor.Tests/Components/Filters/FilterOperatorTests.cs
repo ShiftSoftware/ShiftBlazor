@@ -229,6 +229,23 @@ public class FilterOperatorTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void When_the_menu_closes_the_cursor_goes_back_to_the_operator_button_if_it_was_left_nowhere()
+    {
+        // Escape (or a pick with the keyboard) took the menu, and the cursor in it, away: the cursor was left on the page.
+        var script = JSInterop.SetupModule(x => x.Arguments.Count > 0 && x.Arguments[0] is string path && path.Contains("filterPanel.js"));
+        var cut = Render<FilterPanelFixture>();
+
+        PickOperator(cut, "StringType", ODataOperator.Contains);
+
+        // Asked once the menu has closed, with the button itself (no selector: that is the Saved menu's wrapper).
+        cut.WaitForAssertion(() => Assert.Single(script.Invocations["refocusIfLost"]));
+        var back = script.Invocations["refocusIfLost"].Single();
+        Assert.IsType<Microsoft.AspNetCore.Components.ElementReference>(back.Arguments[0]);
+        Assert.Single(back.Arguments);
+        Assert.Empty(cut.FindAll(".mud-popover-open .filter-operator-item"));
+    }
+
+    [Fact]
     public void Operator_button_says_the_operator_in_words()
     {
         var cut = Render<FilterPanelFixture>();

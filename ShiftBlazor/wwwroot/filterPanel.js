@@ -49,6 +49,25 @@ export function focusWhenShown(selector, onTouch) {
     tryFocus();
 }
 
+// A menu has closed (the Saved menu, an operator menu). If the cursor was in it, it is now nowhere (on <body>): put it
+// back on the button that opened the menu, so Escape and the keyboard carry on from there. A click elsewhere has put the
+// cursor there instead, and it stays. selector: the button inside el, when el is only its wrapper.
+export function refocusIfLost(el, selector) {
+    const target = selector ? el?.querySelector(selector) : el;
+    let tries = 0;
+    const check = () => {
+        const active = document.activeElement;
+        // MudBlazor takes the closed menu out of the page a moment later: until then the cursor is still in it.
+        if (active && active !== document.body && active.closest(".mud-popover") && ++tries < 20) {
+            requestAnimationFrame(check);
+            return;
+        }
+        if (target?.isConnected && (!active || active === document.body))
+            target.focus({ preventScroll: true });
+    };
+    requestAnimationFrame(check);
+}
+
 // The filters shown while the panel is hidden (FilterSummary.razor): as many whole ones as fit; the next one shortened
 // when at least 110 px of it fits; the rest become "+N", whose tooltip lists them. When none fits whole, the first one
 // shortened if 48 px of its words fit, else only "+N". Runs again when the row's width changes.
