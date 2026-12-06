@@ -46,7 +46,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     public record SavedFilter(string Name, Color Color, List<BasicFilter> Filters, bool Unpinned = false);
     private List<SavedFilter> savedFilters = [];
 
-    // New saved filters take these colours in turn (the colours the old save dialog offered).
+    // New saved filters take the first of these colours not in use (the colours the old save dialog offered).
     private static readonly Color[] SavedColors =
     [
         Color.Primary, Color.Secondary, Color.Tertiary, Color.Info,
@@ -307,7 +307,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
     }
 
     // Saves the panel's filters under the typed name ("My filter N" when none is typed). A saved filter with the same
-    // name is replaced and keeps its colour; a new one takes the next colour. Either way it is pinned and comes first.
+    // name is replaced and keeps its colour; a new one takes a free colour. Either way it is pinned and comes first.
     private void SaveNew()
     {
         var filters = CurrentFilters();
@@ -322,7 +322,7 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
             name = UnusedDefaultName();
 
         var replaced = savedFilters.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-        var color = replaced?.Color ?? SavedColors[savedFilters.Count % SavedColors.Length];
+        var color = replaced?.Color ?? UnusedColor();
 
         savedFilters.RemoveAll(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
         savedFilters.Insert(0, new SavedFilter(name, color, filters));
@@ -330,6 +330,11 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         PersistSavedFilters();
         CloseSavedMenu();
     }
+
+    // The first colour no saved filter has (after a delete, the deleted one's colour comes back rather than one in use);
+    // when all eight are used, in turn as before.
+    private Color UnusedColor() =>
+        SavedColors.FirstOrDefault(c => savedFilters.All(x => x.Color != c), SavedColors[savedFilters.Count % SavedColors.Length]);
 
     // "My filter N" with the first N no saved filter uses, so an unnamed save never replaces an existing one.
     private string UnusedDefaultName()

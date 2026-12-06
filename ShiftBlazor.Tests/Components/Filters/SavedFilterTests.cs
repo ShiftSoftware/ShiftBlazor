@@ -151,7 +151,8 @@ public class SavedFilterTests : ShiftBlazorTestContext
     [Fact]
     public void New_saved_filters_take_the_next_colour_in_turn()
     {
-        Seed(Saved("A", new BasicFilter("StringType", ODataOperator.Contains, "x")), Saved("B", new BasicFilter("StringType", ODataOperator.Contains, "y")));
+        Seed(Saved("A", new BasicFilter("StringType", ODataOperator.Contains, "x")) with { Color = Color.Primary },
+             Saved("B", new BasicFilter("StringType", ODataOperator.Contains, "y")) with { Color = Color.Secondary });
         var cut = Render<FilterPanelFixture>();
         var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
         cut.InvokeAsync(() => list.Filters.Values.Single(x => x.Field == "StringType").Value = "abc");
@@ -159,6 +160,21 @@ public class SavedFilterTests : ShiftBlazorTestContext
         SaveCurrent(cut, "C");
 
         cut.WaitForAssertion(() => Assert.Equal(Color.Tertiary, Settings.GetSavedFilters(ListId)![0].Color));   // 3rd colour for the 3rd
+    }
+
+    [Fact]
+    public void After_a_delete_a_new_saved_filter_takes_the_free_colour_not_one_in_use()
+    {
+        // B (the 2nd colour) was deleted: two are left, so "in turn" gave the 3rd colour, which C already has.
+        Seed(Saved("A", new BasicFilter("StringType", ODataOperator.Contains, "x")) with { Color = Color.Primary },
+             Saved("C", new BasicFilter("StringType", ODataOperator.Contains, "z")) with { Color = Color.Tertiary });
+        var cut = Render<FilterPanelFixture>();
+        var list = cut.FindComponent<ShiftList<TestItem>>().Instance;
+        cut.InvokeAsync(() => list.Filters.Values.Single(x => x.Field == "StringType").Value = "abc");
+
+        SaveCurrent(cut, "D");
+
+        cut.WaitForAssertion(() => Assert.Equal(Color.Secondary, Settings.GetSavedFilters(ListId)![0].Color));
     }
 
     [Fact]
