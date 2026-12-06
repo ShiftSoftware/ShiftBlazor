@@ -167,6 +167,34 @@ public class FilterPanelExtrasTests : ShiftBlazorTestContext
             Assert.Single(script.Invocations["keepOnScreen"]).Arguments[0]));
     }
 
+    [Fact]
+    public void The_date_presets_are_still_behind_the_filter_icon_and_fill_the_dates()
+    {
+        var cut = Render<FilterPanelFixture>();
+        var date = UiOf(cut, "DateTimeType");
+
+        cut.InvokeAsync(() => date.Find(".mud-input-adornment-end button").Click());
+
+        // Listed as before: all but Range, which is what the two date boxes are.
+        Assert.Equal(
+            Enum.GetValues<ShiftSoftware.ShiftBlazor.Filters.DateFilterOperator>().Where(x => x.ToString() != "Range"),
+            cut.FindComponents<MudSelectItem<ShiftSoftware.ShiftBlazor.Filters.DateFilterOperator>>().Select(x => x.Instance.Value));
+
+        cut.InvokeAsync(() => cut.Find(".mud-popover-open .mud-select .mud-input-control").MouseDown());
+        var next7 = cut.FindComponents<MudSelectItem<ShiftSoftware.ShiftBlazor.Filters.DateFilterOperator>>()
+            .Where(x => x.Instance.Value == ShiftSoftware.ShiftBlazor.Filters.DateFilterOperator.Next7Days)
+            .SelectMany(x => x.FindAll(".mud-list-item, [role=option]")).Last();
+        cut.InvokeAsync(() => next7.Click());
+        cut.InvokeAsync(() => cut.FindAll(".mud-popover-open button").Single(x => x.TextContent.Trim() == "OK").Click());
+
+        cut.WaitForAssertion(() =>
+        {
+            var range = Assert.IsType<DateRange>(date.Instance.Filter.Value);
+            Assert.Equal(DateTime.Today.AddDays(1), range.Start!.Value.Date);
+            Assert.Equal(DateTime.Today.AddDays(7), range.End!.Value.Date);
+        });
+    }
+
     private static IRenderedComponent<FilterUIBase> UiOf(IRenderedComponent<FilterPanelFixture> cut, string field) =>
         cut.FindComponents<FilterUIBase>().Single(x => x.Instance.Filter.Field == field);
 }

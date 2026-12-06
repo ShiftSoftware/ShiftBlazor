@@ -1,4 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using RichardSzalay.MockHttp;
+using ShiftSoftware.ShiftBlazor.Enums;
+using ShiftSoftware.ShiftBlazor.Services;
 using ShiftSoftware.ShiftBlazor.Filters.Models;
 using ShiftSoftware.ShiftBlazor.Filters.UI;
 using ShiftSoftware.ShiftEntity.Model.Dtos;
@@ -16,8 +19,15 @@ public class LookupFilterChipsTests : ShiftBlazorTestContext
     {
         MockHttp.When(HttpMethod.Get, BaseUrl + "/TestItem")
             .Respond("application/json", "{\"value\":[],\"@odata.count\":0}");
-        MockHttp.When(HttpMethod.Get, BaseUrl + "/LookupPeople*")
-            .Respond("application/json", "{\"value\":[{\"ID\":\"1\",\"Name\":\"Ann\"},{\"ID\":\"2\",\"Name\":\"Bob\"}],\"@odata.count\":2}");
+        // Ann and Bob; a search for "Bo" finds only Bob.
+        MockHttp.When(HttpMethod.Get, BaseUrl + "/LookupPeople*").Respond(request =>
+            new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(Uri.UnescapeDataString(request.RequestUri!.Query).Contains("'Bo'")
+                    ? "{\"value\":[{\"ID\":\"2\",\"Name\":\"Bob\"}],\"@odata.count\":1}"
+                    : "{\"value\":[{\"ID\":\"1\",\"Name\":\"Ann\"},{\"ID\":\"2\",\"Name\":\"Bob\"}],\"@odata.count\":2}",
+                    System.Text.Encoding.UTF8, "application/json"),
+            });
     }
 
     private static readonly List<ShiftEntitySelectDTO> ThreePicks =
@@ -102,6 +112,44 @@ public class LookupFilterChipsTests : ShiftBlazorTestContext
         items[1].Click();
 
         cut.WaitForAssertion(() => Assert.Equal(["2"], (IEnumerable<string>)FilterOf(cut, field).Value!));
+    }
+
+    [Fact]
+    public void Picks_are_kept_when_the_lookup_list_is_searched()
+    {
+        var cut = Render<LookupFilterFixture>();
+        Pick(cut, "GuidType", ThreePicks);
+        var input = UiOf(cut, "GuidType").Find($"input#{UiOf(cut, "GuidType").Find(".filter-chips-inline").GetAttribute("for")}");
+        input.Focus();
+        cut.WaitForElements(".mud-popover-open.filter-lookup-menu .mud-list-item");
+
+        input.Input("Bo");
+
+        cut.WaitForAssertion(() => Assert.Equal(["Bob"],
+            cut.FindAll(".mud-popover-open.filter-lookup-menu .mud-list-item").Select(x => x.TextContent.Trim())));
+        Assert.Equal(["1", "2", "3"], (IEnumerable<string>)FilterOf(cut, "GuidType").Value!);
+        Assert.Equal(["Ann", "+2"], UiOf(cut, "GuidType").FindAll(".filter-chips-inline .filter-chip").Select(x => x.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void The_find_row_shows_a_lookups_names_once_its_box_has_loaded_them()
+    {
+        // As after a saved filter or a page reload: only the picks' keys are known. The lookup box loads their names
+        // from its entity set, and the row shown while the panel is hidden picks them up; nothing tells it by hand.
+        Services.GetRequiredService<SettingManager>().SetFilterPanelState(false);
+        var cut = Render<LookupFilterFixture>();
+        var list = cut.FindComponent<ShiftList<global::ShiftBlazor.Tests.Shared.DTOs.TestItem>>().Instance;
+
+        cut.InvokeAsync(() =>
+        {
+            var lookup = FilterOf(cut, "GuidType");
+            lookup.Operator = ODataOperator.In;
+            lookup.Value = new List<string> { "1", "2" };
+            list.Reload();
+        });
+
+        cut.WaitForAssertion(() => Assert.EndsWith(" Ann, Bob",
+            Assert.Single(cut.FindAll(".shift-list-find-bar .filter-summary-item .filter-summary-main")).GetAttribute("title")));
     }
 
     /// <summary>Picks values the way the autocomplete reports them after the user ticks them in its list.</summary>
