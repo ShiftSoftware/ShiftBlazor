@@ -48,6 +48,7 @@ public class LookupFilterChipsTests : ShiftBlazorTestContext
         {
             var chips = UiOf(cut, "GuidType").FindAll(".filter-chips-inline .filter-chip");
             Assert.Equal(["Ann", "+2"], chips.Select(x => x.TextContent.Trim()));
+            Assert.Equal("auto", chips[0].GetAttribute("dir"));   // in right-to-left, a long Latin name is cut at its end
             Assert.Equal("Ann, Bob, Cy", UiOf(cut, "GuidType").Find(".filter-chips-inline").GetAttribute("title"));
         });
         Assert.Equal(["1", "2", "3"], (IEnumerable<string>)FilterOf(cut, "GuidType").Value!);

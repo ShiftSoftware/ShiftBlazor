@@ -168,6 +168,8 @@ public class FilterFieldTests : ShiftBlazorTestContext
             var chips = UiOf(cut, "EnumType").FindAll(".filter-chip");
             Assert.Equal([TestItemEnum.enum1.Describe(), "+2"], chips.Select(x => x.TextContent.Trim()));
             Assert.Contains("more", chips[1].ClassList);
+            // Its own text decides its direction: in right-to-left, a long Latin value is cut at its end, not its start.
+            Assert.Equal("auto", chips[0].GetAttribute("dir"));
             // The chips are only a picture: screen readers read the select, which still holds every value.
             Assert.Equal("true", UiOf(cut, "EnumType").Find(".filter-chips").GetAttribute("aria-hidden"));
         });

@@ -10,7 +10,7 @@
 @* A label for the box's search field: a click on the chips focuses that field, exactly as a click into the box does,
    and the autocomplete opens its list itself. *@
 <label for="@Group.ShiftAutocomplete.InputId" class="filter-chips filter-chips-inline" title="@AllTexts">
-    <span class="filter-chip">@First</span>
+    <span class="filter-chip" dir="auto">@First</span>
     @if (Group.SelectedValues.Count > 1)
     {
         <span class="filter-chip more" dir="ltr">+@(Group.SelectedValues.Count - 1)</span>
