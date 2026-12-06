@@ -50,7 +50,8 @@ export function focusWhenShown(selector, onTouch) {
 }
 
 // The filters shown while the panel is hidden (FilterSummary.razor): as many whole ones as fit; the next one shortened
-// when at least 110 px of it fits; the rest become "+N", whose tooltip lists them. Runs again when the row's width changes.
+// when at least 110 px of it fits; the rest become "+N", whose tooltip lists them. When none fits whole, the first one
+// shortened if 48 px of its words fit, else only "+N". Runs again when the row's width changes.
 export function fitSummaryRow(row) {
     if (!row) return;
     row._shiftFit ??= () => {
@@ -85,11 +86,19 @@ export function fitSummaryRow(row) {
                 setMore(hidden);
             }
         }
-        // Never only "+N": the first one shortened, then "+N".
+        // Rather than only "+N": the first one shortened, then "+N". But only when the start of its words still shows
+        // (48 px); on a phone with several filters it could shrink to a few pixels, its × left under "+N", which then
+        // took every click meant for it. Then only "+N", which opens the panel.
         if (items.length && items.every(x => x.hidden)) {
-            items[0].hidden = false;
-            items[0].classList.add("squeeze");
+            const x = items[0];
+            x.hidden = false;
+            x.classList.add("squeeze");
             setMore(items.slice(1));
+            if (overflows() || x.querySelector(".filter-summary-main").offsetWidth < 48) {
+                x.hidden = true;
+                x.classList.remove("squeeze");
+                setMore(items);
+            }
         }
     };
     if (!row._shiftObserver) {
