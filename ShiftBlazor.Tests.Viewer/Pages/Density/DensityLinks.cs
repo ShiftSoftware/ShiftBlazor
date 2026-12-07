@@ -9,14 +9,21 @@ public static class DensityLinks
     public static string ForLevel(NavigationManager nav, string? level)
     {
         var path = new Uri(nav.Uri).AbsolutePath;
-        return level == null ? path : $"{path}?density={level}";
+        return level == null ? path : $"{path}?density={Uri.EscapeDataString(level)}";
     }
 
-    // Another demo page with the same ?density= as the current page. The page loads without a reload and keeps
-    // the level it started with, so the address must keep saying which level that is.
+    // Another page with the same ?density= as the current page, for example "density/list" or "density/shell#part".
+    // The page loads without a reload and keeps the level it started with, so the address must keep saying which
+    // level that is.
     public static string ForPage(NavigationManager nav, string page)
     {
         var level = System.Web.HttpUtility.ParseQueryString(new Uri(nav.Uri).Query)["density"];
-        return level == null ? page : $"{page}?density={level}";
+        if (level == null)
+            return page;
+
+        var hash = page.IndexOf('#');
+        var path = hash < 0 ? page : page[..hash];
+        var fragment = hash < 0 ? "" : page[hash..];
+        return $"{path}?density={Uri.EscapeDataString(level)}{fragment}";
     }
 }

@@ -20,6 +20,7 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Density;
 public sealed class ViewerFixture : IAsyncLifetime
 {
     private Process? Viewer;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> ViewerOutput = new();
     private IPlaywright? Playwright;
 
     public string BaseUrl { get; private set; } = "";
@@ -51,7 +52,23 @@ public sealed class ViewerFixture : IAsyncLifetime
             await Viewer.WaitForExitAsync();
         }
 
+        AppDomain.CurrentDomain.ProcessExit -= StopViewer;
         Viewer?.Dispose();
+    }
+
+    // When the test run stops without DisposeAsync (for example, it is cancelled), the Viewer must stop too.
+    // A run that is killed outright can still leave it running; then stop the "dotnet" process by hand.
+    private void StopViewer(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (Viewer is { HasExited: false })
+                Viewer.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // The Viewer has already stopped.
+        }
     }
 
     private async Task<string> StartViewerAsync()
@@ -65,13 +82,17 @@ public sealed class ViewerFixture : IAsyncLifetime
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in new[] { "run", "--project", project, "--no-build", "--no-launch-profile", "--urls", url })
+        // The same configuration as this test build (bin/<configuration>/<framework>), so the Viewer that the
+        // project reference has just built is the one that runs.
+        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Debug";
+        foreach (var argument in new[] { "run", "--project", project, "-c", configuration, "--no-build", "--no-launch-profile", "--urls", url })
             start.ArgumentList.Add(argument);
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
 
         Viewer = Process.Start(start) ?? throw new InvalidOperationException("dotnet run did not start the Viewer.");
-        Viewer.OutputDataReceived += (_, _) => { };
-        Viewer.ErrorDataReceived += (_, _) => { };
+        AppDomain.CurrentDomain.ProcessExit += StopViewer;
+        Viewer.OutputDataReceived += (_, line) => KeepOutput(line.Data);
+        Viewer.ErrorDataReceived += (_, line) => KeepOutput(line.Data);
         Viewer.BeginOutputReadLine();
         Viewer.BeginErrorReadLine();
 
@@ -81,11 +102,11 @@ public sealed class ViewerFixture : IAsyncLifetime
         while (DateTime.UtcNow < deadline)
         {
             if (Viewer.HasExited)
-                throw new InvalidOperationException($"The Viewer stopped with exit code {Viewer.ExitCode}. Build it, then run the tests again.");
+                throw new InvalidOperationException($"The Viewer stopped with exit code {Viewer.ExitCode}. Its last output:{Environment.NewLine}{string.Join(Environment.NewLine, ViewerOutput)}");
 
             try
             {
-                var response = await http.GetAsync(url);
+                using var response = await http.GetAsync(url);
                 if (response.IsSuccessStatusCode)
                     return url;
             }
@@ -97,7 +118,18 @@ public sealed class ViewerFixture : IAsyncLifetime
             await Task.Delay(500);
         }
 
-        throw new TimeoutException($"The Viewer did not answer at {url} within two minutes.");
+        throw new TimeoutException($"The Viewer did not answer at {url} within two minutes. Its last output:{Environment.NewLine}{string.Join(Environment.NewLine, ViewerOutput)}");
+    }
+
+    // The last 40 lines the Viewer wrote, for the error message when it does not start.
+    private void KeepOutput(string? line)
+    {
+        if (line == null)
+            return;
+
+        ViewerOutput.Enqueue(line);
+        while (ViewerOutput.Count > 40)
+            ViewerOutput.TryDequeue(out _);
     }
 
     // The Viewer project, found from the test output folder (ShiftBlazor.Tests.Density/bin/<configuration>/<framework>).
@@ -113,6 +145,8 @@ public sealed class ViewerFixture : IAsyncLifetime
         throw new FileNotFoundException("ShiftBlazor.Tests.Viewer.csproj was not found above the test output folder.");
     }
 
+    // A port that is free now. Another program could take it before the Viewer starts; then the Viewer stops and
+    // the error above shows its output.
     private static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

@@ -49,7 +49,7 @@ public sealed class DensityPage : IAsyncDisposable
         return height ?? throw new InvalidOperationException($"No visible element matches {selector}.");
     }
 
-    // The list's data rows. Virtual scrolling adds spacer rows of height 0, so those are left out.
+    // The list's data rows. Virtual scrolling adds spacer rows without the mud-table-row class, so those are left out.
     private const string RowHeights =
         "() => [...document.querySelectorAll('.mud-table-body tr.mud-table-row')].map(r => r.getBoundingClientRect()).filter(b => b.height > 0)";
 
@@ -59,9 +59,20 @@ public sealed class DensityPage : IAsyncDisposable
     public async Task<double> ShortestRowAsync() =>
         (await Page.EvaluateAsync<double[]>($"() => ({RowHeights})().map(b => b.height)")).Min();
 
-    /// <summary>How many data rows are fully on screen without scrolling.</summary>
+    /// <summary>
+    /// How many data rows a user sees without scrolling: fully inside the list's scroll box, below its header, and
+    /// on screen. Virtual scrolling draws extra rows below the box, so the screen edge alone counts too many.
+    /// </summary>
     public Task<int> RowsInFoldAsync() =>
-        Page.EvaluateAsync<int>($"() => ({RowHeights})().filter(b => b.bottom <= innerHeight).length");
+        Page.EvaluateAsync<int>(
+            $$"""
+            () => {
+                const box = document.querySelector('.mud-table-container').getBoundingClientRect();
+                const header = document.querySelector('.mud-table-head').getBoundingClientRect();
+                const bottom = Math.min(box.bottom, innerHeight);
+                return ({{RowHeights}})().filter(b => b.top >= header.bottom - 0.5 && b.bottom <= bottom + 0.5).length;
+            }
+            """);
 
     /// <summary>The value of a CSS custom property on the html element, or "" when no rule sets it.</summary>
     public Task<string> TokenAsync(string name) =>

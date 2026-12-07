@@ -26,14 +26,14 @@
     </MudNavGroup>
 
     <MudNavGroup Title="Nested menu" Icon="@Icons.Material.Filled.AccountTree" HideExpandIcon="!IsDrawerOpen">
-        <MudNavLink Href="density/shell#level-2" Icon="@Icons.Material.Outlined.Label">Level 2 link</MudNavLink>
+        <MudNavLink Href="@DensityLinks.ForPage(Nav, "density/shell#level-2")" Icon="@Icons.Material.Outlined.Label">Level 2 link</MudNavLink>
         <MudNavGroup Title="Level 2 group" Icon="@Icons.Material.Outlined.Folder">
-            <MudNavLink Href="density/shell#level-3-a" Icon="@Icons.Material.Outlined.Label">Level 3 link</MudNavLink>
-            <MudNavLink Href="density/shell#level-3-b" Icon="@Icons.Material.Outlined.Label">Level 3 link with a long name that wraps</MudNavLink>
+            <MudNavLink Href="@DensityLinks.ForPage(Nav, "density/shell#level-3-a")" Icon="@Icons.Material.Outlined.Label">Level 3 link</MudNavLink>
+            <MudNavLink Href="@DensityLinks.ForPage(Nav, "density/shell#level-3-b")" Icon="@Icons.Material.Outlined.Label">Level 3 link with a long name that wraps</MudNavLink>
         </MudNavGroup>
     </MudNavGroup>
 
-    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Viewer start page</MudNavLink>
+    <MudNavLink Href="@DensityLinks.ForPage(Nav, "/")" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Viewer start page</MudNavLink>
 </MudNavMenu>
 
 @code {
