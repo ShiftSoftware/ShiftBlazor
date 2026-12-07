@@ -2,6 +2,8 @@
    because index.html sets the level only when the page starts. *@
 @inject NavigationManager Nav
 
+@* The language menu. "English RTL" shows the page right to left. *@
+<LanguageSwitcher />
 <MudButton Href="@Link(null)" Target="_self" Color="Color.Inherit">Comfortable</MudButton>
 <MudButton Href="@Link("balanced")" Target="_self" Color="Color.Inherit">Balanced</MudButton>
 <MudButton Href="@Link("compact")" Target="_self" Color="Color.Inherit">Compact</MudButton>

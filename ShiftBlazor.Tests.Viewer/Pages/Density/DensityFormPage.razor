@@ -1,0 +1,148 @@
+@page "/density/form"
+
+@* The form demo page for the density work. It has four parts:
+   1. a sample form with 14 fields, as a dashboard app shows it;
+   2. every input in each variant (Text, Filled, Outlined) and each margin (None, Dense, Normal);
+   3. one field in each state (empty, filled, helper text, error, disabled, read-only, icons), in each variant;
+   4. check boxes, switches and radio buttons, normal and Dense.
+   Open it with ?density=balanced or ?density=compact, or use the buttons in the app bar. *@
+
+<PageTitle>Density: form</PageTitle>
+
+<MudLayout>
+    <MudAppBar Elevation="0">
+        <MudText Typo="Typo.h6">Density: form</MudText>
+        <MudSpacer />
+        <DensitySwitch />
+    </MudAppBar>
+
+    <MudMainContent>
+        <div class="pa-6">
+
+            @* 1. The sample form. *@
+            <ShiftFormBasic T="DensityFormModel" Title="Vehicle" @bind-Value="Model">
+                <MudGrid>
+                    <MudItem xs="12" md="4"><MudTextFieldExtended Label="Customer" @bind-Value="context.Item.Customer" /></MudItem>
+                    <MudItem xs="12" md="4"><MudTextFieldExtended Label="Phone" @bind-Value="context.Item.Phone" /></MudItem>
+                    <MudItem xs="12" md="4"><MudTextFieldExtended Label="Email" @bind-Value="context.Item.Email" InputType="InputType.Email" /></MudItem>
+                    <MudItem xs="12" md="4"><MudTextFieldExtended Label="VIN" @bind-Value="context.Item.Vin" /></MudItem>
+                    <MudItem xs="12" md="4">
+                        <MudSelectExtended T="string" Label="Branch" @bind-Value="context.Item.Branch">
+                            @foreach (var branch in Branches)
+                            {
+                                <MudSelectItem Value="branch">@branch</MudSelectItem>
+                            }
+                        </MudSelectExtended>
+                    </MudItem>
+                    <MudItem xs="12" md="4"><MudTextFieldExtended Label="Model" @bind-Value="context.Item.Model" /></MudItem>
+                    <MudItem xs="12" md="4">
+                        <MudSelectExtended T="DensityRowStatus" Label="Status" @bind-Value="context.Item.Status">
+                            @foreach (var status in Enum.GetValues<DensityRowStatus>())
+                            {
+                                <MudSelectItem Value="status">@status</MudSelectItem>
+                            }
+                        </MudSelectExtended>
+                    </MudItem>
+                    <MudItem xs="12" md="4"><MudNumericFieldExtended Label="Mileage" @bind-Value="context.Item.Mileage" /></MudItem>
+                    <MudItem xs="12" md="4"><MudDatePickerExtended Label="Delivery date" @bind-Date="context.Item.DeliveryDate" /></MudItem>
+                    <MudItem xs="12" md="4"><MudTimePickerExtended Label="Delivery time" @bind-Time="context.Item.DeliveryTime" /></MudItem>
+                    <MudItem xs="12" md="4"><MudCheckBoxExtended Label="Warranty" @bind-Value="context.Item.Warranty" /></MudItem>
+                    <MudItem xs="12" md="4"><MudSwitchExtended Label="Notify the customer" @bind-Value="context.Item.NotifyCustomer" /></MudItem>
+                    <MudItem xs="12">
+                        <MudRadioGroupExtended T="DensityFormPriority" @bind-Value="context.Item.Priority">
+                            @foreach (var priority in Enum.GetValues<DensityFormPriority>())
+                            {
+                                <MudRadio Value="priority">@priority</MudRadio>
+                            }
+                        </MudRadioGroupExtended>
+                    </MudItem>
+                    <MudItem xs="12"><MudTextFieldExtended Label="Notes" @bind-Value="context.Item.Notes" Lines="3" /></MudItem>
+                </MudGrid>
+            </ShiftFormBasic>
+
+            @* 2. Every input in each variant and margin. *@
+            <MudText Typo="Typo.h6" Class="mt-8 mb-2">Variants and margins</MudText>
+            @foreach (var variant in Variants)
+            {
+                @foreach (var margin in Margins)
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-4">@variant, margin @margin</MudText>
+                    <MudGrid>
+                        <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Text" Value="@("Erbil")" Variant="variant" Margin="margin" /></MudItem>
+                        <MudItem xs="12" sm="6" md="3"><MudNumericField T="int" Label="Number" Value="41009" Variant="variant" Margin="margin" /></MudItem>
+                        <MudItem xs="12" sm="6" md="3">
+                            <MudSelect T="string" Label="Select" Value="@("Erbil")" Variant="variant" Margin="margin">
+                                @foreach (var branch in Branches)
+                                {
+                                    <MudSelectItem Value="branch">@branch</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="3">
+                            <MudAutocomplete T="string" Label="Autocomplete" Value="@("Basra")" SearchFunc="SearchBranches" Variant="variant" Margin="margin" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="3"><MudDatePicker Label="Date" Date="SampleDate" Variant="variant" Margin="margin" /></MudItem>
+                        <MudItem xs="12" sm="6" md="3"><MudTimePicker Label="Time" Time="SampleTime" Variant="variant" Margin="margin" /></MudItem>
+                        <MudItem xs="12" sm="6" md="3">
+                            <ShiftDateTimePicker Label="Date and time" Variant="variant" DateTimeOffset="SampleDateTime" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Multi-line" Value="@("Line one\nLine two")" Lines="2" Variant="variant" Margin="margin" /></MudItem>
+                    </MudGrid>
+                }
+            }
+
+            @* 3. One field in each state, in each variant. The margin is None, which most apps use. *@
+            <MudText Typo="Typo.h6" Class="mt-8 mb-2">States</MudText>
+            @foreach (var variant in Variants)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-4">@variant</MudText>
+                <MudGrid>
+                    <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Empty" Variant="variant" /></MudItem>
+                    <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Filled" Value="@("Samson Bailey")" Variant="variant" /></MudItem>
+                    <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Helper text" Value="@("0750 143 0004")" HelperText="Iraqi mobile number" Variant="variant" /></MudItem>
+                    <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Error" Value="@("abc")" Error ErrorText="The VIN must have 17 characters" Variant="variant" /></MudItem>
+                    <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Disabled" Value="@("Erbil")" Disabled Variant="variant" /></MudItem>
+                    <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Read-only" Value="@("Erbil")" ReadOnly Variant="variant" /></MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudTextField T="string" Label="Start icon" Value="@("Samson")" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Person" Variant="variant" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudTextField T="string" Label="End icon, clearable" Value="@("Beetle")" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" Clearable Variant="variant" />
+                    </MudItem>
+                </MudGrid>
+            }
+
+            @* 4. Check boxes, switches and radio buttons, normal and Dense. *@
+            <MudText Typo="Typo.h6" Class="mt-8 mb-2">Choices</MudText>
+            @foreach (var dense in new[] { false, true })
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-4">@(dense ? "Dense" : "Normal")</MudText>
+                <MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                    <MudCheckBox T="bool" Label="Check box" Value="true" Dense="dense" />
+                    <MudCheckBox T="bool" Label="Check box, off" Value="false" Dense="dense" />
+                    <MudSwitch T="bool" Label="Switch" Value="true" />
+                    <MudRadioGroup T="string" Value="@("Normal")">
+                        <MudRadio Value="@("Low")" Dense="dense">Low</MudRadio>
+                        <MudRadio Value="@("Normal")" Dense="dense">Normal</MudRadio>
+                        <MudRadio Value="@("High")" Dense="dense">High</MudRadio>
+                    </MudRadioGroup>
+                </MudStack>
+            }
+        </div>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private DensityFormModel Model = new();
+
+    private static readonly string[] Branches = ["Erbil", "Baghdad", "Basra", "Sulaymaniyah", "Duhok"];
+    private static readonly Variant[] Variants = [Variant.Text, Variant.Filled, Variant.Outlined];
+    private static readonly Margin[] Margins = [Margin.None, Margin.Dense, Margin.Normal];
+
+    private static readonly DateTime? SampleDate = new DateTime(2026, 9, 17);
+    private static readonly TimeSpan? SampleTime = new TimeSpan(10, 30, 0);
+    private static readonly DateTimeOffset? SampleDateTime = new DateTimeOffset(2026, 9, 17, 10, 30, 0, TimeSpan.FromHours(3));
+
+    private Task<IEnumerable<string>> SearchBranches(string? text, CancellationToken token) =>
+        Task.FromResult(Branches.Where(x => string.IsNullOrEmpty(text) || x.Contains(text, StringComparison.OrdinalIgnoreCase)));
+}
