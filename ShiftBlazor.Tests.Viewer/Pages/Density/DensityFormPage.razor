@@ -58,7 +58,8 @@
     @foreach (var margin in Margins)
     {
         <MudText Typo="Typo.subtitle2" Class="mt-4">@variant, margin @margin</MudText>
-        <MudGrid>
+        @* data-density-group lets the density tests find this group, for example "outlined-none". *@
+        <MudGrid data-density-group="@($"{variant}-{margin}".ToLowerInvariant())">
             <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Text" Value="@("Erbil")" Variant="variant" Margin="margin" /></MudItem>
             <MudItem xs="12" sm="6" md="3"><MudNumericField T="int" Label="Number" Value="41009" Variant="variant" Margin="margin" /></MudItem>
             <MudItem xs="12" sm="6" md="3">
@@ -87,7 +88,7 @@
 @foreach (var variant in Variants)
 {
     <MudText Typo="Typo.subtitle2" Class="mt-4">@variant</MudText>
-    <MudGrid>
+    <MudGrid data-density-group="@($"states-{variant}".ToLowerInvariant())">
         <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Empty" Variant="variant" /></MudItem>
         <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Filled" Value="@("Samson Bailey")" Variant="variant" /></MudItem>
         <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Helper text" Value="@("0750 143 0004")" HelperText="Iraqi mobile number" Variant="variant" /></MudItem>

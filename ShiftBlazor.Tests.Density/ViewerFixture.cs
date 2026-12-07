@@ -1,0 +1,128 @@
+using Microsoft.Playwright;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using Xunit;
+
+namespace ShiftSoftware.ShiftBlazor.Tests.Density;
+
+/// <summary>
+/// Starts the Viewer and one browser for all density tests.
+/// <para>
+/// DENSITY_VIEWER_URL: the address of a Viewer that already runs (for example http://localhost:5169 from
+/// "dotnet watch"). When it is empty, the fixture starts the Viewer on a free port and stops it at the end.
+/// </para>
+/// <para>
+/// DENSITY_BROWSER_CHANNEL: the browser Playwright starts. The default "chrome" uses the Google Chrome that is
+/// installed on the machine, so nothing is downloaded. Set it to "chromium" after "playwright install chromium".
+/// </para>
+/// </summary>
+public sealed class ViewerFixture : IAsyncLifetime
+{
+    private Process? Viewer;
+    private IPlaywright? Playwright;
+
+    public string BaseUrl { get; private set; } = "";
+    public IBrowser Browser { get; private set; } = default!;
+
+    public async Task InitializeAsync()
+    {
+        var url = Environment.GetEnvironmentVariable("DENSITY_VIEWER_URL");
+        BaseUrl = string.IsNullOrWhiteSpace(url) ? await StartViewerAsync() : url.TrimEnd('/');
+
+        Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        var channel = Environment.GetEnvironmentVariable("DENSITY_BROWSER_CHANNEL");
+        Browser = await Playwright.Chromium.LaunchAsync(new()
+        {
+            Channel = string.IsNullOrWhiteSpace(channel) ? "chrome" : channel,
+        });
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (Browser != null)
+            await Browser.DisposeAsync();
+
+        Playwright?.Dispose();
+
+        if (Viewer is { HasExited: false })
+        {
+            Viewer.Kill(entireProcessTree: true);
+            await Viewer.WaitForExitAsync();
+        }
+
+        Viewer?.Dispose();
+    }
+
+    private async Task<string> StartViewerAsync()
+    {
+        var project = FindViewerProject();
+        var url = $"http://127.0.0.1:{FreePort()}";
+
+        var start = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var argument in new[] { "run", "--project", project, "--no-build", "--no-launch-profile", "--urls", url })
+            start.ArgumentList.Add(argument);
+        start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+
+        Viewer = Process.Start(start) ?? throw new InvalidOperationException("dotnet run did not start the Viewer.");
+        Viewer.OutputDataReceived += (_, _) => { };
+        Viewer.ErrorDataReceived += (_, _) => { };
+        Viewer.BeginOutputReadLine();
+        Viewer.BeginErrorReadLine();
+
+        // Wait until the Viewer answers, for at most two minutes.
+        using var http = new HttpClient();
+        var deadline = DateTime.UtcNow.AddMinutes(2);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (Viewer.HasExited)
+                throw new InvalidOperationException($"The Viewer stopped with exit code {Viewer.ExitCode}. Build it, then run the tests again.");
+
+            try
+            {
+                var response = await http.GetAsync(url);
+                if (response.IsSuccessStatusCode)
+                    return url;
+            }
+            catch (HttpRequestException)
+            {
+                // Not listening yet.
+            }
+
+            await Task.Delay(500);
+        }
+
+        throw new TimeoutException($"The Viewer did not answer at {url} within two minutes.");
+    }
+
+    // The Viewer project, found from the test output folder (ShiftBlazor.Tests.Density/bin/<configuration>/<framework>).
+    private static string FindViewerProject()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
+        {
+            var project = Path.Combine(folder.FullName, "ShiftBlazor.Tests.Viewer", "ShiftBlazor.Tests.Viewer.csproj");
+            if (File.Exists(project))
+                return project;
+        }
+
+        throw new FileNotFoundException("ShiftBlazor.Tests.Viewer.csproj was not found above the test output folder.");
+    }
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}
+
+[CollectionDefinition(Name)]
+public sealed class ViewerCollection : ICollectionFixture<ViewerFixture>
+{
+    public const string Name = "Viewer";
+}

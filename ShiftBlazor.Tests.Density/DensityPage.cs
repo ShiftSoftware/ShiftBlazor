@@ -1,0 +1,83 @@
+using Microsoft.Playwright;
+using System.Globalization;
+
+namespace ShiftSoftware.ShiftBlazor.Tests.Density;
+
+/// <summary>One density demo page, open in its own browser context at the size the density plan measures.</summary>
+public sealed class DensityPage : IAsyncDisposable
+{
+    // The screen size of the plan's measurements (PLAN.md, the table at the top).
+    public const int Width = 1366;
+    public const int Height = 768;
+
+    private readonly IBrowserContext Context;
+    public IPage Page { get; }
+
+    private DensityPage(IBrowserContext context, IPage page)
+    {
+        Context = context;
+        Page = page;
+    }
+
+    /// <param name="path">For example "density/list".</param>
+    /// <param name="level">"comfortable", "balanced" or "compact".</param>
+    /// <param name="readySelector">An element that is there only after the page has drawn its content.</param>
+    public static async Task<DensityPage> OpenAsync(ViewerFixture viewer, string path, string level, string readySelector)
+    {
+        // A new context has empty local storage, so every page starts with the same settings (language, drawer).
+        var context = await viewer.Browser.NewContextAsync(new() { ViewportSize = new() { Width = Width, Height = Height } });
+        var page = await context.NewPageAsync();
+
+        var query = level == "comfortable" ? "" : $"?density={level}";
+        await page.GotoAsync($"{viewer.BaseUrl}/{path}{query}");
+        await page.WaitForSelectorAsync(readySelector, new() { Timeout = 60_000 });
+
+        return new DensityPage(context, page);
+    }
+
+    /// <summary>The height in pixels of the first visible element that matches the selector.</summary>
+    public async Task<double> HeightAsync(string selector)
+    {
+        var height = await Page.EvaluateAsync<double?>(
+            """
+            selector => {
+                const element = [...document.querySelectorAll(selector)].find(e => e.getBoundingClientRect().height > 0);
+                return element ? element.getBoundingClientRect().height : null;
+            }
+            """, selector);
+
+        return height ?? throw new InvalidOperationException($"No visible element matches {selector}.");
+    }
+
+    // The list's data rows. Virtual scrolling adds spacer rows of height 0, so those are left out.
+    private const string RowHeights =
+        "() => [...document.querySelectorAll('.mud-table-body tr.mud-table-row')].map(r => r.getBoundingClientRect()).filter(b => b.height > 0)";
+
+    public async Task<double> TallestRowAsync() =>
+        (await Page.EvaluateAsync<double[]>($"() => ({RowHeights})().map(b => b.height)")).Max();
+
+    public async Task<double> ShortestRowAsync() =>
+        (await Page.EvaluateAsync<double[]>($"() => ({RowHeights})().map(b => b.height)")).Min();
+
+    /// <summary>How many data rows are fully on screen without scrolling.</summary>
+    public Task<int> RowsInFoldAsync() =>
+        Page.EvaluateAsync<int>($"() => ({RowHeights})().filter(b => b.bottom <= innerHeight).length");
+
+    /// <summary>The value of a CSS custom property on the html element, or "" when no rule sets it.</summary>
+    public Task<string> TokenAsync(string name) =>
+        Page.EvaluateAsync<string>("name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()", name);
+
+    /// <summary>A token in px. Every length token in density.css is in px or rem (16px).</summary>
+    public async Task<double> TokenPixelsAsync(string name)
+    {
+        var value = await TokenAsync(name);
+        if (value.EndsWith("px"))
+            return double.Parse(value[..^2], CultureInfo.InvariantCulture);
+        if (value.EndsWith("rem"))
+            return double.Parse(value[..^3], CultureInfo.InvariantCulture) * 16;
+
+        throw new FormatException($"{name} is \"{value}\", which is not a length in px or rem.");
+    }
+
+    public async ValueTask DisposeAsync() => await Context.DisposeAsync();
+}
