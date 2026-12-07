@@ -1,0 +1,20 @@
+@* The dialog that the View button of the density list page opens. The page needs the View button only for its
+   size, so the dialog only shows the row key and a Close button. *@
+
+<MudDialog>
+    <DialogContent>
+        <MudText>Row @Key</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog!.Close()">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    // The list passes the row's ID as Key.
+    [Parameter]
+    public object? Key { get; set; }
+}

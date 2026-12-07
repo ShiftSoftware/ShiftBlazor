@@ -1,0 +1,57 @@
+/* UI density: the size values (tokens) for each density level.
+
+   There are three levels: Comfortable, Balanced and Compact. Comfortable is the look from before density
+   existed. ShiftBlazor marks the level on the <html> element:
+
+       <html data-shift-density="balanced">   or   <html data-shift-density="compact">
+
+   For Comfortable the attribute is absent, so nothing in this file applies, and the page looks exactly as it
+   did before. Every density rule starts with html[data-shift-density] and takes its sizes from these
+   tokens, so the levels differ only in the values below.
+
+   Hosts may change a value. Put the change in a stylesheet that loads after main.css, for example:
+
+       html[data-shift-density] { --shift-density-row: 31px; }
+
+   That changes the row height in both Balanced and Compact. To change it in one level only, use
+   html[data-shift-density="compact"] instead. The token names are public, so renaming one breaks the
+   hosts that use it.
+
+   Text sizes are in rem, so they follow the user's browser font size. */
+
+/* Balanced: a little tighter than Comfortable. */
+html[data-shift-density="balanced"] {
+    /* TODO(human): the Balanced values. */
+}
+
+/* Compact: the tightest level, and the default when an app upgrades. */
+html[data-shift-density="compact"] {
+    /* The height of list toolbars, form headers and footers, and popup toolbars. */
+    --shift-density-bar: 40px;
+    /* The height of one list row. Virtualized lists use the same number for their row size. */
+    --shift-density-row: 29px;
+    /* The padding inside a table cell: top and bottom, then start and end. */
+    --shift-density-cell-block: 4px;
+    --shift-density-cell-inline: 10px;
+    /* The text size in tables, and in inputs. */
+    --shift-density-data-font: 0.8125rem;
+    --shift-density-input-font: 0.875rem;
+    /* The height of an outlined input. */
+    --shift-density-control: 33px;
+    /* The space between fields in a form grid that does not set its own spacing. */
+    --shift-density-field-gap: 12px;
+    /* The padding around a form body: top and bottom, then start and end. */
+    --shift-density-form-pad-block: 12px;
+    --shift-density-form-pad-inline: 16px;
+    /* The padding around the page, inside the app shell. */
+    --shift-density-page-pad: 12px;
+    /* The height of the list pager, a tab, and a link in the navigation menu. */
+    --shift-density-pager: 36px;
+    --shift-density-tab: 36px;
+    --shift-density-nav-link: 28px;
+    /* The smallest size of anything a user clicks. */
+    --shift-density-target-min: 24px;
+    /* Existing variables that this level also changes. */
+    --shift-list-find-bar-height: 36px;
+    --mud-appbar-height: 48px;
+}

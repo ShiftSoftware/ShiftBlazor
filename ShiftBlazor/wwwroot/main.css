@@ -1,4 +1,7 @@
-﻿.shift-modal-background + .mud-dialog {
+﻿/* The density levels. An @import must come before every rule, so it stays the first line. */
+@import url("density.css");
+
+.shift-modal-background + .mud-dialog {
     overflow: hidden;
 }
 

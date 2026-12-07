@@ -13,6 +13,16 @@
     <link href="_content/ShiftSoftware.ShiftBlazor/main.css" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <script>
+        // Viewer only: ?density=balanced or ?density=compact shows the page at that density level.
+        // It runs before Blazor starts, so the first render already has the level.
+        (function () {
+            var level = new URLSearchParams(location.search).get("density");
+            if (level === "balanced" || level === "compact") {
+                document.documentElement.setAttribute("data-shift-density", level);
+            }
+        })();
+    </script>
 </head>
 
 <body>
