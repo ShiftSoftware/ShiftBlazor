@@ -16,6 +16,7 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Density;
 /// DENSITY_BROWSER_CHANNEL: the browser Playwright starts. The default "chrome" uses the Google Chrome that is
 /// installed on the machine, so nothing is downloaded. Set it to "chromium" after "playwright install chromium".
 /// </para>
+/// <para>DENSITY_HEADED=1: show the browser while the tests run.</para>
 /// </summary>
 public sealed class ViewerFixture : IAsyncLifetime
 {
@@ -33,9 +34,13 @@ public sealed class ViewerFixture : IAsyncLifetime
 
         Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
         var channel = Environment.GetEnvironmentVariable("DENSITY_BROWSER_CHANNEL");
+        // DENSITY_HEADED=1 shows the browser window and slows each step, so a person can watch the tests work.
+        var headed = Environment.GetEnvironmentVariable("DENSITY_HEADED") == "1";
         Browser = await Playwright.Chromium.LaunchAsync(new()
         {
             Channel = string.IsNullOrWhiteSpace(channel) ? "chrome" : channel,
+            Headless = !headed,
+            SlowMo = headed ? 300 : 0,
         });
     }
 
