@@ -1,0 +1,23 @@
+@* The layout of the density demo pages. It is ShiftBlazor's real app frame (ShiftMainLayout), with the app bar,
+   the menu drawer and the page padding that every app gets from DefaultApp. The Viewer does not use DefaultApp,
+   so this layout gives ShiftMainLayout the same app context that DefaultApp gives it. *@
+@using ShiftSoftware.ShiftBlazor.Layouts
+@inherits LayoutComponentBase
+@inject SettingManager SettingManager
+
+<CascadingValue Value="Shell">
+    <ShiftMainLayout Body="Body" />
+</CascadingValue>
+
+@code {
+    private AppLayoutContext Shell = default!;
+
+    protected override void OnInitialized()
+    {
+        Shell = new AppLayoutContext(SettingManager)
+        {
+            Title = "Density demo",
+            NavMenuTemplate = context => @<DensityNavMenu IsDrawerOpen="context.IsDrawerOpen" />,
+        };
+    }
+}

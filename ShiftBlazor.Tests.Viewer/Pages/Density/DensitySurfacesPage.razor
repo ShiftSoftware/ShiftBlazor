@@ -1,0 +1,107 @@
+@page "/density/surfaces"
+@layout DensityShellLayout
+@inject IDialogService DialogService
+
+@* The surfaces demo page: the MudBlazor parts that the density plan adapts in C4.C1 (tabs, expansion panels,
+   dialogs, menus, lists, alerts, tree, popovers) and small click targets (C4.C3). *@
+
+<PageTitle>Density: surfaces</PageTitle>
+
+<MudText Typo="Typo.h5" GutterBottom>Surfaces</MudText>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Tabs</MudText>
+<MudTabs Elevation="1" Rounded ApplyEffectsToContainer TabPanelsClass="pa-4">
+    <MudTabPanel Text="Details">The first tab.</MudTabPanel>
+    <MudTabPanel Text="Service history">The second tab.</MudTabPanel>
+    <MudTabPanel Text="Documents" Icon="@Icons.Material.Outlined.Description">A tab with an icon.</MudTabPanel>
+    <MudTabPanel Text="Disabled" Disabled>Disabled.</MudTabPanel>
+</MudTabs>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Expansion panels</MudText>
+<MudExpansionPanels>
+    <MudExpansionPanel Text="Customer" Expanded>Samson Bailey, 0750 143 0004</MudExpansionPanel>
+    <MudExpansionPanel Text="Vehicle">O1YUUDXG4VKS40180, Beetle</MudExpansionPanel>
+    <MudExpansionPanel Text="Notes">The customer asked for a call before the delivery.</MudExpansionPanel>
+</MudExpansionPanels>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Dialogs, menus and popovers</MudText>
+<MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+    <MudButton Variant="Variant.Outlined" OnClick="OpenMessageBox">Message box</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="OpenDialog">Dialog</MudButton>
+    <MudMenu Label="Menu" Variant="Variant.Outlined" EndIcon="@Icons.Material.Filled.KeyboardArrowDown">
+        <MudMenuItem Icon="@Icons.Material.Outlined.Visibility">View</MudMenuItem>
+        <MudMenuItem Icon="@Icons.Material.Outlined.Edit">Edit</MudMenuItem>
+        <MudDivider />
+        <MudMenuItem Icon="@Icons.Material.Outlined.Delete">Delete</MudMenuItem>
+    </MudMenu>
+    <MudTooltip Text="A tooltip">
+        <MudButton Variant="Variant.Outlined">Tooltip</MudButton>
+    </MudTooltip>
+    <div style="position: relative;">
+        <MudButton Variant="Variant.Outlined" OnClick="() => PopoverOpen = !PopoverOpen">Popover</MudButton>
+        <MudPopover Open="PopoverOpen" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Class="pa-4">
+            <MudText>A popover with some text.</MudText>
+        </MudPopover>
+    </div>
+</MudStack>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Lists</MudText>
+<MudGrid>
+    @foreach (var dense in new[] { false, true })
+    {
+        <MudItem xs="12" md="6">
+            <MudText Typo="Typo.subtitle2">@(dense ? "Dense" : "Normal")</MudText>
+            <MudPaper Outlined>
+                <MudList T="string" Dense="dense">
+                    <MudListItem Icon="@Icons.Material.Outlined.Person" Text="Samson Bailey" SecondaryText="Erbil" />
+                    <MudListItem Icon="@Icons.Material.Outlined.Person" Text="Laury Schumm" SecondaryText="Basra" />
+                    <MudListItem Icon="@Icons.Material.Outlined.Person" Text="Connie Durgan" SecondaryText="Duhok" />
+                </MudList>
+            </MudPaper>
+        </MudItem>
+    }
+</MudGrid>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Alerts</MudText>
+<MudStack Spacing="2">
+    <MudAlert Severity="Severity.Info">The vehicle is in service.</MudAlert>
+    <MudAlert Severity="Severity.Success">The vehicle was delivered.</MudAlert>
+    <MudAlert Severity="Severity.Warning" ShowCloseIcon>The parts are late.</MudAlert>
+    <MudAlert Severity="Severity.Error" Dense>Dense: the VIN is not valid.</MudAlert>
+</MudStack>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Tree</MudText>
+<MudPaper Outlined Class="pa-2">
+    <MudTreeView T="string">
+        <MudTreeViewItem Value="@("Erbil")" Text="Erbil" Expanded>
+            <MudTreeViewItem Value="@("Erbil sales")" Text="Sales" />
+            <MudTreeViewItem Value="@("Erbil service")" Text="Service" Expanded>
+                <MudTreeViewItem Value="@("Erbil service A")" Text="Workshop A" />
+                <MudTreeViewItem Value="@("Erbil service B")" Text="Workshop B" />
+            </MudTreeViewItem>
+        </MudTreeViewItem>
+        <MudTreeViewItem Value="@("Basra")" Text="Basra" />
+    </MudTreeView>
+</MudPaper>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Small click targets</MudText>
+<MudStack Row Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+    @foreach (var tag in Tags)
+    {
+        <MudChip T="string" Size="Size.Small" OnClose="() => Tags.Remove(tag)">@tag</MudChip>
+    }
+    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit" />
+    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="Delete" />
+    <MudNumericField T="int" Label="Spin buttons" Value="3" Style="max-width: 140px;" />
+</MudStack>
+
+@code {
+    private bool PopoverOpen;
+    private List<string> Tags = ["VIP", "Fleet", "Follow-up", "Recall"];
+
+    private Task OpenMessageBox() =>
+        DialogService.ShowMessageBoxAsync("Delete the vehicle?", "The vehicle O1YUUDXG4VKS40180 will be deleted.", yesText: "Delete", cancelText: "Cancel");
+
+    private Task OpenDialog() =>
+        DialogService.ShowAsync<DensityRowView>("Row", new DialogParameters { ["Key"] = "38603" });
+}

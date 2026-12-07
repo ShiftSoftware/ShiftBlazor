@@ -1,18 +1,7 @@
-@* The three density levels as links to the same page. Target="_self" makes the browser load the page again,
-   because index.html sets the level only when the page starts. *@
+@* The language menu and the three density levels, for an app bar. "English RTL" shows the page right to left. *@
 @inject NavigationManager Nav
 
-@* The language menu. "English RTL" shows the page right to left. *@
 <LanguageSwitcher />
-<MudButton Href="@Link(null)" Target="_self" Color="Color.Inherit">Comfortable</MudButton>
-<MudButton Href="@Link("balanced")" Target="_self" Color="Color.Inherit">Balanced</MudButton>
-<MudButton Href="@Link("compact")" Target="_self" Color="Color.Inherit">Compact</MudButton>
-
-@code {
-    // The current page without its query string, with ?density=<level> added when a level is given.
-    private string Link(string? level)
-    {
-        var path = new Uri(Nav.Uri).AbsolutePath;
-        return level == null ? path : $"{path}?density={level}";
-    }
-}
+<MudButton Href="@DensityLinks.ForLevel(Nav, null)" Target="_self" Color="Color.Inherit">Comfortable</MudButton>
+<MudButton Href="@DensityLinks.ForLevel(Nav, "balanced")" Target="_self" Color="Color.Inherit">Balanced</MudButton>
+<MudButton Href="@DensityLinks.ForLevel(Nav, "compact")" Target="_self" Color="Color.Inherit">Compact</MudButton>

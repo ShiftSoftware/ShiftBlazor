@@ -1,0 +1,59 @@
+@* The menu in the drawer of the density demo pages. It has the demo pages, the density levels, the languages,
+   and a menu three levels deep, so the page shows nav links and nested groups at every level. *@
+@implements IDisposable
+@inject NavigationManager Nav
+@inject SettingManager SettingManager
+
+<MudNavMenu>
+    <MudNavGroup Title="Demo pages" Icon="@Icons.Material.Filled.Dashboard" Expanded HideExpandIcon="!IsDrawerOpen">
+        <MudNavLink Href="@DensityLinks.ForPage(Nav, "density/shell")" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.WebAsset">Shell</MudNavLink>
+        <MudNavLink Href="@DensityLinks.ForPage(Nav, "density/list")" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.TableRows">List</MudNavLink>
+        <MudNavLink Href="@DensityLinks.ForPage(Nav, "density/form")" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.EditNote">Form</MudNavLink>
+        <MudNavLink Href="@DensityLinks.ForPage(Nav, "density/surfaces")" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Layers">Surfaces</MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Title="Density level" Icon="@Icons.Material.Filled.FormatLineSpacing" Expanded HideExpandIcon="!IsDrawerOpen">
+        <MudNavLink Href="@DensityLinks.ForLevel(Nav, null)" Target="_self" ActiveClass="@LevelClass(null)" Icon="@Icons.Material.Outlined.Circle">Comfortable</MudNavLink>
+        <MudNavLink Href="@DensityLinks.ForLevel(Nav, "balanced")" Target="_self" ActiveClass="@LevelClass("balanced")" Icon="@Icons.Material.Outlined.Adjust">Balanced</MudNavLink>
+        <MudNavLink Href="@DensityLinks.ForLevel(Nav, "compact")" Target="_self" ActiveClass="@LevelClass("compact")" Icon="@Icons.Material.Filled.Circle">Compact</MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Title="Language" Icon="@Icons.Material.Filled.Translate" HideExpandIcon="!IsDrawerOpen">
+        @foreach (var language in SettingManager.Configuration.Languages)
+        {
+            <MudNavLink OnClick="() => SettingManager.SwitchLanguage(language)" Icon="@Icons.Material.Outlined.Language">@language.Label</MudNavLink>
+        }
+    </MudNavGroup>
+
+    <MudNavGroup Title="Nested menu" Icon="@Icons.Material.Filled.AccountTree" HideExpandIcon="!IsDrawerOpen">
+        <MudNavLink Href="density/shell#level-2" Icon="@Icons.Material.Outlined.Label">Level 2 link</MudNavLink>
+        <MudNavGroup Title="Level 2 group" Icon="@Icons.Material.Outlined.Folder">
+            <MudNavLink Href="density/shell#level-3-a" Icon="@Icons.Material.Outlined.Label">Level 3 link</MudNavLink>
+            <MudNavLink Href="density/shell#level-3-b" Icon="@Icons.Material.Outlined.Label">Level 3 link with a long name that wraps</MudNavLink>
+        </MudNavGroup>
+    </MudNavGroup>
+
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Viewer start page</MudNavLink>
+</MudNavMenu>
+
+@code {
+    [Parameter]
+    public bool IsDrawerOpen { get; set; }
+
+    // The level links point at the current page. The menu stays on screen when the page changes, so it draws
+    // itself again after each navigation.
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        InvokeAsync(StateHasChanged);
+
+    // The links differ only in the query string, and a nav link ignores it, so every level link would look
+    // selected. Only the level the page has now gets the "active" class.
+    private string LevelClass(string? level)
+    {
+        var current = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["density"];
+        return current == level ? "active" : "density-level-not-active";
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

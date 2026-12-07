@@ -1,51 +1,41 @@
 @page "/density/list"
+@layout DensityShellLayout
 
-@* The list demo page for the density work. It shows a list the way a dashboard app shows it: an app bar, then one
+@* The list demo page for the density work. It shows a list the way a dashboard app shows it: inside the app frame, one
    wide list with selection, chips, the View button and the filter panel. Open it with ?density=balanced or
-   ?density=compact, or use the buttons in the app bar. *@
+   ?density=compact, or the "Density level" group in the menu. *@
 
 <PageTitle>Density: list</PageTitle>
 
-<MudLayout>
-    <MudAppBar Elevation="0">
-        <MudText Typo="Typo.h6">Density: list</MudText>
-        <MudSpacer />
-        <DensitySwitch />
-    </MudAppBar>
+<ShiftList T="DensityRow"
+           Title="Vehicles"
+           Values="Rows"
+           Dense
+           EnableSelection
+           EnableFilterPanel
+           PageSize="50"
+           ComponentType="typeof(DensityRowView)">
 
-    <MudMainContent>
-        <div class="pa-6">
-            <ShiftList T="DensityRow"
-                       Title="Vehicles"
-                       Values="Rows"
-                       Dense
-                       EnableSelection
-                       EnableFilterPanel
-                       PageSize="50"
-                       ComponentType="typeof(DensityRowView)">
+    <PropertyColumn Property="x => x.Vin" Title="VIN" />
+    <PropertyColumn Property="x => x.Customer" />
+    <PropertyColumn Property="x => x.Phone" />
+    <PropertyColumn Property="x => x.Branch" />
+    <PropertyColumn Property="x => x.Model" />
+    <PropertyColumn Property="x => x.Status" />
+    <PropertyColumn Property="x => x.DeliveryDate" Title="Delivery date" Format="yyyy-MM-dd" />
+    <PropertyColumn Property="x => x.Mileage" Format="N0" />
+    <PropertyColumn Property="x => x.Warranty" />
+    <TemplateColumn T="DensityRow" Title="Tags" Sortable="false" Filterable="false">
+        <CellTemplate Context="cell">
+            <ShiftChipDisplay Items="cell.Item.Tags" MaxVisible="2">
+                <ChipTemplate Context="tag">
+                    <MudChip T="string" Size="Size.Small">@tag</MudChip>
+                </ChipTemplate>
+            </ShiftChipDisplay>
+        </CellTemplate>
+    </TemplateColumn>
+</ShiftList>
 
-                <PropertyColumn Property="x => x.Vin" Title="VIN" />
-                <PropertyColumn Property="x => x.Customer" />
-                <PropertyColumn Property="x => x.Phone" />
-                <PropertyColumn Property="x => x.Branch" />
-                <PropertyColumn Property="x => x.Model" />
-                <PropertyColumn Property="x => x.Status" />
-                <PropertyColumn Property="x => x.DeliveryDate" Title="Delivery date" Format="yyyy-MM-dd" />
-                <PropertyColumn Property="x => x.Mileage" Format="N0" />
-                <PropertyColumn Property="x => x.Warranty" />
-                <TemplateColumn T="DensityRow" Title="Tags" Sortable="false" Filterable="false">
-                    <CellTemplate Context="cell">
-                        <ShiftChipDisplay Items="cell.Item.Tags" MaxVisible="2">
-                            <ChipTemplate Context="tag">
-                                <MudChip T="string" Size="Size.Small">@tag</MudChip>
-                            </ChipTemplate>
-                        </ShiftChipDisplay>
-                    </CellTemplate>
-                </TemplateColumn>
-            </ShiftList>
-        </div>
-    </MudMainContent>
-</MudLayout>
 
 @code {
     private List<DensityRow> Rows = DensityRow.Generate(500);
