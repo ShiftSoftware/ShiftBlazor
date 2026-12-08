@@ -145,15 +145,20 @@ window.fixStickyColumn = function (gridId) {
     var offset = 0;
     var css = [];
 
+    // "sticky-left" columns are the first columns of the row, and "sticky-right" the last ones. The offsets use
+    // inline-start and inline-end, which follow the reading direction: in a right-to-left page the first columns
+    // are on the right, so they must stick to the right edge. MudBlazor sets "left: 0" on sticky-left cells and
+    // "right: 0" on sticky-right cells, so each rule also clears the other side; otherwise a right-to-left cell
+    // would be held at both edges. In a left-to-right page these rules are the same as "left" and "right".
     for (var cell of leftCells) {
-        css.push(`#${gridId} .mud-table-container .mud-table-row .mud-table-cell.sticky-left:nth-child(${cell.cellIndex + 1}) { left: ${offset}px}`);
+        css.push(`#${gridId} .mud-table-container .mud-table-row .mud-table-cell.sticky-left:nth-child(${cell.cellIndex + 1}) { inset-inline-start: ${offset}px; inset-inline-end: auto}`);
         var cellWidth = cell.getBoundingClientRect().width;
         offset += cellWidth;
     }
 
     offset = 0;
     for (var cell of rightCells.reverse()) {
-        css.push(`#${gridId} .mud-table-container .mud-table-row .mud-table-cell.sticky-right:nth-child(${cell.cellIndex + 1}) { right: ${offset}px}`);
+        css.push(`#${gridId} .mud-table-container .mud-table-row .mud-table-cell.sticky-right:nth-child(${cell.cellIndex + 1}) { inset-inline-end: ${offset}px; inset-inline-start: auto}`);
         var cellWidth = cell.getBoundingClientRect().width;
         offset += cellWidth;
     }

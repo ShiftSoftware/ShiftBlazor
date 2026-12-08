@@ -69,9 +69,9 @@ public class LayoutTests(ViewerFixture viewer)
         await AssertStickyColumnsStay(level, rightToLeft: false);
 
     // Found on 8 Dec 2026, already in Comfortable: MudBlazor 9.14 sets "left: 0" on sticky columns and ShiftList
-    // sets an inline left offset, with no right-to-left rule. In right to left the selection and ID columns scroll
-    // away with the rest of the row.
-    [Theory(Skip = "Sticky columns do not stick in right to left today (MudBlazor 9.14 and ShiftList use left). Fix in C2.A")]
+    // set its offsets with "left", so in right to left the selection and ID columns scrolled away with the rest of
+    // the row. ShiftList now writes inline-start offsets (fixStickyColumn in main.js).
+    [Theory]
     [InlineData("comfortable")]
     [InlineData("balanced")]
     [InlineData("compact")]
