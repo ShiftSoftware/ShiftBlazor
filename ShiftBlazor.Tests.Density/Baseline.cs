@@ -27,4 +27,7 @@ public static class Baseline
     public const double OutlinedField = 56; // Outlined, margin None
     public const double OutlinedDense = 40; // Outlined, margin Dense
     public const double OutlinedNormal = 56;
+
+    // The 14-field sample form on the form page, three fields a row.
+    public const double SampleForm = 606;
 }

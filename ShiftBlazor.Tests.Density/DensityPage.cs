@@ -74,6 +74,34 @@ public sealed class DensityPage : IAsyncDisposable
             }
             """);
 
+    /// <summary>
+    /// Every visible element a user can click or focus that is narrower or lower than <paramref name="minimum"/> px,
+    /// described as "kind name width×height", for example "button[Remove] 16×16".
+    /// </summary>
+    public Task<string[]> SmallTargetsAsync(double minimum) =>
+        Page.EvaluateAsync<string[]>(
+            """
+            minimum => {
+                const targets = 'button, a[href], input:not([type=hidden]), select, textarea, '
+                    + '[role=button], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], '
+                    + '[tabindex]:not([tabindex="-1"])';
+                const describe = e => {
+                    const name = e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent.trim().slice(0, 30)
+                        || [...e.classList].filter(c => c.startsWith('mud-')).slice(0, 2).join(' ');
+                    return `${e.getAttribute('role') || e.tagName.toLowerCase()}[${name}]`;
+                };
+                const small = [];
+                for (const e of document.querySelectorAll(targets)) {
+                    const box = e.getBoundingClientRect();
+                    const style = getComputedStyle(e);
+                    if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') continue;
+                    if (box.width < minimum - 0.5 || box.height < minimum - 0.5)
+                        small.push(`${describe(e)} ${Math.round(box.width)}x${Math.round(box.height)}`);
+                }
+                return small;
+            }
+            """, minimum);
+
     /// <summary>The value of a CSS custom property on the html element, or "" when no rule sets it.</summary>
     public Task<string> TokenAsync(string name) =>
         Page.EvaluateAsync<string>("name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()", name);

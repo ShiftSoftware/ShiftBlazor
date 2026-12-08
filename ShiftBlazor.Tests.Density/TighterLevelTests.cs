@@ -83,6 +83,19 @@ public class TighterLevelTests(ViewerFixture viewer)
     public async Task FieldIsTheControlToken(string level, string group, double comfortable) =>
         await AssertHeightIsToken(level, Selectors.FormPage, Selectors.FormReady, Selectors.Field(group), Tokens.Control, comfortable);
 
+    // The plan measured a 14-field form at 708px today, 533px in Balanced and 501px in Compact. The demo form has a
+    // different layout, so the test keeps the same shares of the Comfortable height, within 5% (milestone C3.M).
+    [Theory(Skip = "C3.C adds the form rules")]
+    [InlineData("balanced", 533.0 / 708)]
+    [InlineData("compact", 501.0 / 708)]
+    public async Task SampleFormShrinksAsPlanned(string level, double share)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, level, Selectors.FormReady);
+        var expected = Baseline.SampleForm * share;
+
+        Assert.InRange(await page.HeightAsync(Selectors.SampleForm), expected * 0.95, expected * 1.05);
+    }
+
     private async Task AssertHeightIsToken(string level, string path, string ready, string selector, string token, double comfortable)
     {
         await using var page = await DensityPage.OpenAsync(viewer, path, level, ready);

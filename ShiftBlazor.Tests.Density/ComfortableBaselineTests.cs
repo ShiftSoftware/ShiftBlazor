@@ -46,6 +46,14 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
     }
 
     [Fact]
+    public async Task SampleFormHeight()
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, "comfortable", Selectors.FormReady);
+
+        Assert.Equal(Baseline.SampleForm, await page.HeightAsync(Selectors.SampleForm), Tolerance);
+    }
+
+    [Fact]
     public async Task TabHeight()
     {
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.SurfacesPage, "comfortable", Selectors.SurfacesReady);

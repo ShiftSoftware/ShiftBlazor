@@ -10,7 +10,8 @@
 
 <PageTitle>Density: form</PageTitle>
 
-@* 1. The sample form. *@
+@* 1. The sample form. The div lets the density tests measure its height. *@
+<div data-density-group="sample-form">
 <ShiftFormBasic T="DensityFormModel" Title="Vehicle" @bind-Value="Model">
     <MudGrid>
         <MudItem xs="12" md="4"><MudTextFieldExtended Label="Customer" @bind-Value="context.Item.Customer" /></MudItem>
@@ -50,6 +51,7 @@
         <MudItem xs="12"><MudTextFieldExtended Label="Notes" @bind-Value="context.Item.Notes" Lines="3" /></MudItem>
     </MudGrid>
 </ShiftFormBasic>
+</div>
 
 @* 2. Every input in each variant and margin. *@
 <MudText Typo="Typo.h6" Class="mt-8 mb-2">Variants and margins</MudText>
