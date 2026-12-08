@@ -5,7 +5,9 @@ namespace ShiftBlazor.Tests.Viewer.Pages.Density;
 public static class DensityLinks
 {
     // The current page with ?density=<level>, which saves the level as the user's choice. A link to it must load the
-    // page again (Target="_self"), because ShiftBlazor reads the level only when the app starts.
+    // page again, because ShiftBlazor reads the level only when the app starts. Give the link Target="_top": Blazor
+    // handles every click on a link without a target or with "_self" inside the app, which changes only the address.
+    // It leaves "_top" to the browser, and in a normal tab "_top" is the same tab, so the browser loads the page.
     public static string ForLevel(NavigationManager nav, string level)
     {
         var path = new Uri(nav.Uri).AbsolutePath;

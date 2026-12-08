@@ -42,4 +42,37 @@ public class StartupTests(ViewerFixture viewer)
 
         Assert.Equal("compact", await page.LevelOnPageAsync());
     }
+
+    // The "Density level" links in the demo menu. ShiftBlazor reads the level only when the app starts, so a click
+    // must load the page again; a page change inside the app would only change the address.
+    [Theory]
+    [InlineData("compact", "Comfortable", null)]
+    [InlineData("comfortable", "Compact", "compact")]
+    [InlineData("comfortable", "Balanced", "balanced")]
+    public async Task ALevelLinkInTheMenuSwitchesTheLevel(string from, string link, string? expected)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, from, Selectors.ListReady);
+
+        await page.Page.Locator(".mud-nav-link", new() { HasTextString = link }).First.ClickAsync();
+        await page.Page.WaitForFunctionAsync(
+            "expected => document.documentElement.getAttribute('data-shift-density') === expected",
+            expected, new() { Timeout = 15_000 });
+
+        // The list is drawn again at the new level.
+        await page.Page.WaitForSelectorAsync(Selectors.ListReady, new() { Timeout = 60_000 });
+        Assert.Equal(expected, await page.LevelOnPageAsync());
+    }
+
+    // The same three buttons are on the Viewer's start page (DensitySwitch).
+    [Fact]
+    public async Task ALevelButtonOnTheStartPageSwitchesTheLevel()
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, "", "comfortable", "a.mud-button-root[href*='density=compact']");
+
+        await page.Page.Locator("a.mud-button-root[href*='density=compact']").First.ClickAsync();
+        await page.Page.WaitForFunctionAsync(
+            "() => document.documentElement.getAttribute('data-shift-density') === 'compact'", null, new() { Timeout = 15_000 });
+
+        Assert.Equal("compact", await page.LevelOnPageAsync());
+    }
 }
