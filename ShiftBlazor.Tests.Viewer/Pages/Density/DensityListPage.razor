@@ -1,9 +1,14 @@
 @page "/density/list"
+@page "/density/list/{Variant}"
 @layout DensityShellLayout
 
 @* The list demo page for the density work. It shows a list the way a dashboard app shows it: inside the app frame, one
-   wide list with selection, chips, the View button and the filter panel. Open it with ?density=balanced or
-   ?density=compact, or the "Density level" group in the menu. *@
+   wide list with selection, chips and the filter panel. Open it with ?density=balanced or ?density=compact, or
+   the "Density level" group in the menu.
+
+   /density/list/buttons shows the same list with the View and Print buttons in every row. They are not on the
+   main list, because they make Comfortable rows taller (44px instead of 37px), and the Comfortable sizes of the
+   main list are the recorded baseline. *@
 
 <PageTitle>Density: list</PageTitle>
 
@@ -13,6 +18,8 @@
            Dense
            EnableSelection
            EnableFilterPanel
+           EnablePrintColumn="WithButtons"
+           DisableActionColumn="!WithButtons"
            PageSize="50"
            ComponentType="typeof(DensityRowView)">
 
@@ -38,5 +45,11 @@
 
 
 @code {
+    /// <summary>"buttons" for the list with the View and Print buttons.</summary>
+    [Parameter]
+    public string? Variant { get; set; }
+
+    private bool WithButtons => Variant == "buttons";
+
     private List<DensityRow> Rows = DensityRow.Generate(500);
 }

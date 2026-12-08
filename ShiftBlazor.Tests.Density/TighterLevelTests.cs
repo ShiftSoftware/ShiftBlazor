@@ -26,19 +26,25 @@ public class TighterLevelTests(ViewerFixture viewer)
     public async Task FindBarIsTheFindBarToken(string level) =>
         await AssertHeightIsToken(level, Selectors.ListPage, Selectors.ListReady, Selectors.FindBar, Tokens.FindBar, Baseline.FindBar);
 
-    [Theory(Skip = "C2.B adds the list toolbar rule")]
+    [Theory]
     [InlineData("balanced")]
     [InlineData("compact")]
     public async Task ListToolbarIsTheBarToken(string level) =>
         await AssertHeightIsToken(level, Selectors.ListPage, Selectors.ListReady, Selectors.ListToolbar, Tokens.Bar, Baseline.ListToolbar);
 
-    [Theory(Skip = "C2.A1 adds the grid row rule")]
-    [InlineData("balanced")]
-    [InlineData("compact")]
-    public async Task EveryRowIsTheRowToken(string level)
+    [Theory]
+    [InlineData("balanced", Selectors.ListPage)]
+    [InlineData("compact", Selectors.ListPage)]
+    [InlineData("balanced", Selectors.ListWithButtonsPage)]
+    [InlineData("compact", Selectors.ListWithButtonsPage)]
+    public async Task EveryRowIsTheRowToken(string level, string path)
     {
-        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady);
+        await using var page = await DensityPage.OpenAsync(viewer, path, level, Selectors.ListReady);
         var row = await page.TokenPixelsAsync(Tokens.Row);
+
+        // The buttons page must really have its buttons, or this test would check plain rows twice.
+        if (path == Selectors.ListWithButtonsPage)
+            Assert.True(await page.Page.Locator(Selectors.RowButton).CountAsync() > 0, "The list has no View or Print buttons.");
 
         // Rows with chips must not grow: every row has the same height, so virtual scrolling can count rows.
         Assert.True(row < Baseline.ShortestRow, $"The row token is {row}px, not smaller than Comfortable.");
@@ -47,17 +53,27 @@ public class TighterLevelTests(ViewerFixture viewer)
         Assert.Equal(row, await page.HeightAsync(Selectors.HeaderRow), Tolerance);
     }
 
-    [Theory(Skip = "C2.A1 adds the grid row rule. Set the counts then: the plan's 17 and 20 were measured on a list without its own scroll box")]
-    [InlineData("balanced")]
-    [InlineData("compact")]
-    public async Task MoreRowsInTheFold(string level)
+    // The demo list scrolls inside a box of 65% of the screen height, less the find bar: 463px at 1366 x 768 with
+    // a 36px find bar. Under the header row, that box holds 14 rows of 29px in Compact, where Comfortable holds 9.
+    // The Balanced values are not final (C0.A3), so Balanced only has to show more rows than Comfortable. The plan's
+    // 17 and 20 rows were measured on a list without its own scroll box, where the whole screen height counts.
+    [Fact]
+    public async Task CompactShows14RowsInTheFold()
     {
-        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady);
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "compact", Selectors.ListReady);
+
+        Assert.Equal(14, await page.RowsInFoldAsync());
+    }
+
+    [Fact]
+    public async Task BalancedShowsMoreRowsInTheFold()
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "balanced", Selectors.ListReady);
 
         Assert.True(await page.RowsInFoldAsync() > Baseline.RowsInFold);
     }
 
-    [Theory(Skip = "C2.B adds the pager rule")]
+    [Theory]
     [InlineData("balanced")]
     [InlineData("compact")]
     public async Task PagerIsThePagerToken(string level) =>

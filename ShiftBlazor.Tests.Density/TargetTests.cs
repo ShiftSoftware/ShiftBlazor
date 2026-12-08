@@ -18,6 +18,7 @@ public class TargetTests(ViewerFixture viewer)
     public static TheoryData<string, string> Pages => new()
     {
         { Selectors.ListPage, Selectors.ListReady },
+        { Selectors.ListWithButtonsPage, Selectors.ListReady },
         { Selectors.FormPage, Selectors.FormReady },
         { Selectors.SurfacesPage, Selectors.SurfacesReady },
         { Selectors.ShellPage, Selectors.ShellReady },
@@ -43,6 +44,7 @@ public class TargetTests(ViewerFixture viewer)
     private static readonly Dictionary<string, string[]> ComfortableSmallTargets = new()
     {
         [Selectors.ListPage] = ["a.[#####]", "combobox.mud-input-slot[##]"],
+        [Selectors.ListWithButtonsPage] = ["a.[#####]", "combobox.mud-input-slot[##]"],
         [Selectors.FormPage] = ["button.mud-button[Decrement]", "button.mud-button[Increment]"],
         [Selectors.SurfacesPage] = ["button.mud-button[Decrement]", "button.mud-button[Increment]", "button.mud-chip-close-button[Close]"],
         [Selectors.ShellPage] = [],

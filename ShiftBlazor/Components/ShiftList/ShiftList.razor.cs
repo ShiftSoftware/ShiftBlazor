@@ -200,15 +200,34 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     /// <summary>
     /// Estimated row height (px) used by virtualization to size its viewport. MudBlazor's default
     /// assumes 50px rows; a Dense grid renders ~36px rows, and an over-estimate causes blank
-    /// stretches while scrolling fast. When unset (0), picked from Dense. Tune per list if rows
-    /// have custom heights.
+    /// stretches while scrolling fast. When unset (0), picked from the density level: the row
+    /// height of the level in Balanced and Compact, and from Dense in Comfortable. Tune per list
+    /// if rows have custom heights.
     /// </summary>
     [Parameter]
     public float VirtualizeItemSize { get; set; }
 
     internal float EffectiveItemSize => VirtualizeItemSize > 0
         ? VirtualizeItemSize
-        : Dense ? 37f : 50f;
+        : DensityRowHeight(Density) ?? (Dense ? 37f : 50f);
+
+    /// <summary>
+    /// The row height of a level in px: the default value of the --shift-density-row token in density.css.
+    /// Every row of a Balanced or Compact list is exactly this tall, so virtualization can count rows. A unit test
+    /// (ShiftListDensityTests) reads density.css and checks that these numbers match it. A host that overrides the
+    /// token does not change these numbers: virtualization then starts from this estimate and corrects it after it
+    /// has measured the first rows. Comfortable has no row token: its rows are as tall as their content, as before
+    /// density existed.
+    /// </summary>
+    internal static float? DensityRowHeight(UiDensity density) => density switch
+    {
+        UiDensity.Balanced => 33f,
+        UiDensity.Compact => 29f,
+        _ => null,
+    };
+
+    /// <summary>The density level the page shows. Balanced and Compact look the same with or without Dense.</summary>
+    private UiDensity Density => SettingManager?.EffectiveDensity ?? UiDensity.Comfortable;
 
     /// <summary>
     /// Hides the toolbar's find box (Alt+F). The box narrows the rows already loaded on the current
@@ -484,7 +503,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public bool IsAllSelected => SelectState.All;
     public readonly SelectState<T> SelectState = new();
 
-    internal Size IconSize = Size.Medium;
+    // Read on every render, not once at start: SettingManager can learn the density level shortly after the app
+    // starts, when main.js loads late. Balanced and Compact use small icons, with or without Dense (plan rule 3).
+    // Comfortable keeps its sizes.
+    internal Size IconSize => Density != UiDensity.Comfortable ? Size.Small : Dense ? Size.Medium : Size.Large;
     internal DataServiceQuery<T> QueryBuilder { get; set; } = default!;
     internal bool RenderAddButton = false;
     internal int SelectedPageSize;
@@ -891,7 +913,6 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         }
 
         RenderAddButton = !(DisableAdd || ComponentType == null || (TypeAuthAction != null && TypeAuthService?.Can(TypeAuthAction, Access.Write) != true));
-        IconSize = Dense ? Size.Medium : Size.Large;
         ToolbarStyle = $"{ColorHelperClass.GetToolbarStyles(NavColor, NavIconFlatColor)}border: 0;";
         ServerData = Values == null
             ? new Func<GridState<T>, CancellationToken, Task<GridData<T>>>(ServerReload)

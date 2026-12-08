@@ -4,6 +4,8 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Density;
 public static class Selectors
 {
     public const string ListPage = "density/list";
+    /// <summary>The same list with the View and Print buttons in every row. Not in the Comfortable baseline.</summary>
+    public const string ListWithButtonsPage = "density/list/buttons";
     public const string FormPage = "density/form";
     public const string SurfacesPage = "density/surfaces";
     public const string ShellPage = "density/shell";
@@ -21,6 +23,7 @@ public static class Selectors
     public const string Pager = ".mud-table-pagination";
     public const string NavLink = ".mud-nav-link";
     public const string Tab = ".mud-tab";
+    public const string RowButton = ".mud-table-body .mud-table-cell .mud-button-root.mud-button";
 
     /// <summary>The 14-field sample form at the top of the form page.</summary>
     public const string SampleForm = "[data-density-group='sample-form']";

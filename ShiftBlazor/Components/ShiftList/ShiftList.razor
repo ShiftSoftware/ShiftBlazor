@@ -438,7 +438,7 @@
                                                Variant="@Variant.Outlined"
                                                EndIcon="@Icons.Material.Filled.OpenInNew"
                                                Color="@Color.Primary"
-                                               Size="@(Dense ? Size.Small : Size.Medium)">
+                                               Size="@(Dense || IconSize == Size.Small ? Size.Small : Size.Medium)">
                                         @Loc["ViewItemButtonText"]
                                     </MudButton>
                                 }
