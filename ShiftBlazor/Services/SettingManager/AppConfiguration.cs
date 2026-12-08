@@ -9,6 +9,12 @@ public class AppConfiguration
     public Dictionary<string, string?> ExternalAddresses = [];
     public string? UserListEndpoint { get; set; }
 
+    /// <summary>
+    /// The app's density level, used until a user picks their own in the Settings dialog. Comfortable is the look
+    /// before density levels existed. Touch screens always get Comfortable.
+    /// </summary>
+    public UiDensity Density { get; set; } = UiDensity.Comfortable;
+
 
     /// <summary>
     /// A list of thumbnail sizes to generate when a new image is uploaded.

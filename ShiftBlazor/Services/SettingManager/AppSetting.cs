@@ -19,6 +19,9 @@ public class AppSetting
     public virtual bool? IsDrawerOpen { get; set; }
     public virtual bool? IsDataGridFilterPanelOpen { get; set; }
     public virtual Dictionary<string, List<SavedFilter>>? SavedFilters { get; set; }
+
+    /// <summary>The density level the user picked. Null means the app's level (AppConfiguration.Density).</summary>
+    public virtual UiDensity? Density { get; set; }
 }
 
 public static class DefaultAppSetting

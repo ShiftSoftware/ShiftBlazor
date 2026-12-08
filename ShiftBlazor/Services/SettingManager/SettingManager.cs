@@ -21,6 +21,13 @@ public class SettingManager
     public DeviceInfo Device { get; set; } = new DeviceInfo();
     public AppConfiguration Configuration { get; set; } = new();
 
+    /// <summary>
+    /// The density level the page shows: the user's or the app's level, after the touch rule (touch screens get
+    /// Comfortable). Components that need sizes in C# read this. It is set when the app starts and changes only
+    /// on reload.
+    /// </summary>
+    public UiDensity EffectiveDensity { get; private set; }
+
     public SettingManager(ISyncLocalStorageService syncLocalStorage,
                           NavigationManager? navManager,
                           HttpClient? http,
@@ -43,6 +50,8 @@ public class SettingManager
         Settings = GetSettings();
 
         UpdateCulture();
+
+        ApplyDensity();
     }
 
     public void SetDateFormat(string format)
@@ -286,6 +295,70 @@ public class SettingManager
     {
         return Settings.SavedFilters?.GetValueOrDefault(id);
     }
+
+    /// <summary>The user's density level, or the app's level when the user has not picked one.</summary>
+    public UiDensity GetDensity()
+    {
+        return Settings.Density ?? Configuration.Density;
+    }
+
+    /// <summary>
+    /// Stores the user's density level; null goes back to the app's level. The page changes on the next load,
+    /// because sticky column positions are measured when a list draws.
+    /// </summary>
+    public void SetDensity(UiDensity? density)
+    {
+        if (Settings.Density != density)
+        {
+            Settings.Density = density;
+            SyncLocalStorage.SetItem(Key, Settings);
+        }
+    }
+
+    // Puts the level on the html element through shiftSetDensity in main.js, which also applies the touch rule and
+    // returns the level the page shows. On WebAssembly the call is synchronous, so the first render already has the
+    // level. Where it cannot be synchronous (Interactive Server, bUnit), the call starts and nobody waits for it.
+    private void ApplyDensity()
+    {
+        var level = GetDensity();
+        EffectiveDensity = level;
+
+        if (JsRuntime is IJSInProcessRuntime inProcess)
+        {
+            try
+            {
+                EffectiveDensity = ParseDensity(inProcess.Invoke<string?>("shiftSetDensity", DensityName(level))) ?? level;
+            }
+            catch (JSException)
+            {
+                // main.js is not loaded, so no level is on the page: it shows Comfortable.
+                EffectiveDensity = UiDensity.Comfortable;
+            }
+        }
+        else if (JsRuntime != null)
+        {
+            _ = ApplyDensityAsync(JsRuntime, level);
+        }
+    }
+
+    private async Task ApplyDensityAsync(IJSRuntime jsRuntime, UiDensity level)
+    {
+        // Nobody waits for this task, so it must not end with an exception: catch every way the call can fail.
+        try
+        {
+            EffectiveDensity = ParseDensity(await jsRuntime.InvokeAsync<string?>("shiftSetDensity", DensityName(level))) ?? level;
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+        {
+            // No page to set it on yet (prerendering), or main.js is not loaded: the page shows Comfortable.
+            EffectiveDensity = UiDensity.Comfortable;
+        }
+    }
+
+    private static string DensityName(UiDensity density) => density.ToString().ToLowerInvariant();
+
+    private static UiDensity? ParseDensity(string? name) =>
+        Enum.TryParse<UiDensity>(name, ignoreCase: true, out var density) ? density : null;
 
     private async Task<DeviceInfo> GetDeviceInfo()
     {

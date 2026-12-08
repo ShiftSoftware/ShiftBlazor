@@ -23,10 +23,16 @@ public sealed class DensityPage : IAsyncDisposable
     /// <param name="level">"comfortable", "balanced" or "compact".</param>
     /// <param name="readySelector">An element that is there only after the page has drawn its content.</param>
     /// <param name="rightToLeft">Open the page in the Viewer's "English RTL" language, which is right to left.</param>
-    public static async Task<DensityPage> OpenAsync(ViewerFixture viewer, string path, string level, string readySelector, bool rightToLeft = false)
+    /// <param name="touch">Open the page as a touch screen, where the main pointer is coarse.</param>
+    public static async Task<DensityPage> OpenAsync(ViewerFixture viewer, string path, string level, string readySelector, bool rightToLeft = false, bool touch = false)
     {
         // A new context has empty local storage, so every page starts with the same settings (language, drawer).
-        var context = await viewer.Browser.NewContextAsync(new() { ViewportSize = new() { Width = Width, Height = Height } });
+        var context = await viewer.Browser.NewContextAsync(new()
+        {
+            ViewportSize = new() { Width = Width, Height = Height },
+            HasTouch = touch,
+            IsMobile = touch,
+        });
 
         // ShiftBlazor reads the language from its settings in local storage when the app starts.
         if (rightToLeft)
@@ -297,6 +303,10 @@ public sealed class DensityPage : IAsyncDisposable
                 return Math.round(overflow);
             }
             """);
+
+    /// <summary>The level on the html element (data-shift-density), or null when none is there (Comfortable).</summary>
+    public Task<string?> LevelOnPageAsync() =>
+        Page.EvaluateAsync<string?>("() => document.documentElement.getAttribute('data-shift-density')");
 
     /// <summary>The value of a CSS custom property on the html element, or "" when no rule sets it.</summary>
     public Task<string> TokenAsync(string name) =>

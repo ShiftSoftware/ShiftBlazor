@@ -48,6 +48,20 @@ window.updateQueryParams = function (newParams) {
     history.pushState({}, '', url);
 }
 
+// Puts the density level on <html> as data-shift-density, which density.css reads. Comfortable removes the
+// attribute, so no density rule applies. Touch screens (a coarse main pointer) always get Comfortable, because the
+// tighter levels make targets too small for fingers. Returns the level the page shows.
+window.shiftSetDensity = function (level) {
+    const shown = level !== 'comfortable' && window.matchMedia('(pointer: coarse)').matches ? 'comfortable' : level;
+
+    if (shown === 'comfortable')
+        document.documentElement.removeAttribute('data-shift-density');
+    else
+        document.documentElement.setAttribute('data-shift-density', shown);
+
+    return shown;
+};
+
 window.getWindowDimensions = function () {
     return {
         width: window.innerWidth,

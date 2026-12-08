@@ -13,7 +13,7 @@
     </MudNavGroup>
 
     <MudNavGroup Title="Density level" Icon="@Icons.Material.Filled.FormatLineSpacing" Expanded HideExpandIcon="!IsDrawerOpen">
-        <MudNavLink Href="@DensityLinks.ForLevel(Nav, null)" Target="_self" ActiveClass="@LevelClass(null)" Icon="@Icons.Material.Outlined.Circle">Comfortable</MudNavLink>
+        <MudNavLink Href="@DensityLinks.ForLevel(Nav, "comfortable")" Target="_self" ActiveClass="@LevelClass("comfortable")" Icon="@Icons.Material.Outlined.Circle">Comfortable</MudNavLink>
         <MudNavLink Href="@DensityLinks.ForLevel(Nav, "balanced")" Target="_self" ActiveClass="@LevelClass("balanced")" Icon="@Icons.Material.Outlined.Adjust">Balanced</MudNavLink>
         <MudNavLink Href="@DensityLinks.ForLevel(Nav, "compact")" Target="_self" ActiveClass="@LevelClass("compact")" Icon="@Icons.Material.Filled.Circle">Compact</MudNavLink>
     </MudNavGroup>
@@ -48,12 +48,11 @@
         InvokeAsync(StateHasChanged);
 
     // The links differ only in the query string, and a nav link ignores it, so every level link would look
-    // selected. Only the level the page has now gets the "active" class.
-    private string LevelClass(string? level)
-    {
-        var current = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["density"];
-        return current == level ? "active" : "density-level-not-active";
-    }
+    // selected. Only the level the page shows gets the "active" class.
+    private string LevelClass(string level) =>
+        SettingManager.EffectiveDensity.ToString().Equals(level, StringComparison.OrdinalIgnoreCase)
+            ? "active"
+            : "density-level-not-active";
 
     public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 }

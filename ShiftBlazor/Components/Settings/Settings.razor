@@ -40,6 +40,20 @@
                     </MudItem>
 
                     <MudItem xs="3">
+                        <MudText>@Loc["Density"]</MudText>
+                    </MudItem>
+
+                    <MudItem xs="9">
+                        @* The level changes when the page loads again (OK reloads it). *@
+                        <MudSelect Margin="Margin.Dense" T="UiDensity" Value="Density" ValueChanged="DensityChangedHandler" HelperText="@Loc["DensityTouchNote"]">
+                            @foreach (var density in Enum.GetValues<UiDensity>())
+                            {
+                                <MudSelectItem Value="@density">@Loc[$"Density{density}"]</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="3">
                         <MudText>@Loc["DateFormat"]</MudText>
                     </MudItem>
 
@@ -147,6 +161,7 @@
     private string DateFormat = default!;
     private string TimeFormat = default!;
     private LanguageInfo Language { get; set; } = default!;
+    private UiDensity Density { get; set; }
 
     private int[] PageSizes = new int[] { 5, 10, 50, 100, 250, 500 };
     private string FormBehavior { get; set; } = "";
@@ -162,6 +177,13 @@
         ModalWidth = SettingManager.GetModalWidth();
         FormCloseAction = SettingManager.GetFormOnSaveAction();
         Language = SettingManager.GetLanguage();
+        Density = SettingManager.GetDensity();
+    }
+
+    internal void DensityChangedHandler(UiDensity density)
+    {
+        Density = density;
+        SettingManager.SetDensity(density);
     }
 
     internal void PageSizeChangedHandler(int size)

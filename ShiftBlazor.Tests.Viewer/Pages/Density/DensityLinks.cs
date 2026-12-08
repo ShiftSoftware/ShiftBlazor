@@ -4,12 +4,12 @@ namespace ShiftBlazor.Tests.Viewer.Pages.Density;
 
 public static class DensityLinks
 {
-    // The current page without its query string, with ?density=<level> added when a level is given.
-    // A link to it must load the page again (Target="_self"), because index.html sets the level only when the page starts.
-    public static string ForLevel(NavigationManager nav, string? level)
+    // The current page with ?density=<level>, which saves the level as the user's choice. A link to it must load the
+    // page again (Target="_self"), because ShiftBlazor reads the level only when the app starts.
+    public static string ForLevel(NavigationManager nav, string level)
     {
         var path = new Uri(nav.Uri).AbsolutePath;
-        return level == null ? path : $"{path}?density={Uri.EscapeDataString(level)}";
+        return $"{path}?density={Uri.EscapeDataString(level)}";
     }
 
     // Another page with the same ?density= as the current page, for example "density/list" or "density/shell#part".
