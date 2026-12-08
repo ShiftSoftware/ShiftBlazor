@@ -30,7 +30,7 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
     {
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "comfortable", Selectors.ListReady);
 
-        Assert.Equal(Baseline.TallestRow, await page.TallestRowAsync(), Tolerance);
+        Assert.Equal(Baseline.ChipRow, await page.ChipRowAsync(), Tolerance);
         Assert.Equal(Baseline.ShortestRow, await page.ShortestRowAsync(), Tolerance);
         Assert.Equal(Baseline.RowsInFold, await page.RowsInFoldAsync());
     }

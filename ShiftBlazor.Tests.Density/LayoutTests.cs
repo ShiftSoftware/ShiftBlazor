@@ -82,7 +82,7 @@ public class LayoutTests(ViewerFixture viewer)
     {
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady, rightToLeft);
 
-        var problems = await page.StickyProblemsAsync();
+        var problems = await page.StickyProblemsAsync(Baseline.StickyColumns);
         Assert.True(problems.Length == 0, string.Join(Environment.NewLine, problems));
     }
 }

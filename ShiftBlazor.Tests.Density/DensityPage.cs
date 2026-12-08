@@ -68,6 +68,12 @@ public sealed class DensityPage : IAsyncDisposable
     public async Task<double> TallestRowAsync() =>
         (await Page.EvaluateAsync<double[]>($"() => ({RowHeights})().map(b => b.height)")).Max();
 
+    /// <summary>The lowest row that has tag chips: a chip row with no wrapped text.</summary>
+    public async Task<double> ChipRowAsync() =>
+        (await Page.EvaluateAsync<double[]>(
+            "() => [...document.querySelectorAll('.mud-table-body tr.mud-table-row')].filter(r => r.querySelector('.mud-chip')).map(r => r.getBoundingClientRect().height).filter(h => h > 0)"))
+        .Min();
+
     public async Task<double> ShortestRowAsync() =>
         (await Page.EvaluateAsync<double[]>($"() => ({RowHeights})().map(b => b.height)")).Min();
 
@@ -97,16 +103,21 @@ public sealed class DensityPage : IAsyncDisposable
                 const targets = 'button, a[href], input:not([type=hidden]), select, textarea, '
                     + '[role=button], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], '
                     + '[tabindex]:not([tabindex="-1"])';
+                // The kind keeps the element's first MudBlazor class, so a chip's close button and an alert's close
+                // button are different kinds even though both are called "Close".
                 const describe = e => {
-                    const name = e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent.trim().slice(0, 30)
-                        || [...e.classList].filter(c => c.startsWith('mud-')).slice(0, 2).join(' ');
-                    return `${e.getAttribute('role') || e.tagName.toLowerCase()}[${name}]`;
+                    const name = e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent.trim().slice(0, 30);
+                    // The most telling class: one like mud-chip-close-button, else the first MudBlazor class.
+                    const classes = [...e.classList].filter(c => c.startsWith('mud-'));
+                    const kind = classes.find(c => c.endsWith('-button') && c !== 'mud-icon-button') || classes[0] || '';
+                    return `${e.getAttribute('role') || e.tagName.toLowerCase()}.${kind}[${name}]`;
                 };
                 const small = [];
                 for (const e of document.querySelectorAll(targets)) {
+                    // Hidden elements are skipped. A visible element with no width or no height is reported as small.
+                    if (!e.checkVisibility({ visibilityProperty: true })) continue;
                     const box = e.getBoundingClientRect();
-                    const style = getComputedStyle(e);
-                    if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') continue;
+                    if (box.width === 0 && box.height === 0) continue;
                     if (box.width < minimum - 0.5 || box.height < minimum - 0.5)
                         small.push(`${describe(e)} ${Math.round(box.width)}x${Math.round(box.height)}`);
                 }
@@ -139,6 +150,21 @@ public sealed class DensityPage : IAsyncDisposable
                         problems.push(`${name(e)}: cut at the top or bottom (${e.scrollHeight} > ${e.clientHeight})`);
                     if (hides(style.overflowX) && style.textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1)
                         problems.push(`${name(e)}: cut at the side without … (${e.scrollWidth} > ${e.clientWidth})`);
+                    // An ancestor that hides overflow can cut the text too.
+                    for (let parent = e.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+                        const parentStyle = getComputedStyle(parent);
+                        const cutsY = hides(parentStyle.overflowY), cutsX = hides(parentStyle.overflowX);
+                        if (!cutsX && !cutsY) continue;
+                        const outer = parent.getBoundingClientRect();
+                        if (cutsY && (box.top < outer.top - 1 || box.bottom > outer.bottom + 1)) {
+                            problems.push(`${name(e)}: cut at the top or bottom by ${[...parent.classList].find(c => c.startsWith('mud-')) || parent.tagName.toLowerCase()}`);
+                            break;
+                        }
+                        if (cutsX && style.textOverflow !== 'ellipsis' && (box.left < outer.left - 1 || box.right > outer.right + 1)) {
+                            problems.push(`${name(e)}: cut at the side by ${[...parent.classList].find(c => c.startsWith('mud-')) || parent.tagName.toLowerCase()}`);
+                            break;
+                        }
+                    }
                     if (e.tagName === 'INPUT') {
                         const inner = e.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
                         if (inner + 0.5 < parseFloat(style.fontSize))
@@ -202,10 +228,11 @@ public sealed class DensityPage : IAsyncDisposable
     /// Scrolls the list to its far end sideways and then down, and checks that the sticky columns stay at the start
     /// side and the header row stays at the top.
     /// </summary>
-    public Task<string[]> StickyProblemsAsync() =>
+    /// <param name="stickyColumns">How many columns must be sticky (the selection and ID columns).</param>
+    public Task<string[]> StickyProblemsAsync(int stickyColumns) =>
         Page.EvaluateAsync<string[]>(
             """
-            async () => {
+            async stickyColumns => {
                 const box = document.querySelector('.mud-table-container');
                 const rightToLeft = getComputedStyle(box).direction === 'rtl';
                 const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -215,10 +242,13 @@ public sealed class DensityPage : IAsyncDisposable
 
                 box.scrollLeft = rightToLeft ? -box.scrollWidth : box.scrollWidth;
                 await frame();
+                if (Math.abs(box.scrollLeft) < 1)
+                    problems.push('the list did not scroll sideways, so sticky columns cannot be checked');
                 const area = box.getBoundingClientRect();
                 const row = document.querySelector('.mud-table-body tr.mud-table-row');
                 const sticky = [...row.children].filter(c => getComputedStyle(c).position === 'sticky');
-                if (sticky.length === 0) problems.push('no sticky column');
+                if (sticky.length !== stickyColumns)
+                    problems.push(`${sticky.length} sticky columns, not ${stickyColumns}`);
                 let edge = rightToLeft ? area.right : area.left;
                 for (const cell of sticky) {
                     const b = cell.getBoundingClientRect();
@@ -230,17 +260,43 @@ public sealed class DensityPage : IAsyncDisposable
 
                 box.scrollTop = box.scrollHeight;
                 await frame();
+                if (box.scrollTop < 1)
+                    problems.push('the list did not scroll down, so the header row cannot be checked');
                 // The header cells are sticky, not the header row element, so measure a cell.
                 const header = document.querySelector('.mud-table-head th').getBoundingClientRect();
                 if (Math.abs(header.top - box.getBoundingClientRect().top) > 1)
                     problems.push(`the header row is at ${Math.round(header.top)}, not at the top of the list`);
                 return problems;
             }
-            """);
+            """, stickyColumns);
 
-    /// <summary>How many px the page is wider than the window. Above 0, the whole page scrolls sideways.</summary>
+    /// <summary>
+    /// How many px of the page are outside the window at the side, where nobody can see them. The html element stays
+    /// left to right even in right to left (MudRTLProvider sets the direction on a div), so content that is too wide
+    /// in right to left goes off the left edge, which scrollWidth does not count. Content inside a box that scrolls
+    /// or hides overflow is that box's business, not the page's.
+    /// </summary>
     public Task<double> PageOverflowAsync() =>
-        Page.EvaluateAsync<double>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        Page.EvaluateAsync<double>(
+            """
+            () => {
+                const page = document.documentElement;
+                let overflow = Math.max(0, page.scrollWidth - page.clientWidth);
+                const inBox = e => {
+                    for (let parent = e.parentElement; parent && parent !== document.body; parent = parent.parentElement)
+                        if (getComputedStyle(parent).overflowX !== 'visible') return true;
+                    return false;
+                };
+                for (const e of document.body.querySelectorAll('*')) {
+                    if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+                    const box = e.getBoundingClientRect();
+                    if (box.width === 0 || box.height === 0) continue;
+                    if ((box.left < -1 || box.right > page.clientWidth + 1) && !inBox(e))
+                        overflow = Math.max(overflow, -box.left, box.right - page.clientWidth);
+                }
+                return Math.round(overflow);
+            }
+            """);
 
     /// <summary>The value of a CSS custom property on the html element, or "" when no rule sets it.</summary>
     public Task<string> TokenAsync(string name) =>

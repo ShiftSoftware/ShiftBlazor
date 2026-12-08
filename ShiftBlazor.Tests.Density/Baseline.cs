@@ -15,10 +15,14 @@ public static class Baseline
     public const double NavLink = 40;
     public const double Tab = 48;
 
-    // A row without chips is 36.8px and a row with tag chips 44.8px. The tallest row, 53px, is the Russian name
-    // "Анна Сергеевна Иванова": it wraps to two lines. Chips and wrapped text both make rows taller (C2.A1).
-    public const double TallestRow = 53.0;
+    // A row without chips is 36.8px and a row with tag chips 44.8px: chips make rows taller (C2.A1). A long name
+    // can wrap to two lines and make its row taller still, but whether it wraps depends on the fonts of the machine,
+    // so no test depends on that row.
+    public const double ChipRow = 44.8;
     public const double ShortestRow = 36.8;
+
+    // The selection column and the ID column stay at the start side when the list scrolls sideways.
+    public const int StickyColumns = 2;
 
     // The list has 50 rows a page, so it scrolls inside a box of 65% of the screen height. This many rows fit in it.
     public const int RowsInFold = 9;
