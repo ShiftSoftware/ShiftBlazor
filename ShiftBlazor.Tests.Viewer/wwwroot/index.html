@@ -20,7 +20,7 @@
         (function () {
             var levels = { comfortable: 0, balanced: 1, compact: 2 }; // the numbers of UiDensity
             var level = new URLSearchParams(location.search).get("density");
-            if (level in levels) {
+            if (Object.prototype.hasOwnProperty.call(levels, level)) {
                 var settings = JSON.parse(localStorage.getItem("ShiftSettings") || "{}") || {};
                 settings.Density = levels[level];
                 localStorage.setItem("ShiftSettings", JSON.stringify(settings));

@@ -107,6 +107,51 @@ public class SettingManagerDensityTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public async Task AMainJsThatLoadsLateStillGetsTheLevel()
+    {
+        // The apps load main.js after blazor.webassembly.js, so the first call can find no shiftSetDensity.
+        var missing = JSInterop.Setup<string?>("shiftSetDensity", _ => true);
+        missing.SetException(new JSException("shiftSetDensity is not defined"));
+
+        var settings = Create(UiDensity.Compact);
+        Assert.Equal(UiDensity.Comfortable, settings.EffectiveDensity);
+
+        // main.js arrives: the next try works.
+        JSInterop.Setup<string?>("shiftSetDensity", _ => true).SetResult("compact");
+
+        for (var wait = 0; wait < 30 && settings.EffectiveDensity != UiDensity.Compact; wait++)
+            await Task.Delay(100);
+
+        Assert.Equal(UiDensity.Compact, settings.EffectiveDensity);
+    }
+
+    [Fact]
+    public void AStoredNumberThatIsNotALevelCountsAsNoChoice()
+    {
+        StoredSettings("""{"Density":7}""");
+        PageShows("compact");
+
+        var settings = Create(UiDensity.Compact);
+
+        Assert.Equal(UiDensity.Compact, settings.GetDensity());
+        Assert.Equal("compact", LevelSentToThePage());
+    }
+
+    [Fact]
+    public void ARuntimeThatRefusesTheCallDoesNotStopTheApp()
+    {
+        // bUnit's default (strict) mode throws for a call nobody set up, as the tests of an app can.
+        JSInterop.Mode = JSRuntimeMode.Strict;
+        JSInterop.Setup<string>("localStorage.getItem", "ShiftSettings").SetResult("{}");
+        JSInterop.SetupVoid("localStorage.setItem", _ => true);
+        JSInterop.Setup<DeviceInfo>("getWindowDimensions").SetResult(new DeviceInfo());
+
+        var settings = Create(UiDensity.Compact);
+
+        Assert.Equal(UiDensity.Comfortable, settings.EffectiveDensity);
+    }
+
+    [Fact]
     public void SetDensityStoresTheChoiceAndNullGoesBackToTheAppLevel()
     {
         PageShows("compact");

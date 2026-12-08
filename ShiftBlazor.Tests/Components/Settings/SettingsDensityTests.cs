@@ -40,6 +40,9 @@ public class SettingsDensityTests : ShiftBlazorTestContext
 
         Assert.Equal(UiDensity.Compact, settings.GetDensity());
         Assert.Equal(UiDensity.Compact, DensitySelect(host).Instance.Value);
+        // Saved in the browser, not only in memory.
+        var saved = (string)JSInterop.Invocations["localStorage.setItem"].Last().Arguments[1]!;
+        Assert.Contains("\"Density\":2", saved);
     }
 
     [Fact]

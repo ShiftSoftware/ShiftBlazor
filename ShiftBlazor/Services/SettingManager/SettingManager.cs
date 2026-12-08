@@ -299,7 +299,8 @@ public class SettingManager
     /// <summary>The user's density level, or the app's level when the user has not picked one.</summary>
     public UiDensity GetDensity()
     {
-        return Settings.Density ?? Configuration.Density;
+        // A stored number that is not a level (from a newer version, or edited by hand) counts as no choice.
+        return Settings.Density is { } density && Enum.IsDefined(density) ? density : Configuration.Density;
     }
 
     /// <summary>
@@ -317,7 +318,7 @@ public class SettingManager
 
     // Puts the level on the html element through shiftSetDensity in main.js, which also applies the touch rule and
     // returns the level the page shows. On WebAssembly the call is synchronous, so the first render already has the
-    // level. Where it cannot be synchronous (Interactive Server, bUnit), the call starts and nobody waits for it.
+    // level. The level only changes the look, so no failure here may stop the app: every exception is caught.
     private void ApplyDensity()
     {
         var level = GetDensity();
@@ -328,30 +329,47 @@ public class SettingManager
             try
             {
                 EffectiveDensity = ParseDensity(inProcess.Invoke<string?>("shiftSetDensity", DensityName(level))) ?? level;
+                return;
+            }
+            catch (Exception)
+            {
+                // Most often main.js is not loaded yet: the apps' index.html loads it after blazor.webassembly.js.
+                // Try again below, without waiting.
+            }
+        }
+
+        if (JsRuntime == null)
+        {
+            EffectiveDensity = UiDensity.Comfortable;
+            return;
+        }
+
+        _ = ApplyDensityLaterAsync(JsRuntime, level);
+    }
+
+    // Nobody waits for this task, so it must not end with an exception. While main.js is missing, it tries again
+    // every 100 ms for 5 seconds; until then the page shows Comfortable. This is also the path where the runtime is
+    // not in-process (an Interactive Server circuit).
+    private async Task ApplyDensityLaterAsync(IJSRuntime jsRuntime, UiDensity level)
+    {
+        EffectiveDensity = UiDensity.Comfortable;
+
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            try
+            {
+                EffectiveDensity = ParseDensity(await jsRuntime.InvokeAsync<string?>("shiftSetDensity", DensityName(level))) ?? level;
+                return;
             }
             catch (JSException)
             {
-                // main.js is not loaded, so no level is on the page: it shows Comfortable.
-                EffectiveDensity = UiDensity.Comfortable;
+                await Task.Delay(100);
             }
-        }
-        else if (JsRuntime != null)
-        {
-            _ = ApplyDensityAsync(JsRuntime, level);
-        }
-    }
-
-    private async Task ApplyDensityAsync(IJSRuntime jsRuntime, UiDensity level)
-    {
-        // Nobody waits for this task, so it must not end with an exception: catch every way the call can fail.
-        try
-        {
-            EffectiveDensity = ParseDensity(await jsRuntime.InvokeAsync<string?>("shiftSetDensity", DensityName(level))) ?? level;
-        }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
-        {
-            // No page to set it on yet (prerendering), or main.js is not loaded: the page shows Comfortable.
-            EffectiveDensity = UiDensity.Comfortable;
+            catch (Exception)
+            {
+                // No page yet (prerendering), the circuit is gone, or a test runtime refuses the call: stay Comfortable.
+                return;
+            }
         }
     }
 
