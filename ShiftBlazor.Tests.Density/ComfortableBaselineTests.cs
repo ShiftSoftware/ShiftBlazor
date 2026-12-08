@@ -17,9 +17,12 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
     [InlineData(Selectors.NavLink, Baseline.NavLink)]
     public async Task ListPageSizes(string selector, double expected)
     {
-        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "comfortable", Selectors.ListReady);
+        foreach (var rightToLeft in new[] { false, true })
+        {
+            await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "comfortable", Selectors.ListReady, rightToLeft);
 
-        Assert.Equal(expected, await page.HeightAsync(selector), Tolerance);
+            Assert.Equal(expected, await page.HeightAsync(selector), Tolerance);
+        }
     }
 
     [Fact]
@@ -40,9 +43,12 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
     [InlineData("outlined-normal", Baseline.OutlinedNormal)]
     public async Task FieldHeights(string group, double expected)
     {
-        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, "comfortable", Selectors.FormReady);
+        foreach (var rightToLeft in new[] { false, true })
+        {
+            await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, "comfortable", Selectors.FormReady, rightToLeft);
 
-        Assert.Equal(expected, await page.HeightAsync(Selectors.Field(group)), Tolerance);
+            Assert.Equal(expected, await page.HeightAsync(Selectors.Field(group)), Tolerance);
+        }
     }
 
     [Fact]

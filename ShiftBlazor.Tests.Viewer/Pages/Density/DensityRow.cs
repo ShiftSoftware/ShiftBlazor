@@ -25,7 +25,7 @@ public class DensityRow : ShiftEntityListDTO
     {
         var tags = new[] { "VIP", "Fleet", "Follow-up", "Recall", "New customer" };
 
-        return new Faker<DensityRow>()
+        var rows = new Faker<DensityRow>()
             .UseSeed(7)
             .RuleFor(x => x.ID, f => f.Random.Replace("#####"))
             .RuleFor(x => x.Vin, f => f.Vehicle.Vin())
@@ -39,6 +39,13 @@ public class DensityRow : ShiftEntityListDTO
             .RuleFor(x => x.Warranty, f => f.Random.Bool())
             .RuleFor(x => x.Tags, f => f.PickRandom(tags, f.Random.Int(0, 4)).ToList())
             .Generate(count);
+
+        // Rows 2 to 4 have names in Arabic, Kurdish and Russian, so the page shows those scripts in both directions.
+        string[] names = ["علي حسن محمد", "ئاراس محەمەد کەریم", "Анна Сергеевна Иванова"];
+        for (var i = 0; i < names.Length && i + 1 < rows.Count; i++)
+            rows[i + 1].Customer = names[i];
+
+        return rows;
     }
 }
 
