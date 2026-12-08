@@ -300,7 +300,13 @@ public class SettingManager
     public UiDensity GetDensity()
     {
         // A stored number that is not a level (from a newer version, or edited by hand) counts as no choice.
-        return Settings.Density is { } density && Enum.IsDefined(density) ? density : Configuration.Density;
+        return GetUserDensity() ?? Configuration.Density;
+    }
+
+    /// <summary>The level the user picked, or null when the user follows the app's level.</summary>
+    public UiDensity? GetUserDensity()
+    {
+        return Settings.Density is { } density && Enum.IsDefined(density) ? density : null;
     }
 
     /// <summary>

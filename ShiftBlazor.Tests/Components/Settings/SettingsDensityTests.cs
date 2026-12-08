@@ -6,7 +6,10 @@ using ShiftSoftware.ShiftBlazor.Services;
 
 namespace ShiftSoftware.ShiftBlazor.Tests.Components.Settings;
 
-/// <summary>The Settings dialog has a density choice. It shows the current level and saves the user's pick.</summary>
+/// <summary>
+/// The Settings dialog has a density choice: "App default", which follows the app's level, or one level, which the
+/// user keeps even when the app's level changes later.
+/// </summary>
 public class SettingsDensityTests : ShiftBlazorTestContext
 {
     private async Task<IRenderedComponent<IncludeMudProviders>> ShowAsync()
@@ -17,17 +20,30 @@ public class SettingsDensityTests : ShiftBlazorTestContext
         return host;
     }
 
-    private static IRenderedComponent<MudSelect<UiDensity>> DensitySelect(IRenderedComponent<IncludeMudProviders> host) =>
-        host.FindComponent<MudSelect<UiDensity>>();
+    // The density select is the only string select whose value is "AppDefault" or a level name.
+    private static readonly string[] DensityValues = ["AppDefault", .. Enum.GetNames<UiDensity>()];
+
+    private static IRenderedComponent<MudSelect<string>> DensitySelect(IRenderedComponent<IncludeMudProviders> host) =>
+        host.FindComponents<MudSelect<string>>().Single(select => DensityValues.Contains(select.Instance.Value));
+
+    private string SavedSettings() => (string)JSInterop.Invocations["localStorage.setItem"].Last().Arguments[1]!;
 
     [Fact]
-    public async Task ShowsTheCurrentLevel()
+    public async Task WithoutAChoiceShowsAppDefault()
+    {
+        var host = await ShowAsync();
+
+        Assert.Equal("AppDefault", DensitySelect(host).Instance.Value);
+    }
+
+    [Fact]
+    public async Task ShowsTheUserChoice()
     {
         Services.GetRequiredService<SettingManager>().SetDensity(UiDensity.Balanced);
 
         var host = await ShowAsync();
 
-        Assert.Equal(UiDensity.Balanced, DensitySelect(host).Instance.Value);
+        Assert.Equal(nameof(UiDensity.Balanced), DensitySelect(host).Instance.Value);
     }
 
     [Fact]
@@ -36,21 +52,34 @@ public class SettingsDensityTests : ShiftBlazorTestContext
         var host = await ShowAsync();
         var settings = Services.GetRequiredService<SettingManager>();
 
-        await host.InvokeAsync(() => DensitySelect(host).Instance.ValueChanged.InvokeAsync(UiDensity.Compact));
+        await host.InvokeAsync(() => DensitySelect(host).Instance.ValueChanged.InvokeAsync(nameof(UiDensity.Compact)));
 
-        Assert.Equal(UiDensity.Compact, settings.GetDensity());
-        Assert.Equal(UiDensity.Compact, DensitySelect(host).Instance.Value);
-        // Saved in the browser, not only in memory.
-        var saved = (string)JSInterop.Invocations["localStorage.setItem"].Last().Arguments[1]!;
-        Assert.Contains("\"Density\":2", saved);
+        Assert.Equal(UiDensity.Compact, settings.GetUserDensity());
+        Assert.Contains("\"Density\":2", SavedSettings());
     }
 
     [Fact]
-    public async Task ExplainsTheTouchRule()
+    public async Task PickingAppDefaultRemovesTheChoice()
     {
+        var settings = Services.GetRequiredService<SettingManager>();
+        settings.SetDensity(UiDensity.Comfortable);
         var host = await ShowAsync();
 
-        // The note comes from the Blazor resource file (DensityTouchNote).
+        await host.InvokeAsync(() => DensitySelect(host).Instance.ValueChanged.InvokeAsync("AppDefault"));
+
+        // No choice is stored, so the user follows the app's level, also when the app changes it later.
+        Assert.Null(settings.GetUserDensity());
+        Assert.Contains("\"Density\":null", SavedSettings());
+    }
+
+    [Fact]
+    public async Task NamesTheAppLevelAndExplainsTheTouchRule()
+    {
+        var host = await ShowAsync();
+        await host.InvokeAsync(() => DensitySelect(host).Instance.OpenMenu());
+
+        // The texts come from the Blazor resource files (DensityAppDefault and DensityTouchNote).
+        Assert.Contains("App default (Comfortable)", host.Markup);
         Assert.Contains("Touch screens always use Comfortable.", host.Markup);
     }
 }

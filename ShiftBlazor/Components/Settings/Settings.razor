@@ -45,10 +45,12 @@
 
                     <MudItem xs="9">
                         @* The level changes when the page loads again (OK reloads it). *@
-                        <MudSelect Margin="Margin.Dense" T="UiDensity" Value="Density" ValueChanged="DensityChangedHandler" HelperText="@Loc["DensityTouchNote"]">
+                        @* "App default" follows the app's level, also when the app changes it later. A level keeps that level. *@
+                        <MudSelect Margin="Margin.Dense" T="string" Value="Density" ValueChanged="DensityChangedHandler" HelperText="@Loc["DensityTouchNote"]">
+                            <MudSelectItem Value="@AppDefaultDensity">@Loc["DensityAppDefault", Loc[$"Density{SettingManager.Configuration.Density}"]]</MudSelectItem>
                             @foreach (var density in Enum.GetValues<UiDensity>())
                             {
-                                <MudSelectItem Value="@density">@Loc[$"Density{density}"]</MudSelectItem>
+                                <MudSelectItem Value="@density.ToString()">@Loc[$"Density{density}"]</MudSelectItem>
                             }
                         </MudSelect>
                     </MudItem>
@@ -161,7 +163,9 @@
     private string DateFormat = default!;
     private string TimeFormat = default!;
     private LanguageInfo Language { get; set; } = default!;
-    private UiDensity Density { get; set; }
+    // The select's values: "AppDefault", or a UiDensity name.
+    private const string AppDefaultDensity = "AppDefault";
+    private string Density { get; set; } = AppDefaultDensity;
 
     private int[] PageSizes = new int[] { 5, 10, 50, 100, 250, 500 };
     private string FormBehavior { get; set; } = "";
@@ -177,13 +181,13 @@
         ModalWidth = SettingManager.GetModalWidth();
         FormCloseAction = SettingManager.GetFormOnSaveAction();
         Language = SettingManager.GetLanguage();
-        Density = SettingManager.GetDensity();
+        Density = SettingManager.GetUserDensity()?.ToString() ?? AppDefaultDensity;
     }
 
-    internal void DensityChangedHandler(UiDensity density)
+    internal void DensityChangedHandler(string density)
     {
         Density = density;
-        SettingManager.SetDensity(density);
+        SettingManager.SetDensity(Enum.TryParse<UiDensity>(density, out var level) ? level : null);
     }
 
     internal void PageSizeChangedHandler(int size)
