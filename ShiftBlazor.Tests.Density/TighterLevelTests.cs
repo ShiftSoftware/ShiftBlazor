@@ -54,15 +54,15 @@ public class TighterLevelTests(ViewerFixture viewer)
     }
 
     // The demo list scrolls inside a box of 65% of the screen height, less the find bar: 463px at 1366 x 768 with
-    // a 36px find bar. Under the header row, that box holds 14 rows of 29px in Compact, where Comfortable holds 9.
+    // a 36px find bar. Under the header row, that box holds 17 rows of 25px in Compact, where Comfortable holds 9.
     // The Balanced values are not final (C0.A3), so Balanced only has to show more rows than Comfortable. The plan's
     // 17 and 20 rows were measured on a list without its own scroll box, where the whole screen height counts.
     [Fact]
-    public async Task CompactShows14RowsInTheFold()
+    public async Task CompactShows17RowsInTheFold()
     {
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "compact", Selectors.ListReady);
 
-        Assert.Equal(14, await page.RowsInFoldAsync());
+        Assert.Equal(17, await page.RowsInFoldAsync());
     }
 
     [Fact]

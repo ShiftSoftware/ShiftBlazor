@@ -51,7 +51,7 @@ public class ShiftListDensityTests : ShiftBlazorTestContext
 
     [Theory]
     [InlineData(UiDensity.Balanced, 33f)]
-    [InlineData(UiDensity.Compact, 29f)]
+    [InlineData(UiDensity.Compact, 25f)]
     public void TighterLevelsUseTheRowHeightAndSmallIcons(UiDensity level, float row)
     {
         PageShows(level);

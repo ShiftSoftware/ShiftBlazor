@@ -21,7 +21,34 @@
 
 /* Balanced: a little tighter than Comfortable. */
 html[data-shift-density="balanced"] {
-    /* TODO(human): the Balanced values. */
+    /* The height of list toolbars, form headers and footers, and popup toolbars. */
+    --shift-density-bar: 44px;
+    /* The height of one list row. Virtualized lists use the same number for their row size. */
+    --shift-density-row: 33px;
+    /* The padding inside a table cell: top and bottom, then start and end. */
+    --shift-density-cell-block: 6px;
+    --shift-density-cell-inline: 12px;
+    /* The text size in tables, and in inputs. */
+    --shift-density-data-font: 0.875rem;
+    --shift-density-input-font: 0.875rem;
+    /* The height of an outlined input. */
+    --shift-density-control: 37px;
+    /* The space between fields in a form grid that does not set its own spacing. */
+    --shift-density-field-gap: 16px;
+    /* The padding around a form body: top and bottom, then start and end. */
+    --shift-density-form-pad-block: 16px;
+    --shift-density-form-pad-inline: 16px;
+    /* The padding around the page, inside the app shell. */
+    --shift-density-page-pad: 16px;
+    /* The height of the list pager, a tab, and a link in the navigation menu. */
+    --shift-density-pager: 40px;
+    --shift-density-tab: 40px;
+    --shift-density-nav-link: 32px;
+    /* The smallest size of anything a user clicks. */
+    --shift-density-target-min: 24px;
+    /* Existing variables that this level also changes. */
+    --shift-list-find-bar-height: 36px;
+    --mud-appbar-height: 48px;
 }
 
 /* Compact: the tightest level, and the default when an app upgrades. */
@@ -29,9 +56,9 @@ html[data-shift-density="compact"] {
     /* The height of list toolbars, form headers and footers, and popup toolbars. */
     --shift-density-bar: 40px;
     /* The height of one list row. Virtualized lists use the same number for their row size. */
-    --shift-density-row: 29px;
+    --shift-density-row: 25px;
     /* The padding inside a table cell: top and bottom, then start and end. */
-    --shift-density-cell-block: 4px;
+    --shift-density-cell-block: 2px;
     --shift-density-cell-inline: 10px;
     /* The text size in tables, and in inputs. */
     --shift-density-data-font: 0.8125rem;
@@ -148,6 +175,16 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-ce
     margin-block: calc((var(--shift-density-cell-content) - var(--shift-density-target-min)) / 2);
     font-size: var(--shift-density-data-font);
     line-height: 1;
+    vertical-align: top;
+}
+
+/* Links in rows, like the ID that opens a row: 24px tall to click, out of the row height. With 13px text a
+   plain link is only 15px tall, smaller than in Comfortable (17px). */
+html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-body .mud-table-cell a[href] {
+    display: inline-block;
+    min-height: var(--shift-density-target-min);
+    line-height: var(--shift-density-target-min);
+    margin-block: calc((var(--shift-density-cell-content) - var(--shift-density-target-min)) / 2);
     vertical-align: top;
 }
 

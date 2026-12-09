@@ -222,7 +222,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     internal static float? DensityRowHeight(UiDensity density) => density switch
     {
         UiDensity.Balanced => 33f,
-        UiDensity.Compact => 29f,
+        UiDensity.Compact => 25f,
         _ => null,
     };
 
