@@ -205,7 +205,7 @@
                 @HeaderTemplate
 
                 <MudOverlay Visible="IsGridEditorOpen" LockScroll="false" OnClick="@CloseGridEditor" />
-                <MudPopover Open="IsGridEditorOpen" Fixed AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Paper Elevation="8" Class="pa-4 shift-column-editor">
+                <MudPopover Open="IsGridEditorOpen" Fixed AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Paper Elevation="8" Class="@GridEditorClass" Style="@GridEditorStyle">
                     <MudPaper>
                         @if (DataGrid != null)
                         {

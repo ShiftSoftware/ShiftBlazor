@@ -525,7 +525,17 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     private bool IsGridEditorOpen = false;
     private bool IsDeleteColumnHidden = true;
     private DotNetObjectReference<ShiftList<T>>? dotNetRef;
-    private string GridEditorHeight => string.IsNullOrWhiteSpace(Height) ? "350px" : $"calc({Height} - 50px)";
+    // The column editor. When the list's scroll box has a fixed height (EffectiveHeight: the Height parameter, or
+    // 65vh with virtual scrolling), the editor is at most as tall as that box, which starts where the editor starts.
+    // The column list inside it takes the space the header rows and the buttons leave (shift-column-editor-fit in
+    // main.css). The editor is never lower than GridEditorMinHeight, so the column list keeps about three rows even
+    // in a very low list. A Height in % is left out: the editor is a fixed popover outside the list, where % would be
+    // measured against the screen, not against the list's parent. Otherwise the column list is at most 350px.
+    internal const string GridEditorMinHeight = "260px";
+    private bool GridEditorFits => !string.IsNullOrWhiteSpace(EffectiveHeight) && !(Height?.Contains('%') ?? false);
+    internal string GridEditorClass => GridEditorFits ? "pa-4 shift-column-editor shift-column-editor-fit" : "pa-4 shift-column-editor";
+    internal string? GridEditorStyle => GridEditorFits ? $"max-height: max({EffectiveHeight}, {GridEditorMinHeight});" : null;
+    internal string GridEditorHeight => GridEditorFits ? "none" : "350px";
     public Dictionary<Guid, FilterModelBase> Filters { get; set; } = [];
     private Debouncer Debouncer { get; set; } = new Debouncer();
     private bool IsFilterPanelOpen { get; set; }

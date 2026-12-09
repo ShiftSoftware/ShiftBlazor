@@ -333,6 +333,27 @@ public sealed class DensityPage : IAsyncDisposable
             }
             """, new[] { selector, container });
 
+    /// <summary>
+    /// How far the open column editor reaches below the list's scroll box, and below the screen, in pixels. Zero
+    /// or less means it ends inside. The lowest of the editor's box and its Reset and Close buttons counts: content
+    /// that does not fit spills out of the box, and the box alone would still end inside.
+    /// </summary>
+    public async Task<(double BelowList, double BelowScreen, double ColumnList, bool ColumnListScrolls)> ColumnEditorOverhangAsync()
+    {
+        var overhang = await Page.EvaluateAsync<double[]>(
+            """
+            () => {
+                const editor = document.querySelector('.mud-popover-open.shift-column-editor');
+                const buttons = editor.querySelector('.mud-button-group-root');
+                const bottom = Math.max(editor.getBoundingClientRect().bottom, buttons.getBoundingClientRect().bottom);
+                const list = document.querySelector('.mud-table-container').getBoundingClientRect();
+                const columns = editor.querySelector('.mud-drop-zone');
+                return [bottom - list.bottom, bottom - innerHeight, columns.clientHeight, columns.scrollHeight > columns.clientHeight ? 1 : 0];
+            }
+            """);
+        return (overhang[0], overhang[1], overhang[2], overhang[3] == 1);
+    }
+
     /// <summary>Clicks the list toolbar's "Edit Columns" button and waits for the editor's column rows.</summary>
     public async Task OpenColumnEditorAsync()
     {

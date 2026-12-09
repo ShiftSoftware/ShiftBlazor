@@ -8,7 +8,10 @@
 
    /density/list/buttons shows the same list with the View and Print buttons in every row. They are not on the
    main list, because they make Comfortable rows taller (44px instead of 37px), and the Comfortable sizes of the
-   main list are the recorded baseline. *@
+   main list are the recorded baseline.
+
+   /density/list/height gives the list a fixed height (the screen height less 200px), as many apps do. The column editor must
+   then stay inside the list. *@
 
 <PageTitle>Density: list</PageTitle>
 
@@ -21,6 +24,7 @@
            EnablePrintColumn="WithButtons"
            DisableActionColumn="!WithButtons"
            PageSize="50"
+           Height="@(Variant == "height" ? "calc(100vh - 200px)" : string.Empty)"
            ComponentType="typeof(DensityRowView)">
 
     <PropertyColumn Property="x => x.Vin" Title="VIN" />
@@ -45,7 +49,7 @@
 
 
 @code {
-    /// <summary>"buttons" for the list with the View and Print buttons.</summary>
+    /// <summary>"buttons" for the list with the View and Print buttons, "height" for the list with a fixed height.</summary>
     [Parameter]
     public string? Variant { get; set; }
 

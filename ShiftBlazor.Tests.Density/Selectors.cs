@@ -6,6 +6,8 @@ public static class Selectors
     public const string ListPage = "density/list";
     /// <summary>The same list with the View and Print buttons in every row. Not in the Comfortable baseline.</summary>
     public const string ListWithButtonsPage = "density/list/buttons";
+    /// <summary>The same list with a fixed height: the screen height less 200px. Not in the Comfortable baseline.</summary>
+    public const string ListWithHeightPage = "density/list/height";
     public const string FormPage = "density/form";
     public const string SurfacesPage = "density/surfaces";
     public const string ShellPage = "density/shell";

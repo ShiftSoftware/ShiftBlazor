@@ -32,6 +32,28 @@ public class LayoutTests(ViewerFixture viewer)
         }
     }
 
+    // A list with a fixed height, and the main demo list, which scrolls inside a box of 65vh less the find bar
+    // because it shows 50 rows a page. The column editor starts where the list's scroll box starts, so it must end
+    // inside that box. In Comfortable, the 13 columns do not fit there: the column list must then scroll, and still
+    // show a few rows. Measured 9 Dec at 1366 x 768: 292px on the height page, 256px on the main list.
+    [Theory]
+    [MemberData(nameof(LevelsAndDirections))]
+    public async Task ColumnEditorStaysInsideTheList(string level, bool rightToLeft)
+    {
+        foreach (var path in new[] { Selectors.ListWithHeightPage, Selectors.ListPage })
+        {
+            await using var page = await DensityPage.OpenAsync(viewer, path, level, Selectors.ListReady, rightToLeft);
+            await page.OpenColumnEditorAsync();
+            var (belowList, belowScreen, columnList, columnListScrolls) = await page.ColumnEditorOverhangAsync();
+
+            Assert.True(belowList <= 0.5, $"On {path}, the column editor ends {belowList}px below the list.");
+            Assert.True(belowScreen <= 0.5, $"On {path}, the column editor ends {belowScreen}px below the screen.");
+            Assert.True(columnList >= 100, $"On {path}, the column list is only {columnList}px tall.");
+            if (level == "comfortable")
+                Assert.True(columnListScrolls, $"On {path}, the column list does not scroll, so the test did not need the limit.");
+        }
+    }
+
     [Theory]
     [MemberData(nameof(LevelsAndDirections))]
     public async Task FieldLabelsSitAtTheStartAboveTheValue(string level, bool rightToLeft)

@@ -261,6 +261,54 @@ public class ShiftListFindTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public void ShouldKeepTheColumnEditorInsideAListWithAFixedHeight()
+    {
+        MockUsers(SampleUsers());
+        var cut = Render<ShiftListTestFindScope>(parameters => parameters
+            .Add(p => p.Height, "500px")
+        );
+
+        cut.WaitForAssertion(() => Assert.Equal(3, RowCount(cut)));
+
+        // The editor is at most as tall as the list's scroll box, but never lower than its minimum; the column list
+        // takes what is left.
+        Assert.Equal("max-height: max(calc(500px - var(--shift-list-find-bar-height)), 260px);", ListOf(cut).GridEditorStyle);
+        Assert.Contains("shift-column-editor-fit", ListOf(cut).GridEditorClass);
+        Assert.Equal("none", ListOf(cut).GridEditorHeight);
+    }
+
+    [Fact]
+    public void ShouldNotFitTheColumnEditorToAHeightInPercent()
+    {
+        MockUsers(SampleUsers());
+        var cut = Render<ShiftListTestFindScope>(parameters => parameters
+            .Add(p => p.Height, "100%")
+        );
+
+        cut.WaitForAssertion(() => Assert.Equal(3, RowCount(cut)));
+
+        // The editor is a fixed popover outside the list: there, 100% would be the screen height, not the list's.
+        Assert.Null(ListOf(cut).GridEditorStyle);
+        Assert.DoesNotContain("shift-column-editor-fit", ListOf(cut).GridEditorClass);
+        Assert.Equal("350px", ListOf(cut).GridEditorHeight);
+    }
+
+    [Fact]
+    public void ShouldGiveTheColumnEditor350pxWithoutAFixedHeight()
+    {
+        MockUsers(SampleUsers());
+        var cut = Render<ShiftListTestFindScope>();
+
+        cut.WaitForAssertion(() => Assert.Equal(3, RowCount(cut)));
+
+        // The list grows with its rows, so there is no height to fit into.
+        Assert.True(string.IsNullOrEmpty(ListOf(cut).EffectiveHeight));
+        Assert.Null(ListOf(cut).GridEditorStyle);
+        Assert.DoesNotContain("shift-column-editor-fit", ListOf(cut).GridEditorClass);
+        Assert.Equal("350px", ListOf(cut).GridEditorHeight);
+    }
+
+    [Fact]
     public void ShouldPointAtTheFilterPanelOnlyWhenThereIsOne()
     {
         MockUsers(SampleUsers(), serverTotal: 1057);

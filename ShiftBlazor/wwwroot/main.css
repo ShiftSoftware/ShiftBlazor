@@ -1096,3 +1096,27 @@ tr:has(> td .attention-row--info) > td {
     max-height: 60vh;
     overflow-y: auto;
 }
+
+/* The column editor of ShiftList (the "Edit Columns" button) when the list's scroll box has a fixed height: a
+   Height, or 65vh with virtual scrolling. ShiftList sets the editor's max-height to the height of that box. Each box
+   between the editor and the column list is a flex column with min-height: 0, so the limit reaches the column list:
+   it takes the space the header rows and the buttons leave, and scrolls. The header rows and the buttons never
+   shrink, so a long column name that wraps keeps its full height. */
+.mud-popover.shift-column-editor-fit,
+.mud-popover.shift-column-editor-fit > .mud-paper,
+.mud-popover.shift-column-editor-fit .mud-drop-container,
+.mud-popover.shift-column-editor-fit .mud-drop-container > .flex-column {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    min-height: 0;
+}
+
+.mud-popover.shift-column-editor-fit .mud-drop-container > .flex-column > * {
+    flex-shrink: 0;
+}
+
+.mud-popover.shift-column-editor-fit .mud-drop-container > .flex-column > .mud-drop-zone {
+    flex: 1 1 auto;
+    min-height: 0;
+}
