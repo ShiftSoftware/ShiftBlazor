@@ -25,6 +25,15 @@ public static class Selectors
     public const string Tab = ".mud-tab";
     public const string RowButton = ".mud-table-body .mud-table-cell .mud-button-root.mud-button";
 
+    /// <summary>The list toolbar's button that opens the column editor.</summary>
+    public const string ColumnEditorButton = ".shift-toolbar-header button[aria-label='Edit Columns']";
+    /// <summary>The rows of the open column editor: its header row, the selection row and one row for each column.</summary>
+    public const string ColumnEditorRow = ".mud-popover-open.shift-column-editor .d-flex.flex-row";
+    /// <summary>The column rows only, inside the editor's drop zone. They render after the header row.</summary>
+    public const string ColumnEditorColumnRow = ".mud-popover-open.shift-column-editor .mud-drop-item .d-flex.flex-row";
+    /// <summary>The switches of the open column editor. The whole label is the area a click toggles.</summary>
+    public const string ColumnEditorSwitch = ".mud-popover-open.shift-column-editor .mud-switch";
+
     /// <summary>The 14-field sample form at the top of the form page.</summary>
     public const string SampleForm = "[data-density-group='sample-form']";
 

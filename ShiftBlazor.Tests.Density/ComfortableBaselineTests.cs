@@ -60,6 +60,25 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
     }
 
     [Fact]
+    public async Task ColumnEditorRows()
+    {
+        foreach (var rightToLeft in new[] { false, true })
+        {
+            await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "comfortable", Selectors.ListReady, rightToLeft);
+            await page.OpenColumnEditorAsync();
+            var rows = await page.HeightsAsync(Selectors.ColumnEditorRow);
+            var switches = await page.HeightsAsync(Selectors.ColumnEditorSwitch);
+
+            // The header row, the selection row and at least one column row.
+            Assert.True(rows.Length >= 3, $"The column editor has {rows.Length} rows.");
+            Assert.Equal(Baseline.ColumnEditorHeaderRow, rows[0], Tolerance);
+            Assert.All(rows.Skip(1), row => Assert.Equal(Baseline.ColumnEditorRow, row, Tolerance));
+            Assert.NotEmpty(switches);
+            Assert.All(switches, height => Assert.Equal(Baseline.ColumnEditorSwitch, height, Tolerance));
+        }
+    }
+
+    [Fact]
     public async Task TabHeight()
     {
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.SurfacesPage, "comfortable", Selectors.SurfacesReady);

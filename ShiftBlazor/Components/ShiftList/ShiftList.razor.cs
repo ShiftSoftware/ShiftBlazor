@@ -507,6 +507,8 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     // starts, when main.js loads late. Balanced and Compact use small icons, with or without Dense (plan rule 3).
     // Comfortable keeps its sizes.
     internal Size IconSize => Density != UiDensity.Comfortable ? Size.Small : Dense ? Size.Medium : Size.Large;
+    // The column editor's switches: the small switch (24px) fits a Balanced or Compact row and is still 24px to click.
+    internal Size SwitchSize => Density != UiDensity.Comfortable ? Size.Small : Size.Medium;
     internal DataServiceQuery<T> QueryBuilder { get; set; } = default!;
     internal bool RenderAddButton = false;
     internal int SelectedPageSize;

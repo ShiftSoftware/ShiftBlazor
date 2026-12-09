@@ -13,6 +13,7 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Density;
 public class TighterLevelTests(ViewerFixture viewer)
 {
     private const double Tolerance = 0.5;
+    private const double Minimum = 24;
 
     [Theory]
     [InlineData("balanced")]
@@ -71,6 +72,32 @@ public class TighterLevelTests(ViewerFixture viewer)
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "balanced", Selectors.ListReady);
 
         Assert.True(await page.RowsInFoldAsync() > Baseline.RowsInFold);
+    }
+
+    // The column editor is a popover outside the list (plan step C2.B1). Every row of it is one row token tall.
+    // Its switches stay 24px or more to click and stay inside their rows: a switch that reaches into the next row
+    // can take that row's clicks, and one below the last row makes the column list scroll.
+    [Theory]
+    [InlineData("balanced", false)]
+    [InlineData("compact", false)]
+    [InlineData("balanced", true)]
+    [InlineData("compact", true)]
+    public async Task ColumnEditorRowsAreTheRowToken(string level, bool rightToLeft)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady, rightToLeft);
+        var row = await page.TokenPixelsAsync(Tokens.Row);
+        await page.OpenColumnEditorAsync();
+        var rows = await page.HeightsAsync(Selectors.ColumnEditorRow);
+        var switches = await page.HeightsAsync(Selectors.ColumnEditorSwitch);
+        var outside = await page.OutsideContainerAsync(Selectors.ColumnEditorSwitch, ".d-flex.flex-row");
+
+        // The header row, the selection row and at least one column row.
+        Assert.True(rows.Length >= 3, $"The column editor has {rows.Length} rows.");
+        Assert.True(row < Baseline.ColumnEditorRow, $"The row token is {row}px, not smaller than the editor's column rows in Comfortable.");
+        Assert.All(rows, height => Assert.Equal(row, height, Tolerance));
+        Assert.NotEmpty(switches);
+        Assert.All(switches, height => Assert.True(height >= Minimum - Tolerance, $"A switch is {height}px tall, less than {Minimum}px to click."));
+        Assert.True(outside.Length == 0, $"Switches reach outside their rows: {string.Join(", ", outside)}");
     }
 
     [Theory]

@@ -304,6 +304,42 @@ public sealed class DensityPage : IAsyncDisposable
             }
             """);
 
+    /// <summary>The heights in pixels of all visible elements that match the selector.</summary>
+    public Task<double[]> HeightsAsync(string selector) =>
+        Page.EvaluateAsync<double[]>(
+            "selector => [...document.querySelectorAll(selector)].map(e => e.getBoundingClientRect().height).filter(h => h > 0)",
+            selector);
+
+    /// <summary>
+    /// Elements that match <paramref name="selector"/> and reach outside the closest ancestor that matches
+    /// <paramref name="container"/>, described as "text: top/bottom by Npx". An element that reaches into the next
+    /// row can take that row's clicks, and one that reaches below the last row makes a scroll box scroll.
+    /// </summary>
+    public Task<string[]> OutsideContainerAsync(string selector, string container) =>
+        Page.EvaluateAsync<string[]>(
+            """
+            ([selector, container]) => {
+                const problems = [];
+                for (const e of document.querySelectorAll(selector)) {
+                    const box = e.getBoundingClientRect();
+                    if (box.height === 0) continue;
+                    const owner = e.parentElement.closest(container);
+                    const row = owner.getBoundingClientRect();
+                    const name = owner.textContent.trim().slice(0, 30);
+                    if (box.top < row.top - 0.5) problems.push(`${name}: top by ${(row.top - box.top).toFixed(1)}px`);
+                    if (box.bottom > row.bottom + 0.5) problems.push(`${name}: bottom by ${(box.bottom - row.bottom).toFixed(1)}px`);
+                }
+                return problems;
+            }
+            """, new[] { selector, container });
+
+    /// <summary>Clicks the list toolbar's "Edit Columns" button and waits for the editor's column rows.</summary>
+    public async Task OpenColumnEditorAsync()
+    {
+        await Page.ClickAsync(Selectors.ColumnEditorButton);
+        await Page.WaitForSelectorAsync(Selectors.ColumnEditorColumnRow, new() { Timeout = 10_000 });
+    }
+
     /// <summary>The level on the html element (data-shift-density), or null when none is there (Comfortable).</summary>
     public Task<string?> LevelOnPageAsync() =>
         Page.EvaluateAsync<string?>("() => document.documentElement.getAttribute('data-shift-density')");

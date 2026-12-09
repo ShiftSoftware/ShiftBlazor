@@ -224,3 +224,26 @@ html[data-shift-density] [id^="Grid-"] > header > .mud-toolbar.shift-toolbar-hea
     height: var(--shift-density-bar);
     min-height: var(--shift-density-bar);
 }
+
+/* The column editor (the list toolbar's "Edit Columns" button, plan step C2.B1). It is a popover, which MudBlazor
+   draws outside the list, so the list rules above do not reach it; ShiftList gives it the shift-column-editor
+   class. Its header row, the selection row and one row for each column are as tall as a list row (the line
+   under each row included), with the list's text size. It is a minimum: a long column name that wraps
+   makes its row taller instead of running into the next row.
+
+   Each row has two MudSwitches. ShiftList makes them small in Balanced and Compact (ShiftList.SwitchSize): 24px
+   tall, so they fit inside the row and are still 24px to click. Negative margins would not work here: the medium
+   switch (38px) would reach into the next row, where a click could hit the wrong switch, and below the last row,
+   where the column list would always scroll. The drag icon is a small icon button: with 2px padding it is 24px. */
+html[data-shift-density] .mud-popover.shift-column-editor .d-flex.flex-row {
+    min-height: var(--shift-density-row);
+}
+
+html[data-shift-density] .mud-popover.shift-column-editor .d-flex.flex-row > .mud-typography {
+    font-size: var(--shift-density-data-font);
+    line-height: 1.5;
+}
+
+html[data-shift-density] .mud-popover.shift-column-editor .d-flex.flex-row .drag-icon-options {
+    padding: 2px;
+}

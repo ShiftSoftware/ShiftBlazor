@@ -27,6 +27,12 @@ public static class Baseline
     // The list has 50 rows a page, so it scrolls inside a box of 65% of the screen height. This many rows fit in it.
     public const int RowsInFold = 9;
 
+    // The column editor (measured 9 Dec 2026, before its density rules): the header row is 33px, and the selection row
+    // and the column rows are 39px, because each holds two MudSwitches of 38px. Each switch is 38px to click.
+    public const double ColumnEditorHeaderRow = 33;
+    public const double ColumnEditorRow = 39;
+    public const double ColumnEditorSwitch = 38;
+
     public const double TextField = 48;     // Text variant, margin None
     public const double FilledField = 56;   // Filled, margin None
     public const double OutlinedField = 56; // Outlined, margin None
