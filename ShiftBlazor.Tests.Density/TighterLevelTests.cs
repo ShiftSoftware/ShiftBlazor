@@ -13,6 +13,7 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Density;
 public class TighterLevelTests(ViewerFixture viewer)
 {
     private const double Tolerance = 0.5;
+    private const double RowTolerance = 0.01;
     private const double Minimum = 24;
 
     [Theory]
@@ -38,20 +39,80 @@ public class TighterLevelTests(ViewerFixture viewer)
     [InlineData("compact", Selectors.ListPage)]
     [InlineData("balanced", Selectors.ListWithButtonsPage)]
     [InlineData("compact", Selectors.ListWithButtonsPage)]
+    [InlineData("balanced", Selectors.ListWithContentPage)]
+    [InlineData("compact", Selectors.ListWithContentPage)]
     public async Task EveryRowIsTheRowToken(string level, string path)
     {
         await using var page = await DensityPage.OpenAsync(viewer, path, level, Selectors.ListReady);
         var row = await page.TokenPixelsAsync(Tokens.Row);
 
-        // The buttons page must really have its buttons, or this test would check plain rows twice.
+        // Each variant page must really have its content, or this test would check plain rows twice.
         if (path == Selectors.ListWithButtonsPage)
             Assert.True(await page.Page.Locator(Selectors.RowButton).CountAsync() > 0, "The list has no View or Print buttons.");
+        if (path == Selectors.ListWithContentPage)
+        {
+            Assert.True(await page.Page.Locator(Selectors.RowBodyText).CountAsync() > 0, "The list has no body2 text in its rows.");
+            Assert.True(await page.Page.Locator(Selectors.RowSpinner).CountAsync() > 0, "The list has no spinner in its rows.");
+        }
 
-        // Rows with chips must not grow: every row has the same height, so virtual scrolling can count rows.
+        // Rows with chips, buttons or body text must not grow: every row has the same height, so virtual scrolling
+        // can count rows. Exactly, not within half a pixel: body2 text once made rows 25.02px, and over 500 rows
+        // that is 10px.
         Assert.True(row < Baseline.ShortestRow, $"The row token is {row}px, not smaller than Comfortable.");
-        Assert.Equal(row, await page.TallestRowAsync(), Tolerance);
-        Assert.Equal(row, await page.ShortestRowAsync(), Tolerance);
-        Assert.Equal(row, await page.HeightAsync(Selectors.HeaderRow), Tolerance);
+        Assert.Equal(row, await page.TallestRowAsync(), RowTolerance);
+        Assert.Equal(row, await page.ShortestRowAsync(), RowTolerance);
+        Assert.Equal(row, await page.HeightAsync(Selectors.HeaderRow), RowTolerance);
+    }
+
+    // Selecting rows and finding text change what the rows show (checked boxes, fewer rows, a match count in the find
+    // bar), but no row, no header and no bar may change its height. The checkboxes stay inside their rows.
+    [Theory]
+    [InlineData("balanced")]
+    [InlineData("compact")]
+    public async Task SelectionAndFindKeepEveryHeight(string level)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady);
+        var row = await page.TokenPixelsAsync(Tokens.Row);
+
+        await page.Page.Locator(".mud-table-head .mud-checkbox").First.ClickAsync();
+        await page.Page.Locator(".mud-table-body tr.mud-table-row .mud-checkbox input:checked").First.WaitForAsync(new() { State = Microsoft.Playwright.WaitForSelectorState.Attached });
+        await page.Page.Locator(".shift-list-find input").FillAsync("Basra");
+        await page.Page.Locator(".shift-list-find-count").WaitForAsync();
+
+        Assert.Equal(row, await page.TallestRowAsync(), RowTolerance);
+        Assert.Equal(row, await page.ShortestRowAsync(), RowTolerance);
+        Assert.Equal(row, await page.HeightAsync(Selectors.HeaderRow), RowTolerance);
+        Assert.Equal(await page.TokenPixelsAsync(Tokens.FindBar), await page.HeightAsync(Selectors.FindBar), Tolerance);
+        Assert.Equal(await page.TokenPixelsAsync(Tokens.Bar), await page.HeightAsync(Selectors.ListToolbar), Tolerance);
+
+        var outside = await page.Page.EvaluateAsync<double>(
+            """
+            () => Math.max(0, ...[...document.querySelectorAll('.mud-table-body tr.mud-table-row .mud-checkbox .mud-icon-button')]
+                .map(b => { const c = b.getBoundingClientRect(), r = b.closest('tr').getBoundingClientRect();
+                            return Math.max(r.top - c.top, c.bottom - r.bottom); }))
+            """);
+        Assert.True(outside <= Tolerance, $"A checkbox reaches {outside}px outside its row.");
+    }
+
+    // Body text (MudText body2) in a row has the same size as the other text in the row.
+    [Theory]
+    [InlineData("balanced")]
+    [InlineData("compact")]
+    public async Task BodyTextInRowsIsTheCellTextSize(string level)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListWithContentPage, level, Selectors.ListReady);
+
+        var sizes = await page.Page.EvaluateAsync<double[]>(
+            """
+            selector => {
+                const text = document.querySelector(selector);
+                const size = e => parseFloat(getComputedStyle(e).fontSize);
+                return [size(text), size(text.closest('.mud-table-cell'))];
+            }
+            """, Selectors.RowBodyText);
+
+        Assert.Equal(await page.TokenPixelsAsync(Tokens.DataFont), sizes[1], Tolerance);
+        Assert.Equal(sizes[1], sizes[0], Tolerance);
     }
 
     // The demo list scrolls inside a box of 65% of the screen height, less the find bar: 463px at 1366 x 768 with

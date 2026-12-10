@@ -188,6 +188,15 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-bo
     vertical-align: top;
 }
 
+/* Body text in rows (MudText with Typo.body1 or Typo.body2): the cell's text size and line height. MudBlazor gives
+   body2 a line height of 1.43, which is 20.02px: a row became 25.02px instead of 25px, and virtual scrolling
+   counts rows by the token. In Compact, body2 text was also 14px next to 13px cell text. Other typos (h6,
+   caption) keep the size the app chose. */
+html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-body .mud-table-cell :is(.mud-typography-body1, .mud-typography-body2) {
+    font-size: inherit;
+    line-height: inherit;
+}
+
 /* With a filter row under the header (FilterMode.ColumnFilterRow), the filter row sticks one header row lower.
    MudBlazor has fixed values for the old row heights (39 and 59px). */
 html[data-shift-density] .mud-table-sticky-header .mud-table-root .mud-table-head .filter-header-cell {

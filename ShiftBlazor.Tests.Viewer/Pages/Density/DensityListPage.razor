@@ -11,7 +11,10 @@
    main list are the recorded baseline.
 
    /density/list/height gives the list a fixed height (the screen height less 200px), as many apps do. The column editor must
-   then stay inside the list. *@
+   then stay inside the list.
+
+   /density/list/content adds a "State" column with the content that apps put in cells: a small icon with a title,
+   a line of body2 text, and a small button that shows a spinner while it saves (every third row). *@
 
 <PageTitle>Density: list</PageTitle>
 
@@ -45,11 +48,30 @@
             </ShiftChipDisplay>
         </CellTemplate>
     </TemplateColumn>
+    @if (Variant == "content")
+    {
+        <TemplateColumn T="DensityRow" Title="State" Sortable="false" Filterable="false">
+            <CellTemplate Context="cell">
+                <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
+                    <MudIcon Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle" Title="Official" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">@cell.Item.Branch</MudText>
+                    <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Success" Size="Size.Small" Class="py-0 px-2 whitespace-nowrap">
+                        @if (cell.Item.Mileage % 3 == 0)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" />
+                        }
+                        Visited
+                    </MudButton>
+                </MudStack>
+            </CellTemplate>
+        </TemplateColumn>
+    }
 </ShiftList>
 
 
 @code {
-    /// <summary>"buttons" for the list with the View and Print buttons, "height" for the list with a fixed height.</summary>
+    /// <summary>"buttons" for the list with the View and Print buttons, "height" for the list with a fixed height,
+    /// "content" for the list with an icon, body2 text and a button with a spinner in each row.</summary>
     [Parameter]
     public string? Variant { get; set; }
 
