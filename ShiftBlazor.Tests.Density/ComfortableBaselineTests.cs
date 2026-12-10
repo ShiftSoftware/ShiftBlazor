@@ -35,6 +35,19 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
         Assert.Equal(Baseline.RowsInFold, await page.RowsInFoldAsync());
     }
 
+    [Fact]
+    public async Task ExportSpinner()
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "comfortable", Selectors.ListReady);
+        await page.StartEndlessExportAsync();
+
+        // offsetWidth and offsetHeight, not getBoundingClientRect: the spinner turns, and the box of a turned square is larger.
+        Assert.Equal(Baseline.ExportSpinner, await page.Page.Locator(Selectors.ExportSpinner).EvaluateAsync<double>("e => e.offsetHeight"), Tolerance);
+        Assert.Equal(Baseline.ExportSpinner, await page.Page.Locator(Selectors.ExportSpinner).EvaluateAsync<double>("e => e.offsetWidth"), Tolerance);
+        Assert.True(await page.Page.Locator(Selectors.ExportSpinner).EvaluateAsync<bool>("e => e.classList.contains('pa-2')"),
+            "The Comfortable export spinner lost its pa-2 class.");
+    }
+
     [Theory]
     [InlineData("text-none", Baseline.TextField)]
     [InlineData("filled-none", Baseline.FilledField)]

@@ -33,6 +33,10 @@ public static class Selectors
     public const string RowBody1Text = ".mud-table-body .mud-table-cell .mud-typography-body1";
     public const string RowSpinner = ".mud-table-body .mud-table-cell .mud-progress-circular";
 
+    /// <summary>The list toolbar's export button, and the spinner that replaces it while a file is made.</summary>
+    public const string ExportButton = ".shift-toolbar-header button[aria-label='Export as CSV']";
+    public const string ExportSpinner = ".shift-toolbar-header .mud-progress-circular";
+
     /// <summary>The list toolbar's button that opens the column editor.</summary>
     public const string ColumnEditorButton = ".shift-toolbar-header button[aria-label='Edit Columns']";
     /// <summary>The rows of the open column editor: its header row, the selection row and one row for each column.</summary>

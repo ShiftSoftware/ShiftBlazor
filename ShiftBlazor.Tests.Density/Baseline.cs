@@ -33,6 +33,11 @@ public static class Baseline
     public const double ColumnEditorRow = 39;
     public const double ColumnEditorSwitch = 38;
 
+    // The spinner that replaces the list's export button while a file is made (measured 10 Dec 2026, before its
+    // density rule): MudBlazor's medium spinner, 40px, with the "pa-2" class. The button is 48px, so the buttons
+    // beside it move 8px while a file is made. That is how Comfortable has always looked, so it stays.
+    public const double ExportSpinner = 40;
+
     public const double TextField = 48;     // Text variant, margin None
     public const double FilledField = 56;   // Filled, margin None
     public const double OutlinedField = 56; // Outlined, margin None

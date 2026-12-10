@@ -68,11 +68,13 @@ public class TighterLevelTests(ViewerFixture viewer)
     // Selecting rows and finding text change what the rows show (checked boxes, fewer rows, a match count in the find
     // bar), but no row, no header and no bar may change its height. The checkboxes stay inside their rows.
     [Theory]
-    [InlineData("balanced")]
-    [InlineData("compact")]
-    public async Task SelectionAndFindKeepEveryHeight(string level)
+    [InlineData("balanced", false)]
+    [InlineData("compact", false)]
+    [InlineData("balanced", true)]
+    [InlineData("compact", true)]
+    public async Task SelectionAndFindKeepEveryHeight(string level, bool rightToLeft)
     {
-        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady);
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady, rightToLeft);
         var row = await page.TokenPixelsAsync(Tokens.Row);
 
         await page.Page.Locator(".mud-table-head .mud-checkbox").First.ClickAsync();
@@ -98,6 +100,48 @@ public class TighterLevelTests(ViewerFixture viewer)
                             return Math.max(r.top - c.top, c.bottom - r.bottom); }))
             """);
         Assert.True(outside <= Tolerance, $"A checkbox reaches {outside}px outside its row.");
+    }
+
+    // While a file is made, a spinner replaces the export button. It takes the button's place exactly: the same size
+    // and the same centre, with a circle as wide as the button's icon. So no other toolbar button moves, and the bar
+    // keeps its height. The spinner turns, and the box of a turned square is larger than the square. So the test
+    // stops the turning (at its start, where it is not turned) before it measures the spinner.
+    [Theory]
+    [InlineData("balanced", false)]
+    [InlineData("compact", false)]
+    [InlineData("balanced", true)]
+    [InlineData("compact", true)]
+    public async Task ExportSpinnerTakesTheButtonPlace(string level, bool rightToLeft)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady, rightToLeft);
+
+        // Each visible toolbar control as "name centre-x,centre-y widthxheight". The toolbar also has the "more"
+        // button of its overflow menu. CSS moves it far off the screen while the buttons fit, so it is left out.
+        const string Controls =
+            """
+            exportButton => [...document.querySelectorAll('.shift-toolbar-header button, .shift-toolbar-header .mud-progress-circular')]
+                .map(e => ({ e, b: e.getBoundingClientRect() }))
+                .filter(({ b }) => b.width > 0 && b.right > 0 && b.left < innerWidth)
+                .map(({ e, b }) => {
+                    const r = v => Math.round(v * 10) / 10;
+                    const name = e.matches('.mud-progress-circular') || e.matches(exportButton) ? 'export' : e.getAttribute('aria-label') ?? e.className;
+                    return `${name} ${r(b.left + b.width / 2)},${r(b.top + b.height / 2)} ${e.offsetWidth}x${e.offsetHeight}`;
+                })
+            """;
+        var icon = await page.Page.Locator($"{Selectors.ExportButton} svg").EvaluateAsync<double>("e => e.getBoundingClientRect().width");
+        var before = await page.Page.EvaluateAsync<string[]>(Controls, Selectors.ExportButton);
+
+        await page.StartEndlessExportAsync();
+        await page.Page.Locator(Selectors.ExportSpinner).EvaluateAsync(
+            "e => e.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = 0; })");
+
+        var during = await page.Page.EvaluateAsync<string[]>(Controls, Selectors.ExportButton);
+        var circle = await page.Page.Locator($"{Selectors.ExportSpinner} svg").EvaluateAsync<double>("e => parseFloat(getComputedStyle(e).width)");
+
+        Assert.Contains(before, c => c.StartsWith("export "));
+        Assert.Equal(before, during);
+        Assert.Equal(icon, circle, Tolerance);
+        Assert.Equal(await page.TokenPixelsAsync(Tokens.Bar), await page.HeightAsync(Selectors.ListToolbar), Tolerance);
     }
 
     // Body text (MudText body1 or body2) in a row has the text size and line height of the other text in the row.

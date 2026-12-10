@@ -509,6 +509,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     internal Size IconSize => Density != UiDensity.Comfortable ? Size.Small : Dense ? Size.Medium : Size.Large;
     // The column editor's switches: the small switch (24px) fits a Balanced or Compact row and is still 24px to click.
     internal Size SwitchSize => Density != UiDensity.Comfortable ? Size.Small : Size.Medium;
+    // The spinner that replaces the export button while a file is made. Comfortable keeps "pa-2". In Balanced and
+    // Compact the 8px of "pa-2" (an !important utility class) would leave a circle 8px wide inside the small 24px
+    // spinner, so density.css sizes the spinner like the toolbar's icon buttons instead.
+    internal string ExportProgressClass => Density != UiDensity.Comfortable ? "shift-export-progress" : "pa-2";
     internal DataServiceQuery<T> QueryBuilder { get; set; } = default!;
     internal bool RenderAddButton = false;
     internal int SelectedPageSize;

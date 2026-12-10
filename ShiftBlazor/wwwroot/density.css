@@ -235,6 +235,20 @@ html[data-shift-density] [id^="Grid-"] > header > .mud-toolbar.shift-toolbar-hea
     min-height: var(--shift-density-bar);
 }
 
+/* The spinner that replaces the export button while a file is made. It takes the button's place exactly: the
+   toolbar's small icon button is a 1.25rem icon with 3px padding (26px with a 16px root font), so the spinner has
+   the same size and a circle as wide as the icon, and the buttons beside it do not move. "vertical-align: top"
+   puts it at the top of its text line, like the button, whatever the font. On the text baseline, the space under
+   the line pushed it 3px up.
+   On a narrow screen the toolbar shows its buttons in a "more" menu, which is drawn outside the list. This rule
+   does not reach the spinner there: it is 24px with no padding, 2px smaller than the button. */
+html[data-shift-density] [id^="Grid-"] > header > .mud-toolbar.shift-toolbar-header .shift-export-progress {
+    width: calc(1.25rem + 6px);
+    height: calc(1.25rem + 6px);
+    padding: 3px;
+    vertical-align: top;
+}
+
 /* The column editor (the list toolbar's "Edit Columns" button, plan step C2.B1). It is a popover, which MudBlazor
    draws outside the list, so the list rules above do not reach it; ShiftList gives it the shift-column-editor
    class. Its header row, the selection row and one row for each column are as tall as a list row (the line

@@ -53,6 +53,18 @@ public sealed class DensityPage : IAsyncDisposable
         return new DensityPage(context, page);
     }
 
+    /// <summary>
+    /// Clicks the list's export button and keeps the export running, so the spinner that replaces the button stays.
+    /// The page's tableExport function (main.js) would make the file in a worker and then hide the spinner; here it
+    /// does nothing, so no file is made and the spinner never goes away.
+    /// </summary>
+    public async Task StartEndlessExportAsync()
+    {
+        await Page.EvaluateAsync("() => { window.tableExport = () => {}; }");
+        await Page.Locator(Selectors.ExportButton).ClickAsync();
+        await Page.Locator(Selectors.ExportSpinner).WaitForAsync();
+    }
+
     /// <summary>The height in pixels of the first visible element that matches the selector.</summary>
     public async Task<double> HeightAsync(string selector)
     {
