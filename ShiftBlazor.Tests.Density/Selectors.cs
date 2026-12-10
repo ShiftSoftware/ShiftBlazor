@@ -8,8 +8,8 @@ public static class Selectors
     public const string ListWithButtonsPage = "density/list/buttons";
     /// <summary>The same list with a fixed height: the screen height less 200px. Not in the Comfortable baseline.</summary>
     public const string ListWithHeightPage = "density/list/height";
-    /// <summary>The same list with a State column: an icon, body2 text and a small button, with a spinner in every third
-    /// row. Not in the Comfortable baseline.</summary>
+    /// <summary>The same list with a State column: an icon, body2 and body1 text and a small button, with a spinner in
+    /// every third row. Not in the Comfortable baseline.</summary>
     public const string ListWithContentPage = "density/list/content";
     public const string FormPage = "density/form";
     public const string SurfacesPage = "density/surfaces";
@@ -30,6 +30,7 @@ public static class Selectors
     public const string Tab = ".mud-tab";
     public const string RowButton = ".mud-table-body .mud-table-cell .mud-button-root.mud-button";
     public const string RowBodyText = ".mud-table-body .mud-table-cell .mud-typography-body2";
+    public const string RowBody1Text = ".mud-table-body .mud-table-cell .mud-typography-body1";
     public const string RowSpinner = ".mud-table-body .mud-table-cell .mud-progress-circular";
 
     /// <summary>The list toolbar's button that opens the column editor.</summary>

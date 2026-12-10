@@ -57,7 +57,8 @@ public class TighterLevelTests(ViewerFixture viewer)
 
         // Rows with chips, buttons or body text must not grow: every row has the same height, so virtual scrolling
         // can count rows. Exactly, not within half a pixel: body2 text once made rows 25.02px, and over 500 rows
-        // that is 10px.
+        // that is 10px. Chrome lays out in steps of 1/64px, so 0.01px means "equal". If a new Chrome version
+        // rounds differently and this fails, look at it: the virtual scrolling would be off by the same amount.
         Assert.True(row < Baseline.ShortestRow, $"The row token is {row}px, not smaller than Comfortable.");
         Assert.Equal(row, await page.TallestRowAsync(), RowTolerance);
         Assert.Equal(row, await page.ShortestRowAsync(), RowTolerance);
@@ -79,6 +80,11 @@ public class TighterLevelTests(ViewerFixture viewer)
         await page.Page.Locator(".shift-list-find input").FillAsync("Basra");
         await page.Page.Locator(".shift-list-find-count").WaitForAsync();
 
+        // The rows measured below are found rows that are still selected, not plain rows.
+        Assert.True(await page.Page.Locator(".mud-table-body tr.mud-table-row .mud-checkbox input:checked").CountAsync() > 0,
+            "No row is selected after the find.");
+        Assert.Contains("Basra", await page.Page.Locator(".mud-table-body tr.mud-table-row").First.InnerTextAsync());
+
         Assert.Equal(row, await page.TallestRowAsync(), RowTolerance);
         Assert.Equal(row, await page.ShortestRowAsync(), RowTolerance);
         Assert.Equal(row, await page.HeightAsync(Selectors.HeaderRow), RowTolerance);
@@ -94,25 +100,31 @@ public class TighterLevelTests(ViewerFixture viewer)
         Assert.True(outside <= Tolerance, $"A checkbox reaches {outside}px outside its row.");
     }
 
-    // Body text (MudText body2) in a row has the same size as the other text in the row.
+    // Body text (MudText body1 or body2) in a row has the text size and line height of the other text in the row.
+    // The line height is what makes this check mean something in Balanced: there body2 text is already 14px, like
+    // the cells, but MudBlazor's line height for it is 20.02px, not the cell's 20px.
     [Theory]
-    [InlineData("balanced")]
-    [InlineData("compact")]
-    public async Task BodyTextInRowsIsTheCellTextSize(string level)
+    [InlineData("balanced", Selectors.RowBodyText)]
+    [InlineData("compact", Selectors.RowBodyText)]
+    [InlineData("balanced", Selectors.RowBody1Text)]
+    [InlineData("compact", Selectors.RowBody1Text)]
+    public async Task BodyTextInRowsIsTheCellText(string level, string text)
     {
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListWithContentPage, level, Selectors.ListReady);
 
-        var sizes = await page.Page.EvaluateAsync<double[]>(
+        var problems = await page.Page.EvaluateAsync<string[]>(
             """
-            selector => {
-                const text = document.querySelector(selector);
-                const size = e => parseFloat(getComputedStyle(e).fontSize);
-                return [size(text), size(text.closest('.mud-table-cell'))];
-            }
-            """, Selectors.RowBodyText);
+            selector => [...document.querySelectorAll(selector)].flatMap(text => {
+                const own = getComputedStyle(text), cell = getComputedStyle(text.closest('.mud-table-cell'));
+                return own.fontSize === cell.fontSize && own.lineHeight === cell.lineHeight ? []
+                    : [`"${text.textContent.trim()}" is ${own.fontSize} / ${own.lineHeight}, the cell ${cell.fontSize} / ${cell.lineHeight}`];
+            })
+            """, text);
 
-        Assert.Equal(await page.TokenPixelsAsync(Tokens.DataFont), sizes[1], Tolerance);
-        Assert.Equal(sizes[1], sizes[0], Tolerance);
+        Assert.True(await page.Page.Locator(text).CountAsync() > 0, $"The list has no {text}.");
+        Assert.Equal(await page.TokenPixelsAsync(Tokens.DataFont), await page.Page.EvaluateAsync<double>(
+            "selector => parseFloat(getComputedStyle(document.querySelector(selector).closest('.mud-table-cell')).fontSize)", text), Tolerance);
+        Assert.Empty(problems);
     }
 
     // The demo list scrolls inside a box of 65% of the screen height, less the find bar: 463px at 1366 x 768 with

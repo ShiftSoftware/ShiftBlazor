@@ -14,7 +14,8 @@
    then stay inside the list.
 
    /density/list/content adds a "State" column with the content that apps put in cells: a small icon with a title,
-   a line of body2 text, and a small button that shows a spinner while it saves (every third row). *@
+   body2 text, MudText with no Typo (body1), and a small button that shows a spinner while it saves (every third
+   row). *@
 
 <PageTitle>Density: list</PageTitle>
 
@@ -55,7 +56,8 @@
                 <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
                     <MudIcon Color="Color.Success" Icon="@Icons.Material.Filled.CheckCircle" Title="Official" Size="Size.Small" />
                     <MudText Typo="Typo.body2">@cell.Item.Branch</MudText>
-                    <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Success" Size="Size.Small" Class="py-0 px-2 whitespace-nowrap">
+                    <MudText>@cell.Item.Model</MudText>
+                    <MudButton Variant="MudBlazor.Variant.Filled" Color="Color.Success" Size="Size.Small" Class="py-0 px-2">
                         @if (cell.Item.Mileage % 3 == 0)
                         {
                             <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" />
@@ -71,7 +73,7 @@
 
 @code {
     /// <summary>"buttons" for the list with the View and Print buttons, "height" for the list with a fixed height,
-    /// "content" for the list with an icon, body2 text and a button with a spinner in each row.</summary>
+    /// "content" for the list with an icon, body2 and body1 text and a button with a spinner in each row.</summary>
     [Parameter]
     public string? Variant { get; set; }
 
