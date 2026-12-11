@@ -35,7 +35,9 @@
     <StringFilter T="TagListDTO" TProperty="string" Property="x => x.IntegrationID" Label="Integration ID"
                   Operator="ODataOperator.Contains"
                   xs="12" sm="12" md="6" lg="6" xl="6" xxl="6" />
-    <ButtonColumn Property="x => x.Name" Title="Name" />
+    @* The same as ButtonColumn. Inside this project the .NET 11 Razor compiler does not find ButtonColumn (a C# class) as a
+       component and writes it as an HTML tag, so the column would not show. Apps that reference ShiftBlazor are not affected. *@
+    <PropertyColumnExtended Property="x => x.Name" Title="Name" IsButtonColumn="true" />
     <PropertyColumn Property="x => x.IntegrationID" Title="Integration ID" />
     <PropertyColumnExtended Property="x => x.Color" Title="Color">
         <CellTemplate Context="cell">
