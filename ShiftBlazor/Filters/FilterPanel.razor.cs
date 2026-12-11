@@ -477,8 +477,9 @@ public partial class FilterPanel : ComponentBase, IAsyncDisposable
         ReloadList(true);
     }
 
-    // Puts a saved filter's values in the panel (the visible filters only). True when one of them no longer fits the
-    // page (a field or a choice that has gone), which is why a saved filter is dropped.
+    // Puts a saved filter's values in the panel (the visible filters only). True when a saved value can no longer be
+    // read (a choice that has gone, say); the caller then drops the saved filter. A saved field the page no longer has
+    // is not noticed: it has no filter to go into, so its value is skipped and the saved filter is kept.
     private bool PutBack(SavedFilter savedFilter)
     {
         var filterSet = savedFilter.Filters;
