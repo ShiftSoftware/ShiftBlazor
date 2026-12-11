@@ -1,0 +1,14 @@
+@page "/density/files"
+@layout DensityShellLayout
+
+@* The file explorer demo page for the density work (plan step C2.B3). It shows the detailed view with a fixed height,
+   as StockPlusPlus uses it, so its grid scrolls with virtual scrolling. The files come from DensityFileExplorerHandler,
+   so the page needs no server. Open it with ?density=balanced or ?density=compact, or the "Density level" group in
+   the menu. *@
+
+<PageTitle>Density: files</PageTitle>
+
+<FileExplorer BaseUrl="@DensityFileExplorerHandler.Host"
+              ContainerName="density-demo"
+              Title="Documents"
+              Height="400px" />

@@ -14,9 +14,23 @@ public static class Selectors
     public const string FormPage = "density/form";
     public const string SurfacesPage = "density/surfaces";
     public const string ShellPage = "density/shell";
+    /// <summary>The file explorer in its detailed view, 300 files, 400px high (so its grid scrolls virtually).</summary>
+    public const string FilesPage = "density/files";
+    public const int FilesCount = 300;
 
     // An element that each page has only after it has drawn its content.
     public const string ListReady = ".mud-table-body tr td";
+    public const string FilesReady = ".file-explorer .mud-table-body tr td";
+
+    // The file explorer's parts: its title bar with the buttons, the bar with the folder path and the search box,
+    // the bar at the bottom, the scroll box of its grid, and the icon in front of each file name.
+    public const string FilesTitleBar = ".file-explorer > .mud-toolbar.shift-toolbar-header";
+    public const string FilesPathBar = ".file-explorer .main-window > .mud-toolbar";
+    public const string FilesBottomBar = ".file-explorer > .mud-toolbar:not(.shift-toolbar-header)";
+    public const string FilesScrollBox = ".file-explorer .mud-table-container";
+    public const string FileIcon = ".file-explorer .mud-table-body td:first-child .material-symbols-outlined";
+    /// <summary>The footer of a MudDataGrid. It is always there, and empty unless the grid has a footer.</summary>
+    public const string TableFoot = ".mud-table-foot";
     public const string FormReady = "[data-density-group] .mud-input-control";
     public const string SurfacesReady = ".mud-tab";
     public const string ShellReady = ".mud-nav-link";

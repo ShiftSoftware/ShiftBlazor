@@ -24,7 +24,9 @@ public sealed class DensityPage : IAsyncDisposable
     /// <param name="readySelector">An element that is there only after the page has drawn its content.</param>
     /// <param name="rightToLeft">Open the page in the Viewer's "English RTL" language, which is right to left.</param>
     /// <param name="touch">Open the page as a touch screen, where the main pointer is coarse.</param>
-    public static async Task<DensityPage> OpenAsync(ViewerFixture viewer, string path, string level, string readySelector, bool rightToLeft = false, bool touch = false)
+    /// <param name="blockGoogleFonts">Block Google's fonts and their stylesheets, as an offline machine or a firewall
+    /// does. The file explorer's icons come from there.</param>
+    public static async Task<DensityPage> OpenAsync(ViewerFixture viewer, string path, string level, string readySelector, bool rightToLeft = false, bool touch = false, bool blockGoogleFonts = false)
     {
         // A new context has empty local storage, so every page starts with the same settings (language, drawer).
         var context = await viewer.Browser.NewContextAsync(new()
@@ -33,6 +35,12 @@ public sealed class DensityPage : IAsyncDisposable
             HasTouch = touch,
             IsMobile = touch,
         });
+
+        if (blockGoogleFonts)
+        {
+            await context.RouteAsync("https://fonts.googleapis.com/**", route => route.AbortAsync());
+            await context.RouteAsync("https://fonts.gstatic.com/**", route => route.AbortAsync());
+        }
 
         // ShiftBlazor reads the language from its settings in local storage when the app starts.
         if (rightToLeft)

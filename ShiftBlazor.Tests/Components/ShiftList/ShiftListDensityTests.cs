@@ -77,7 +77,7 @@ public class ShiftListDensityTests : ShiftBlazorTestContext
         Assert.True(row.Success, $"density.css does not set --shift-density-row for {level}.");
 
         Assert.Equal(float.Parse(row.Groups["px"].Value, System.Globalization.CultureInfo.InvariantCulture),
-            ShiftSoftware.ShiftBlazor.Components.ShiftList<User>.DensityRowHeight(level));
+            UiDensitySizes.RowHeight(level));
     }
 
     // density.css is in the ShiftBlazor project, next to this test project.

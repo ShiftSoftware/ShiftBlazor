@@ -132,7 +132,14 @@ public partial class FileExplorer : IShortcutComponent, IRequestComponent
 
     private string FileExplorerId => "FileExplorer" + Id.ToString().Replace("-", string.Empty);
     private string ToolbarStyle = string.Empty;
-    private Size IconSize = Size.Medium;
+    // Read on every render, not once at start: SettingManager can learn the density level shortly after the app
+    // starts. Balanced and Compact use small buttons, with or without Dense, so they fit the bar token, as in
+    // ShiftList. Comfortable keeps its sizes.
+    private UiDensity Density => SettingManager?.EffectiveDensity ?? UiDensity.Comfortable;
+    internal Size IconSize => Density != UiDensity.Comfortable ? Size.Small : Dense ? Size.Medium : Size.Large;
+    // The row height that virtual scrolling expects. In Balanced and Compact every row is one row token tall.
+    // Comfortable keeps MudBlazor's default (50px), as before density existed, although its rows are 38px.
+    internal float ItemSize => UiDensitySizes.RowHeight(Density) ?? 50f;
     private bool DisableSidebar => DisableQuickAccess && DisableRecents;
     private FileExplorerResponseDTO? CWD { get; set; }
     private List<FileExplorerItemDTO> Files { get; set; } = [];
@@ -225,7 +232,6 @@ public partial class FileExplorer : IShortcutComponent, IRequestComponent
         Url = url.AddUrlPath("FileExplorer");
 
         ToolbarStyle = $"{ColorHelperClass.GetToolbarStyles(NavColor, NavIconFlatColor)}border: 0;";
-        IconSize = Dense ? Size.Medium : Size.Large;
 
         TypeAuthService = ServiceProvider.GetService<ITypeAuthService>();
         DisplayDeleteToggle = TypeAuthService?.CanAccess(AzureStorageActionTree.ViewDeletedFiles) != false;

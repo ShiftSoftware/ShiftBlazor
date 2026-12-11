@@ -63,6 +63,75 @@ public class TighterLevelTests(ViewerFixture viewer)
         Assert.Equal(row, await page.TallestRowAsync(), RowTolerance);
         Assert.Equal(row, await page.ShortestRowAsync(), RowTolerance);
         Assert.Equal(row, await page.HeightAsync(Selectors.HeaderRow), RowTolerance);
+
+        // The grid's empty footer row adds nothing under the last row. It once got the row height.
+        Assert.Equal(0, await page.Page.Locator(Selectors.TableFoot).EvaluateAsync<double>("e => e.getBoundingClientRect().height"), RowTolerance);
+    }
+
+    // The file explorer (detailed view): its three bars are the bar and find bar tokens, its header and every file
+    // row are exactly one row token (the file icons too fit), and its empty footer adds nothing. The icons come from
+    // Google's icon font and stylesheet, on the internet. The rows must not depend on them: with them blocked, as on
+    // an offline machine or behind a firewall, the rows are still the token.
+    [Theory]
+    [InlineData("balanced", false, false)]
+    [InlineData("compact", false, false)]
+    [InlineData("balanced", true, false)]
+    [InlineData("compact", true, false)]
+    [InlineData("balanced", false, true)]
+    [InlineData("compact", false, true)]
+    public async Task FileExplorerIsTheTokens(string level, bool rightToLeft, bool blockGoogleFonts)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FilesPage, level, Selectors.FilesReady, rightToLeft, blockGoogleFonts: blockGoogleFonts);
+        var row = await page.TokenPixelsAsync(Tokens.Row);
+        var bar = await page.TokenPixelsAsync(Tokens.Bar);
+
+        Assert.Equal(bar, await page.HeightAsync(Selectors.FilesTitleBar), Tolerance);
+        Assert.Equal(await page.TokenPixelsAsync(Tokens.FindBar), await page.HeightAsync(Selectors.FilesPathBar), Tolerance);
+        Assert.Equal(bar, await page.HeightAsync(Selectors.FilesBottomBar), Tolerance);
+
+        Assert.Equal(row, await page.TallestRowAsync(), RowTolerance);
+        Assert.Equal(row, await page.ShortestRowAsync(), RowTolerance);
+        Assert.Equal(row, await page.HeightAsync(Selectors.HeaderRow), RowTolerance);
+        Assert.Equal(0, await page.Page.Locator(Selectors.TableFoot).EvaluateAsync<double>("e => e.getBoundingClientRect().height"), RowTolerance);
+
+        var iconsOutside = await page.Page.EvaluateAsync<int>(
+            """
+            selector => [...document.querySelectorAll(selector)].filter(i => {
+                const b = i.getBoundingClientRect(), c = i.closest('td').getBoundingClientRect();
+                return b.top < c.top - 0.5 || b.bottom > c.bottom + 0.5;
+            }).length
+            """, Selectors.FileIcon);
+        Assert.True(await page.Page.Locator(Selectors.FileIcon).CountAsync() > 0, "The file explorer shows no file icons.");
+        Assert.Equal(0, iconsOutside);
+    }
+
+    // The file explorer's grid scrolls by the row token: its scroll area is the header and one row token for each
+    // file, and after a jump far down a row covers the top of the box (no blank space). This is a check of the whole
+    // result. The row height that virtual scrolling starts from is checked exactly in a unit test
+    // (FileExplorerDensityTests), because after each scroll Blazor's Virtualize measures the drawn rows and uses
+    // that instead, which can hide a wrong start value here.
+    [Theory]
+    [InlineData("balanced")]
+    [InlineData("compact")]
+    public async Task FileExplorerScrollsByTheRowToken(string level)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FilesPage, level, Selectors.FilesReady);
+        var row = await page.TokenPixelsAsync(Tokens.Row);
+
+        var scrollHeight = await page.Page.Locator(Selectors.FilesScrollBox).EvaluateAsync<double>("e => e.scrollHeight");
+        Assert.Equal(row + Selectors.FilesCount * row, scrollHeight, Tolerance);
+
+        // The header is not sticky, so after the jump it is out of view, and a row must start at or above the top of
+        // the box. Waits up to 10 seconds for the rows to be drawn; the test fails if they never cover the top.
+        await page.Page.Locator(Selectors.FilesScrollBox).EvaluateAsync("e => e.scrollTop = 3000");
+        await page.Page.WaitForFunctionAsync(
+            """
+            selector => {
+                const box = document.querySelector(selector), top = box.getBoundingClientRect().top;
+                return [...box.querySelectorAll('tbody tr.mud-table-row')].map(r => r.getBoundingClientRect())
+                    .some(b => b.top <= top + 0.5 && b.bottom > top + 0.5);
+            }
+            """, Selectors.FilesScrollBox, new() { Timeout = 10_000 });
     }
 
     // Selecting rows and finding text change what the rows show (checked boxes, fewer rows, a match count in the find

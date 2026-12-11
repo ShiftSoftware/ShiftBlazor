@@ -35,6 +35,30 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
         Assert.Equal(Baseline.RowsInFold, await page.RowsInFoldAsync());
     }
 
+    // The file rows are not checked here: their height depends on whether Google's icon stylesheet has loaded yet
+    // (38px with it, two lines without it). The bars and the row height that virtual scrolling expects do not.
+    [Fact]
+    public async Task FileExplorer()
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FilesPage, "comfortable", Selectors.FilesReady);
+
+        Assert.Equal(Baseline.FilesTitleBar, await page.HeightAsync(Selectors.FilesTitleBar), Tolerance);
+        Assert.Equal(Baseline.FilesPathBar, await page.HeightAsync(Selectors.FilesPathBar), Tolerance);
+        Assert.Equal(Baseline.FilesBottomBar, await page.HeightAsync(Selectors.FilesBottomBar), Tolerance);
+
+        // At the top of the grid, the space under the drawn rows stands for the files that are not drawn yet, at the
+        // row height that virtual scrolling expects for each.
+        var itemSize = await page.Page.Locator(Selectors.FilesScrollBox).EvaluateAsync<double>(
+            """
+            (box, count) => {
+                const drawn = box.querySelectorAll('tbody tr.mud-table-row').length;
+                const spacer = [...box.querySelectorAll('tbody > tr')].at(-1).getBoundingClientRect().height;
+                return spacer / (count - drawn);
+            }
+            """, Selectors.FilesCount);
+        Assert.Equal(Baseline.FilesItemSize, itemSize, Tolerance);
+    }
+
     [Fact]
     public async Task ExportSpinner()
     {

@@ -38,6 +38,15 @@ public static class Baseline
     // beside it move 8px while a file is made. That is how Comfortable has always looked, so it stays.
     public const double ExportSpinner = 40;
 
+    // The file explorer (measured 10 Dec 2026, before its density rules). Its title bar is a normal toolbar (64px),
+    // the path bar and the bottom bar are dense toolbars (48px). Its virtual scrolling expects 50px rows (MudBlazor's
+    // default), although a file row is 38px once Google's icon stylesheet has loaded: the scroll area is too long.
+    // Comfortable keeps this; a fix would change Comfortable (a question for the plan's owner).
+    public const double FilesTitleBar = 64;
+    public const double FilesPathBar = 48;
+    public const double FilesBottomBar = 48;
+    public const double FilesItemSize = 50;
+
     public const double TextField = 48;     // Text variant, margin None
     public const double FilledField = 56;   // Filled, margin None
     public const double OutlinedField = 56; // Outlined, margin None

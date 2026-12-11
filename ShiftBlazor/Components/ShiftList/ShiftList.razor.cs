@@ -209,22 +209,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     internal float EffectiveItemSize => VirtualizeItemSize > 0
         ? VirtualizeItemSize
-        : DensityRowHeight(Density) ?? (Dense ? 37f : 50f);
-
-    /// <summary>
-    /// The row height of a level in px: the default value of the --shift-density-row token in density.css.
-    /// Every row of a Balanced or Compact list is exactly this tall, so virtualization can count rows. A unit test
-    /// (ShiftListDensityTests) reads density.css and checks that these numbers match it. A host that overrides the
-    /// token does not change these numbers: virtualization then starts from this estimate and corrects it after it
-    /// has measured the first rows. Comfortable has no row token: its rows are as tall as their content, as before
-    /// density existed.
-    /// </summary>
-    internal static float? DensityRowHeight(UiDensity density) => density switch
-    {
-        UiDensity.Balanced => 33f,
-        UiDensity.Compact => 25f,
-        _ => null,
-    };
+        : UiDensitySizes.RowHeight(Density) ?? (Dense ? 37f : 50f);
 
     /// <summary>The density level the page shows. Balanced and Compact look the same with or without Dense.</summary>
     private UiDensity Density => SettingManager?.EffectiveDensity ?? UiDensity.Comfortable;

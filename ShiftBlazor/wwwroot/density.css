@@ -88,28 +88,31 @@ html[data-shift-density="compact"] {
    Every selector below starts with html[data-shift-density] and repeats the classes of the MudBlazor rule it
    changes. That makes it stronger than the MudBlazor rule, whichever stylesheet loads last.
 
-   The file explorer is left out for now (".file-explorer"): its icons and its virtual scrolling need their own
-   sizes, which plan step C2.B3 adds. */
+   The rules reach every MudBlazor table and grid, the file explorer's detailed view too. The file explorer's own
+   parts (its file icons and its three bars) follow at the end of the list rules. */
 
 /* Every row, the header row too, is exactly one row token tall. Rows with chips, checkboxes or buttons are as
    tall as rows with text only, so virtual scrolling can count rows (plan rule 4). ShiftList uses the same
-   number for virtual scrolling (ShiftList.DensityRowHeight).
+   number for virtual scrolling (UiDensitySizes.RowHeight), and so does the file explorer.
+
+   Only header and body rows: MudDataGrid always draws a footer row, which is empty unless the grid has a footer.
+   An empty row is 0px tall, but with the row height it became an empty row under the last row of every list.
 
    A row holds the cell padding above and below, the content, and the 1px line under the row. So the content
    may be at most "row - 2 x cell-block - 1px" tall: 20px with the Compact values. This is not a token: change
    the row or cell-block token instead. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) {
+html[data-shift-density] .mud-table {
     --shift-density-cell-content: calc(var(--shift-density-row) - 2 * var(--shift-density-cell-block) - 1px);
 }
 
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-row {
+html[data-shift-density] .mud-table :is(.mud-table-head, .mud-table-body) > .mud-table-row {
     height: var(--shift-density-row);
 }
 
 /* Cells: padding, text size and line height from the tokens. Text does not wrap: a second line would make the
    row taller. A long value makes its column wider instead; it is never cut. Cells that already cut their text
    (shift-cell-truncate) keep doing so. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-row .mud-table-cell {
+html[data-shift-density] .mud-table .mud-table-row .mud-table-cell {
     padding-block: var(--shift-density-cell-block);
     padding-inline: var(--shift-density-cell-inline);
     font-size: var(--shift-density-data-font);
@@ -118,7 +121,7 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-ro
 }
 
 /* main.css gives the header text of foreign columns a fixed 14px. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .foreign-column .column-header {
+html[data-shift-density] .mud-table .foreign-column .column-header {
     font-size: inherit;
 }
 
@@ -134,19 +137,19 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .foreign-colu
    sizes. A switch in a row still makes the row taller (not handled yet).
 
    The margins are computed from the tokens, so they still fit when a host changes the row or cell-block token. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-cell .mud-icon-button:not(.mud-switch-base) {
+html[data-shift-density] .mud-table .mud-table-cell .mud-icon-button:not(.mud-switch-base) {
     padding: 2px;
     margin-block: calc((var(--shift-density-cell-content) - 24px) / 2);
     vertical-align: top;
 }
 
 /* A medium icon (24px) with 2px padding is 28px. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-cell .mud-icon-button:not(.mud-switch-base):has(> .mud-icon-button-label > .mud-icon-size-medium) {
+html[data-shift-density] .mud-table .mud-table-cell .mud-icon-button:not(.mud-switch-base):has(> .mud-icon-button-label > .mud-icon-size-medium) {
     margin-block: calc((var(--shift-density-cell-content) - 28px) / 2);
 }
 
 /* Chips in rows: no space above and below, and as tall as the content. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-cell .mud-chip {
+html[data-shift-density] .mud-table .mud-table-cell .mud-chip {
     height: var(--shift-density-cell-content);
     margin-block: 0;
     vertical-align: top;
@@ -154,7 +157,7 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-ce
 
 /* A chip that is a button, like the "+2" chip that opens the full list, stays 24px to click. Negative margins
    keep it out of the row height, like the buttons above. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-cell button.mud-chip {
+html[data-shift-density] .mud-table .mud-table-cell button.mud-chip {
     height: var(--shift-density-target-min);
     margin-block: calc((var(--shift-density-cell-content) - var(--shift-density-target-min)) / 2);
 }
@@ -162,14 +165,14 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-ce
 /* The chip row (ShiftChipDisplay) hides what does not fit its width, so long chips end with "...". It would also
    cut the 2px above and below the "+N" chip. "clip" cuts only at the sides; "hidden" cannot be combined with a
    visible top and bottom. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-cell .shift-chip-display {
+html[data-shift-density] .mud-table .mud-table-cell .shift-chip-display {
     overflow-x: clip;
     overflow-y: visible;
 }
 
 /* Text buttons in rows, like View and Print: 24px tall to click, and out of the row height. An outlined or filled
    MudIconButton has the mud-button class too; it keeps the icon button rules above. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-cell .mud-button-root.mud-button:not(.mud-icon-button) {
+html[data-shift-density] .mud-table .mud-table-cell .mud-button-root.mud-button:not(.mud-icon-button) {
     height: var(--shift-density-target-min);
     padding-block: 0;
     margin-block: calc((var(--shift-density-cell-content) - var(--shift-density-target-min)) / 2);
@@ -180,7 +183,7 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-ce
 
 /* Links in rows, like the ID that opens a row: 24px tall to click, out of the row height. With 13px text a
    plain link is only 15px tall, smaller than in Comfortable (17px). */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-body .mud-table-cell a[href] {
+html[data-shift-density] .mud-table .mud-table-body .mud-table-cell a[href] {
     display: inline-block;
     min-height: var(--shift-density-target-min);
     line-height: var(--shift-density-target-min);
@@ -193,7 +196,7 @@ html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-bo
    counts rows by the token. In Compact, body2 text was also 14px next to 13px cell text. Other typos (h6,
    caption) keep MudBlazor's sizes, so they still make a row taller: an app that wants a fixed row height uses body
    text in its cells. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-body .mud-table-cell :is(.mud-typography-body1, .mud-typography-body2) {
+html[data-shift-density] .mud-table .mud-table-body .mud-table-cell :is(.mud-typography-body1, .mud-typography-body2) {
     font-size: inherit;
     line-height: inherit;
 }
@@ -213,7 +216,7 @@ html[data-shift-density] .mud-table-sticky-header .mud-table-root .mud-table-hea
 }
 
 /* main.css adds 6px under every list's rows. Only Comfortable keeps it. */
-html[data-shift-density] .mud-table:not(.file-explorer .mud-table) .mud-table-container {
+html[data-shift-density] .mud-table .mud-table-container {
     padding-bottom: 0;
 }
 
@@ -247,6 +250,39 @@ html[data-shift-density] [id^="Grid-"] > header > .mud-toolbar.shift-toolbar-hea
     height: calc(1.25rem + 6px);
     padding: 3px;
     vertical-align: top;
+}
+
+/* The file explorer (plan step C2.B3). Its detailed view is a MudDataGrid, so the list rules above size its rows,
+   its header and its cells. FileExplorer uses the row token for its virtual scrolling and small buttons in
+   Balanced and Compact, as ShiftList does.
+
+   The icon in front of each file name: main.css makes it a 25px box with a 24px icon, which would make every row
+   taller than the token. Here it is as tall as the cell content (20px with the default tokens).
+   The icon is a div, and only Google's icon stylesheet (loaded from the internet) puts it on the same line as the
+   name. This rule does that itself, so the row keeps its height when that stylesheet is blocked or slow. Until the
+   icon font arrives, the icon shows as its name in text ("folder"): "overflow: hidden" keeps that text inside the
+   icon's box, so it does not cover the file name. */
+html[data-shift-density] .file-explorer .mud-table tbody td:first-child :is(.mud-icon-root, .mud-image, .material-symbols-outlined) {
+    display: inline-block;
+    overflow: hidden;
+    width: var(--shift-density-cell-content);
+    height: var(--shift-density-cell-content);
+    font-size: var(--shift-density-cell-content);
+    line-height: var(--shift-density-cell-content);
+    vertical-align: top;
+}
+
+/* Its three bars. The title bar with the buttons and the bar at the bottom (the number of items and the view
+   switch) are one bar token tall, like the list toolbar. The bar with the folder path and the search box is as
+   tall as the list's find bar. */
+html[data-shift-density] .file-explorer > .mud-toolbar {
+    height: var(--shift-density-bar);
+    min-height: var(--shift-density-bar);
+}
+
+html[data-shift-density] .file-explorer .main-window > .mud-toolbar {
+    height: var(--shift-list-find-bar-height);
+    min-height: var(--shift-list-find-bar-height);
 }
 
 /* The column editor (the list toolbar's "Edit Columns" button, plan step C2.B1). It is a popover, which MudBlazor
