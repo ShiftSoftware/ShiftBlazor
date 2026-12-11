@@ -29,6 +29,8 @@ public class PiiNoAccessFilterTests : ShiftBlazorTestContext
         Assert.Equal("No access", ui.Find(".filter-no-access").TextContent.Trim());
         Assert.Empty(ui.FindAll("input"));
         Assert.NotEmpty(ui.FindAll(".filter-operator-button.locked"));
+        // A screen reader hears what the box shows, not an operator the user cannot use.
+        Assert.Equal("Secret: No access", ui.Find(".filter-operator-button.locked").GetAttribute("aria-label"));
         // The label sits in the border (the box shows something), but the filter is not "in use".
         Assert.Contains("filled", ui.Find(".filter-field").ClassList);
         Assert.DoesNotContain("active", ui.Find(".filter-field").ClassList);

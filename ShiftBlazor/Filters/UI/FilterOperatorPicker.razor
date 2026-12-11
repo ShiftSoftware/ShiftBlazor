@@ -113,7 +113,9 @@ else
 
     private string Label => Filter.UIOptions.Label ?? Filter.Field;
 
-    private string AriaLabel => $"{Label}: {Filter.Operator.Describe()}";
+    // With no allowed operator (a protected field this user cannot search) the lock names no operator: it says
+    // "No access", as the box does.
+    private string AriaLabel => Operators.Count == 0 ? $"{Label}: No access" : $"{Label}: {Filter.Operator.Describe()}";
 
     /// <summary>The Material icon for each operator. All of them ship with MudBlazor.</summary>
     private static readonly Dictionary<ODataOperator, string> OperatorIcons = new()
