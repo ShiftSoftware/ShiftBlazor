@@ -4,7 +4,7 @@
 @* The form demo page for the density work. It has four parts:
    1. a sample form with 14 fields, as a dashboard app shows it;
    2. every input in each variant (Text, Filled, Outlined) and each margin (None, Dense, Normal);
-   3. one field in each state (empty, filled, helper text, error, disabled, read-only, icons), in each variant;
+   3. one field in each state (empty, filled, helper text, error, disabled, read-only, icons, no label), in each variant;
    4. check boxes, switches and radio buttons, normal and Dense.
    Open it with ?density=balanced or ?density=compact, or the "Density level" group in the menu. *@
 
@@ -94,6 +94,8 @@
                 <ShiftDateTimePicker Label="Date and time" Variant="variant" DateTimeOffset="SampleDateTime" />
             </MudItem>
             <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Multi-line" Value="@("Line one\nLine two")" Lines="2" Variant="variant" Margin="margin" /></MudItem>
+            @* Empty, so its label rests inside the field, at this margin's resting position. *@
+            <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Label="Empty" Variant="variant" Margin="margin" /></MudItem>
         </MudGrid>
     }
 }
@@ -116,6 +118,7 @@
         <MudItem xs="12" sm="6" md="3">
             <MudTextField T="string" Label="End icon, clearable" Value="@("Beetle")" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" Clearable Variant="variant" />
         </MudItem>
+        <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Value="@("No label")" Variant="variant" /></MudItem>
     </MudGrid>
 }
 

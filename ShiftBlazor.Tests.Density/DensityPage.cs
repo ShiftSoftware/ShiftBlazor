@@ -251,6 +251,97 @@ public sealed class DensityPage : IAsyncDisposable
     }
 
     /// <summary>
+    /// Every MudBlazor field on the page that is not built inside a MudField (C3.B1 adapts those): the field without its
+    /// helper text must be <paramref name="control"/> px tall, one text line more for each line after the first of a
+    /// multi-line field, and one shrunk label less for a text field without a label. A resting label
+    /// (empty field) must have the input's text size and sit in the middle of an outlined or filled box, or on the text
+    /// line of a text field. A shrunk label must keep the 1rem text size that MudBlazor scales to 12px, and sit across
+    /// the top border (outlined), at the top of the box (filled) or at the top of the field (text). An icon at the
+    /// start must sit on the text line.
+    /// </summary>
+    public async Task<string[]> FieldProblemsAsync(double control)
+    {
+        var result = await Page.EvaluateAsync<string[]>(
+            """
+            control => {
+                const problems = [];
+                let checkedFields = 0, restingLabels = 0, shrunkLabels = 0;
+                const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+                const middle = r => (r.top + r.bottom) / 2;
+                for (const group of document.querySelectorAll('[data-density-group]')) {
+                    group.querySelectorAll('.mud-input-control').forEach((c, i) => {
+                        const container = c.querySelector(':scope > .mud-input-control-input-container');
+                        const field = container?.querySelector(':scope > .mud-input');
+                        const input = field?.querySelector(':scope > input:not([type=hidden]), :scope > div.mud-input-slot, :scope > textarea');
+                        if (!input || c.matches('.mud-field, .mud-field *')) return;
+
+                        checkedFields++;
+                        const where = `${group.dataset.densityGroup} #${i}`;
+                        const label = container.querySelector(':scope > label.mud-input-label');
+                        // A text field without a label has no room above for one: one shrunk label (0.75 x 1.15rem)
+                        // shorter. A multi-line field has one more text line for each line after the first.
+                        let expected = control;
+                        if (!label && field.classList.contains('mud-input-text')) expected -= 0.75 * 1.15 * rem;
+                        if (input.matches('textarea')) expected += (input.rows - 1) * parseFloat(getComputedStyle(field).lineHeight);
+                        const height = container.getBoundingClientRect().height;
+                        if (Math.abs(height - expected) > 0.5)
+                            problems.push(`${where}: the field is ${height.toFixed(1)}px, not ${expected.toFixed(1)}px`);
+
+                        const box = field.getBoundingClientRect();
+                        const inputBox = input.getBoundingClientRect();
+                        const inputStyle = getComputedStyle(input);
+                        const line = { top: inputBox.top + parseFloat(inputStyle.paddingTop), bottom: inputBox.bottom - parseFloat(inputStyle.paddingBottom) };
+
+                        if (label) {
+                            const labelSize = parseFloat(getComputedStyle(label).fontSize);
+                            const shrunk = field.classList.contains('mud-shrink') || field.matches(':focus-within');
+                            if (shrunk) {
+                                shrunkLabels++;
+                                if (Math.abs(labelSize - rem) > 0.1)
+                                    problems.push(`${where}: the shrunk label's text size is ${labelSize}px, not ${rem}px`);
+                                // Outlined: across the top border (MudBlazor itself puts the label's middle 0.9px
+                                // below it, so 1.5px is allowed there). Filled: at the top of the box. Text: at the
+                                // top of the field, above the text line.
+                                const labelBox = label.getBoundingClientRect();
+                                const outlined = field.classList.contains('mud-input-outlined');
+                                const off = outlined ? middle(labelBox) - box.top
+                                    : field.classList.contains('mud-input-filled') ? labelBox.top - box.top
+                                    : labelBox.top - container.getBoundingClientRect().top;
+                                if (Math.abs(off) > (outlined ? 1.5 : 1))
+                                    problems.push(`${where}: the shrunk label is ${off.toFixed(1)}px from its place`);
+                            } else {
+                                restingLabels++;
+                                const inputSize = parseFloat(inputStyle.fontSize);
+                                if (Math.abs(labelSize - inputSize) > 0.1)
+                                    problems.push(`${where}: the resting label is ${labelSize}px, the input text ${inputSize}px`);
+                                const inBox = field.matches('.mud-input-outlined, .mud-input-filled');
+                                const target = inBox ? middle(box) : middle(line);
+                                const off = middle(label.getBoundingClientRect()) - target;
+                                if (Math.abs(off) > 1)
+                                    problems.push(`${where}: the resting label is ${off.toFixed(1)}px from the ${inBox ? "box's middle" : 'text line'}`);
+                            }
+                        }
+
+                        const icon = field.querySelector('.mud-input-adornment-start svg');
+                        if (icon) {
+                            const off = middle(icon.getBoundingClientRect()) - middle(line);
+                            if (Math.abs(off) > 1)
+                                problems.push(`${where}: the start icon is ${off.toFixed(1)}px from the text line`);
+                        }
+                    });
+                }
+                return [String(checkedFields), String(restingLabels), String(shrunkLabels), ...problems];
+            }
+            """, control);
+
+        // A check that finds no field or no label of a kind would pass without checking it.
+        if (int.Parse(result[0]) == 0 || int.Parse(result[1]) == 0 || int.Parse(result[2]) == 0)
+            return [$"found {result[0]} fields, {result[1]} resting labels and {result[2]} shrunk labels; each must be more than 0"];
+
+        return result[3..];
+    }
+
+    /// <summary>
     /// Scrolls the list to its far end sideways and then down, and checks that the sticky columns stay at the start
     /// side and the header row stays at the top.
     /// </summary>

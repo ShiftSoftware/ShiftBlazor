@@ -307,3 +307,141 @@ html[data-shift-density] .mud-popover.shift-column-editor .d-flex.flex-row > .mu
 html[data-shift-density] .mud-popover.shift-column-editor .d-flex.flex-row .drag-icon-options {
     padding: 2px;
 }
+
+/* ============================== Inputs (plan step C3) ==============================
+
+   C3.A1: text fields in the three variants (Text, Filled, Outlined), with their labels, icons and helper text.
+   Every field is one control token tall (33px with the Compact values), in every variant and every margin:
+   Margin.Dense and Margin.Normal change only the space around a field, not its height (plan rule 3). Select,
+   autocomplete, number and picker fields share these classes, so they follow too (C3.A2 checks them).
+
+   Each rule starts with the same selector: a MudBlazor field that is not inside a MudField or the list's find
+   box. ShiftBlazor's date-and-time picker and similar fields are built inside a MudField with their own copy of
+   MudBlazor's spacing (C3.B1 moves it here). The find box keeps its own smaller size from main.css (31px), which
+   fits the find bar in every level. A field inside a table cell follows these rules too: it can be taller than a
+   list row, and an inline-edit cell of a MudDataGrid gets the input text size instead of the row's. ShiftList has
+   no field in its cells (no filter row, no inline editing). The page-size box in the pager matches the text rules,
+   but MudBlazor sets its padding with !important, so it stays 20px.
+
+   The sizes come from three numbers:
+   - the control token (C): the field's height;
+   - the text line (L): 1.1876 x the input text size, which is MudBlazor's line height for inputs (16.6px);
+   - the shrunk label (S): the label line (1.15rem) at the 0.75 scale MudBlazor uses above a value (13.8px).
+   An outlined field puts its text line in the middle: (C - L) / 2 above and below it. A filled field puts the
+   shrunk label at the top inside its box, then the text line, then the rest below. A text field (no box) puts
+   the shrunk label above the text line, then splits the rest above and below the line.
+
+   Labels: MudBlazor moves a label with "transform", with different values for right to left. These rules only
+   move a label up or down, with the separate "translate" property, which adds to MudBlazor's transform. So
+   MudBlazor's left and right positions stay as they are, in both directions. A resting label (empty field) has
+   the input text size. It sits in the middle of an outlined or filled box, as in MudBlazor, and on the text
+   line of a text field. A shrunk label is 12px, as in Comfortable, because the gap in the outlined border is
+   made for that size. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input {
+    font-size: var(--shift-density-input-font);
+}
+
+/* Outlined: the text line in the middle. A multi-line field puts the same space above its first line and
+   below its last line. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > :is(input, div.mud-input-slot).mud-input-root-outlined {
+    padding-top: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
+    padding-bottom: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > textarea.mud-input-root-outlined {
+    margin-top: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
+    padding-top: 0;
+    padding-bottom: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
+    mask-image: none;
+}
+
+/* Filled: the shrunk label at the top, then the text line, then the rest of the field below it. A multi-line
+   field hides text that scrolls up under the label, as MudBlazor does. An icon at the start moves down with
+   the text line when the label is shrunk. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > :is(input, div.mud-input-slot).mud-input-root.mud-input-root-filled {
+    padding-top: calc(0.75 * 1.15rem);
+    padding-bottom: calc(var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font));
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > textarea.mud-input-root.mud-input-root-filled {
+    margin-top: 0;
+    padding-top: calc(0.75 * 1.15rem);
+    padding-bottom: calc(var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font));
+    mask-image: linear-gradient(to bottom, transparent calc(0.75 * 1.15rem), black calc(0.75 * 1.15rem));
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > .mud-input-adornment-start.mud-input-root-filled-shrink {
+    margin-top: calc(2 * 0.75 * 1.15rem + 1.1876 * var(--shift-density-input-font) - var(--shift-density-control));
+}
+
+/* Text (no box): the shrunk label above, then the text line with the rest split above and below it. A field
+   without a label has no space above for it, so it is one shrunk label shorter. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input.mud-input-text.mud-input-text-with-label {
+    margin-top: calc(0.75 * 1.15rem);
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > :is(input, div.mud-input-slot).mud-input-root.mud-input-root-text {
+    padding-top: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
+    padding-bottom: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > textarea.mud-input-root.mud-input-root-text {
+    margin-top: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
+    margin-bottom: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* The clear button (Clearable) is 26px tall, more than a text field's text line. Negative margins let it
+   reach above and below the line, so the field keeps its height; the button stays 26px to click. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > .mud-input-clear-button {
+    margin-block: -6px;
+}
+
+/* Resting labels (empty field, no focus): the input text size, in the middle of the box (outlined, filled) or
+   on the text line (text). MudBlazor's own resting positions are 20px (outlined and filled), 12px (outlined,
+   Margin.Dense), 17px (filled, Margin.Dense) and 24px (text, every margin) from the top: each "translate" moves
+   the label from there. (MudBlazor's stylesheet has a 21px rule for dense text labels, but MudBlazor 9.14 never
+   gives a label its class, "mud-input-label-margindense".) */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > label.mud-input-label.mud-input-label-inputcontrol {
+    font-size: var(--shift-density-input-font);
+    translate: 0 calc((var(--shift-density-control) + 0.75 * 1.15rem - 1.15rem) / 2 - 24px);
+    transition-property: color, transform, max-width, font-size, translate;
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > label.mud-input-label.mud-input-label-inputcontrol.mud-input-label-outlined {
+    translate: 0 calc((var(--shift-density-control) - 1.15rem) / 2 - 20px);
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > label.mud-input-label.mud-input-label-inputcontrol.mud-input-label-outlined.mud-input-label-margin-dense {
+    translate: 0 calc((var(--shift-density-control) - 1.15rem) / 2 - 12px);
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > label.mud-input-label.mud-input-label-inputcontrol.mud-input-label-filled {
+    translate: 0 calc((var(--shift-density-control) - 1.15rem) / 2 - 20px);
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > label.mud-input-label.mud-input-label-inputcontrol.mud-input-label-filled.mud-input-label-margin-dense {
+    translate: 0 calc((var(--shift-density-control) - 1.15rem) / 2 - 17px);
+}
+
+/* Shrunk labels (a value, focus or browser autofill, the same three cases as MudBlazor): 12px, and no move
+   from a resting rule above, so an outlined label stays on the border, where MudBlazor puts it. A text field's
+   label moves to the very top (MudBlazor puts it 1.5px lower). A filled label moves to the top of the box
+   (from 10px, or 7px with Margin.Dense), so it ends where the text line starts. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > :is(.mud-input.mud-shrink, .mud-input:focus-within, .mud-input:has(:-webkit-autofill)) ~ label.mud-input-label.mud-input-label-inputcontrol {
+    font-size: var(--mud-typography-subtitle1-size);
+    translate: none;
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > :is(.mud-input.mud-shrink, .mud-input:focus-within, .mud-input:has(:-webkit-autofill)) ~ label.mud-input-label.mud-input-label-inputcontrol:not(.mud-input-label-outlined, .mud-input-label-filled) {
+    translate: 0 -1.5px;
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > :is(.mud-input.mud-shrink, .mud-input:focus-within, .mud-input:has(:-webkit-autofill)) ~ label.mud-input-label.mud-input-label-inputcontrol.mud-input-label-filled {
+    translate: 0 -10px;
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > :is(.mud-input.mud-shrink, .mud-input:focus-within, .mud-input:has(:-webkit-autofill)) ~ label.mud-input-label.mud-input-label-inputcontrol.mud-input-label-filled.mud-input-label-margin-dense {
+    translate: 0 -7px;
+}

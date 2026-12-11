@@ -38,6 +38,8 @@ public static class Selectors
     public const string AppBar = ".mud-appbar";
     public const string ListToolbar = ".shift-toolbar-header";
     public const string FindBar = ".shift-list-find-bar";
+    /// <summary>The list's find box, inside the find bar. main.css gives it its own smaller size.</summary>
+    public const string FindBox = ".shift-list-find .mud-input-control";
     public const string HeaderRow = ".mud-table-head tr";
     public const string Pager = ".mud-table-pagination";
     public const string NavLink = ".mud-nav-link";

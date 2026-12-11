@@ -78,6 +78,8 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
     [InlineData("outlined-none", Baseline.OutlinedField)]
     [InlineData("outlined-dense", Baseline.OutlinedDense)]
     [InlineData("outlined-normal", Baseline.OutlinedNormal)]
+    [InlineData("text-dense", Baseline.TextDense)]
+    [InlineData("filled-dense", Baseline.FilledDense)]
     public async Task FieldHeights(string group, double expected)
     {
         foreach (var rightToLeft in new[] { false, true })
@@ -86,6 +88,14 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
 
             Assert.Equal(expected, await page.HeightAsync(Selectors.Field(group)), Tolerance);
         }
+    }
+
+    [Fact]
+    public async Task FindBoxHeight()
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, "comfortable", Selectors.ListReady);
+
+        Assert.Equal(Baseline.FindBox, await page.HeightAsync(Selectors.FindBox), Tolerance);
     }
 
     [Fact]

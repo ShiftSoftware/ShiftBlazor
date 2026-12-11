@@ -304,13 +304,45 @@ public class TighterLevelTests(ViewerFixture viewer)
     public async Task TabIsTheTabToken(string level) =>
         await AssertHeightIsToken(level, Selectors.SurfacesPage, Selectors.SurfacesReady, Selectors.Tab, Tokens.Tab, Baseline.Tab);
 
-    [Theory(Skip = "C3.A1 adds the field rule")]
+    [Theory]
     [InlineData("balanced", "outlined-none", Baseline.OutlinedField)]
     [InlineData("balanced", "filled-none", Baseline.FilledField)]
+    [InlineData("balanced", "text-none", Baseline.TextField)]
+    [InlineData("balanced", "outlined-dense", Baseline.OutlinedDense)]
     [InlineData("compact", "outlined-none", Baseline.OutlinedField)]
     [InlineData("compact", "filled-none", Baseline.FilledField)]
+    [InlineData("compact", "text-none", Baseline.TextField)]
+    [InlineData("compact", "outlined-dense", Baseline.OutlinedDense)]
     public async Task FieldIsTheControlToken(string level, string group, double comfortable) =>
         await AssertHeightIsToken(level, Selectors.FormPage, Selectors.FormReady, Selectors.Field(group), Tokens.Control, comfortable);
+
+    // Every field on the form page, in every variant, margin and state, with Arabic, Kurdish and Russian text: one
+    // control token tall (a multi-line field one text line more for each extra line), its label in place and its
+    // start icon on the text line (C3.A1).
+    [Theory]
+    [InlineData("balanced", false)]
+    [InlineData("balanced", true)]
+    [InlineData("compact", false)]
+    [InlineData("compact", true)]
+    public async Task EveryFieldFollowsTheControlToken(string level, bool rightToLeft)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, level, Selectors.FormReady, rightToLeft);
+
+        var problems = await page.FieldProblemsAsync(await page.TokenPixelsAsync(Tokens.Control));
+        Assert.True(problems.Length == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    // The find box keeps its own size from main.css: the control token would make it 37px in Balanced, taller
+    // than the 36px find bar.
+    [Theory]
+    [InlineData("balanced")]
+    [InlineData("compact")]
+    public async Task FindBoxKeepsItsOwnSize(string level)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.ListPage, level, Selectors.ListReady);
+
+        Assert.Equal(Baseline.FindBox, await page.HeightAsync(Selectors.FindBox), Tolerance);
+    }
 
     // The plan measured a 14-field form at 708px today, 533px in Balanced and 501px in Compact. The demo form has a
     // different layout, so the test keeps the same shares of the Comfortable height, within 5% (milestone C3.M).

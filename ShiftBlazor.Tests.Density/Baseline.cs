@@ -52,6 +52,11 @@ public static class Baseline
     public const double OutlinedField = 56; // Outlined, margin None
     public const double OutlinedDense = 40; // Outlined, margin Dense
     public const double OutlinedNormal = 56;
+    // Measured 11 Dec 2026, before the field rules (C3.A1).
+    public const double TextDense = 45;     // Text, margin Dense
+    public const double FilledDense = 48;   // Filled, margin Dense
+    // The list's find box: main.css makes it 31px with 14px text in every level, smaller than its find bar.
+    public const double FindBox = 31;
 
     // The 14-field sample form on the form page, three fields a row.
     public const double SampleForm = 606;
