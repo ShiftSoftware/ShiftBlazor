@@ -38,7 +38,7 @@ public partial class UserAvatar
 
     internal async Task Logout()
     {
-        await tokenStore.RemoveTokenAsync();
+        await tokenStore.LogOutAsync();
         NavigationManager.NavigateTo("/", true);
     }
 
