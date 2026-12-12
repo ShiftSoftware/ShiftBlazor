@@ -2225,6 +2225,12 @@ tr:has(> td .attention-row--info) > td {
     margin-inline-end: auto;
 }
 
+/* When no filter fits and only "+N" is left, the row keeps at least the width of "+N", so the text Find adds next to it
+   ("1 match") never cuts it off. While a filter shows, the row still shrinks freely: fitSummaryRow measures that. */
+.shift-list-find-bar > .filter-summary:not(:has(> .filter-summary-item:not([hidden]))) {
+    min-width: min-content;
+}
+
 .filter-summary > [hidden] {
     display: none !important;
 }
