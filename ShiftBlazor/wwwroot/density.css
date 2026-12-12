@@ -329,7 +329,14 @@ html[data-shift-density] .mud-popover.shift-column-editor .d-flex.flex-row .drag
    - the shrunk label (S): the label line (1.15rem) at the 0.75 scale MudBlazor uses above a value (13.8px).
    An outlined field puts its text line in the middle: (C - L) / 2 above and below it. A filled field puts the
    shrunk label at the top inside its box, then the text line, then the rest below. A text field (no box) puts
-   the shrunk label above the text line, then splits the rest above and below the line.
+   the shrunk label above the text line, then splits the rest above and below the line. A text field without a
+   label puts its text line in the middle, like an outlined field.
+
+   Click targets: a one-line input fills the whole field height, so it is never shorter than 24px. The number
+   field's up and down buttons take half the field each (18.5px in Balanced, 16.5px in Compact). That is not
+   smaller than the smallest ones in Comfortable (14.5px, in a dense text field), but smaller than in an outlined
+   or filled field in Comfortable (20 to 28px); making them 24px is a later step. In a text field, the input
+   reaches up under the label: the label lets clicks pass through it to the input.
 
    Labels: MudBlazor moves a label with "transform", with different values for right to left. These rules only
    move a label up or down, with the separate "translate" property, which adds to MudBlazor's transform. So
@@ -374,20 +381,38 @@ html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift
     margin-top: calc(2 * 0.75 * 1.15rem + 1.1876 * var(--shift-density-input-font) - var(--shift-density-control));
 }
 
-/* Text (no box): the shrunk label above, then the text line with the rest split above and below it. A field
-   without a label has no space above for it, so it is one shrunk label shorter. */
+/* Text (no box): the shrunk label above, then the text line with the rest split above and below it. The
+   label space is padding inside the input box (MudBlazor uses a margin outside it), so the whole field
+   height is the input's: the input reaches up under the label with a negative margin. Icons and the clear
+   button stay on the text line, because the padding of the input box is not part of the space they are
+   centred in. The number field's up and down buttons fill the whole input box, label space included. */
 html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input.mud-input-text.mud-input-text-with-label {
-    margin-top: calc(0.75 * 1.15rem);
+    margin-top: 0;
+    padding-top: calc(0.75 * 1.15rem);
 }
 
-html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > :is(input, div.mud-input-slot).mud-input-root.mud-input-root-text {
-    padding-top: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input.mud-input-text-with-label > :is(input, div.mud-input-slot).mud-input-root.mud-input-root-text {
+    margin-top: calc(-0.75 * 1.15rem);
+    padding-top: calc(0.75 * 1.15rem + (var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
     padding-bottom: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
 }
 
-html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > textarea.mud-input-root.mud-input-root-text {
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input.mud-input-text-with-label > textarea.mud-input-root.mud-input-root-text {
     margin-top: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
     margin-bottom: calc((var(--shift-density-control) - 0.75 * 1.15rem - 1.1876 * var(--shift-density-input-font)) / 2);
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* Text without a label: the text line in the middle, as in an outlined field. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input.mud-input-text:not(.mud-input-text-with-label) > :is(input, div.mud-input-slot).mud-input-root.mud-input-root-text {
+    padding-top: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
+    padding-bottom: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input.mud-input-text:not(.mud-input-text-with-label) > textarea.mud-input-root.mud-input-root-text {
+    margin-top: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
+    margin-bottom: calc((var(--shift-density-control) - 1.1876 * var(--shift-density-input-font)) / 2);
     padding-top: 0;
     padding-bottom: 0;
 }

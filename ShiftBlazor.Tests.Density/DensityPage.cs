@@ -253,7 +253,8 @@ public sealed class DensityPage : IAsyncDisposable
     /// <summary>
     /// Every MudBlazor field on the page that is not built inside a MudField (C3.B1 adapts those): the field without its
     /// helper text must be <paramref name="control"/> px tall, one text line more for each line after the first of a
-    /// multi-line field, and one shrunk label less for a text field without a label. A resting label
+    /// multi-line field. A one-line input must fill the whole field height, so the part a user clicks is as tall as
+    /// the field (and the number field's up and down buttons, half of it each, are as big as they can be). A resting label
     /// (empty field) must have the input's text size and sit in the middle of an outlined or filled box, or on the text
     /// line of a text field. A shrunk label must keep the 1rem text size that MudBlazor scales to 12px, and sit across
     /// the top border (outlined), at the top of the box (filled) or at the top of the field (text). An icon at the
@@ -278,10 +279,8 @@ public sealed class DensityPage : IAsyncDisposable
                         checkedFields++;
                         const where = `${group.dataset.densityGroup} #${i}`;
                         const label = container.querySelector(':scope > label.mud-input-label');
-                        // A text field without a label has no room above for one: one shrunk label (0.75 x 1.15rem)
-                        // shorter. A multi-line field has one more text line for each line after the first.
+                        // A multi-line field has one more text line for each line after the first.
                         let expected = control;
-                        if (!label && field.classList.contains('mud-input-text')) expected -= 0.75 * 1.15 * rem;
                         if (input.matches('textarea')) expected += (input.rows - 1) * parseFloat(getComputedStyle(field).lineHeight);
                         const height = container.getBoundingClientRect().height;
                         if (Math.abs(height - expected) > 0.5)
@@ -289,6 +288,8 @@ public sealed class DensityPage : IAsyncDisposable
 
                         const box = field.getBoundingClientRect();
                         const inputBox = input.getBoundingClientRect();
+                        if (!input.matches('textarea') && Math.abs(inputBox.height - height) > 0.5)
+                            problems.push(`${where}: the input is ${inputBox.height.toFixed(1)}px, not the whole field (${height.toFixed(1)}px)`);
                         const inputStyle = getComputedStyle(input);
                         const line = { top: inputBox.top + parseFloat(inputStyle.paddingTop), bottom: inputBox.bottom - parseFloat(inputStyle.paddingBottom) };
 
