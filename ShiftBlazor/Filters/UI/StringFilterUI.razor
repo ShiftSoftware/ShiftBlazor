@@ -3,64 +3,32 @@
 @inherits FilterUIBase
 
 <div style="width: 100%;" class="@ClassName">
-	<MudField Label="@Label" InnerPadding="false" Disabled="@(ParentDisabled || Filter.AllowedOperators is { Count: 0 })">
-		<MudStack Row>
+	<MudField Label="@Label" InnerPadding="false" Variant="Variant.Outlined" Margin="Margin.Dense" Class="@FieldClass" Disabled="@(ParentDisabled || Filter.AllowedOperators is { Count: 0 })">
+		<MudStack Row Spacing="0" AlignItems="AlignItems.Center">
 			@if (Filter.AllowedOperators is { } operators)
 			{
-				<MudSelect T="ODataOperator" Value="Filter.Operator" ValueChanged="OperatorChanged"
-				           Disabled="@(ParentDisabled || operators.Count <= 1)" Underline="false" Style="min-width: 100px">
-					@foreach (var op in operators)
-					{
-						<MudSelectItem Value="op">@op.Describe()</MudSelectItem>
-					}
-				</MudSelect>
-				<MudTextField T="string" Value="(string?)Filter.Value" ValueChanged="ValueChanged" Clearable Underline="false"
-				              Disabled="@(ParentDisabled || operators.Count == 0)" />
+				@* Protected (PII) field: the picker offers only the allowed operators, and is a lock when there is one or none. *@
+				<FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
+				@if (operators.Count == 0 && !Filter.HasValue())
+				{
+					@* No access: the filter is never sent (StringFilterModel), so say so instead of showing an empty, disabled box. *@
+					<span class="filter-no-value filter-no-access">No access</span>
+				}
+				else
+				{
+					<MudTextField T="string" Value="(string?)Filter.Value" ValueChanged="ValueChanged" Clearable Underline="false"
+					              Disabled="@(ParentDisabled || operators.Count == 0)" />
+				}
 			}
 			else if (Filter is StringFilterModel stringFilter && stringFilter.AutocompleteOptions != null)
 			{
-				<MudMenu Style="padding: 4px 0;" OpenChanged="OnMenuOpened" Disabled="ParentDisabled">
-					<ActivatorContent>
-						<div @onclick="context.ToggleAsync" style="display:flex;align-items:center;cursor:pointer;">
-							<MudText>@Filter.Operator.Describe()</MudText>
-							<MudIcon Color="Color.Default" Style="margin-inline-start: 5px" Icon="@MenuIcon"/>
-						</div>
-					</ActivatorContent>
-					<ChildContent>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.In))">@ODataOperator.In.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotIn))">@ODataOperator.NotIn.Describe()</MudMenuItem>
-					</ChildContent>
-				</MudMenu>
+				<FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
 				<DynamicComponent Type="AutocompleteType" Parameters="AutocompleteParameters" />
 			}
 			else
 			{
-				<MudMenu Style="padding: 4px 0;" OpenChanged="OnMenuOpened" Disabled="ParentDisabled">
-					<ActivatorContent>
-						<div @onclick="context.ToggleAsync" style="display:flex;align-items:center;cursor:pointer;">
-							<MudText>@Filter.Operator.Describe()</MudText>
-							<MudIcon Color="Color.Default" Style="margin-inline-start: 5px" Icon="@MenuIcon"/>
-						</div>
-					</ActivatorContent>
-					<ChildContent>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.Equal))">@ODataOperator.Equal.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotEqual))">@ODataOperator.NotEqual.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.StartsWith))">@ODataOperator.StartsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotStartsWith))">@ODataOperator.NotStartsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.EndsWith))">@ODataOperator.EndsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotEndsWith))">@ODataOperator.NotEndsWith.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.Contains))">@ODataOperator.Contains.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotContains))">@ODataOperator.NotContains.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.IsNotEmpty))">@ODataOperator.IsNotEmpty.Describe()</MudMenuItem>
-						<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.IsEmpty))">@ODataOperator.IsEmpty.Describe()</MudMenuItem>
-						@if (AllowAutocomplete)
-						{
-							<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.In))">@ODataOperator.In.Describe()</MudMenuItem>
-							<MudMenuItem OnClick="@((x) => OperatorChanged(ODataOperator.NotIn))">@ODataOperator.NotIn.Describe()</MudMenuItem>
-						}
-					</ChildContent>
-				</MudMenu>
+				<FilterOperatorPicker Filter="Filter" OperatorChanged="OperatorChanged" Disabled="ParentDisabled" />
 
 				@if (AllowAutocomplete && IsMultiSelectOperator(Filter.Operator))
 				{
@@ -73,6 +41,11 @@
 								  Clearable
 								  Underline="false"
 								  ValueChanged="ValueChanged" />
+				}
+				else
+				{
+					@* "Is empty" / "Is not empty" need no value: say so in the field instead of leaving a gap. *@
+					<span class="filter-no-value">@Filter.Operator.Describe()</span>
 				}
 			}
 
@@ -121,6 +94,14 @@
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.Clearable)] = true;
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.Underline)] = false;
 			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.GroupSelectedValues)] = true;
+			// Show the picked values as "first" and "+N" (same menu behind it) instead of only their count.
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.SelectedValuesGroupTemplate)] =
+				typeof(StringFilterUI).GetMethod(nameof(GroupTemplate), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+					.MakeGenericMethod(stringFilter.DtoType).Invoke(null, [Filter])!;
+			// The list that opens looks like the other filter lists (compact rows, field name on top), as in the prototype.
+			// A page that passes its own DropdownClass or BeforeItemsTemplate (AdditionalParameters, below) keeps its own.
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.DropdownClass)] = "filter-menu filter-lookup-menu";
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.BeforeItemsTemplate)] = ListTitle;
 
 			if (stringFilter.AutocompleteOptions?.AdditionalParameters is not null)
 			{
@@ -129,6 +110,11 @@
 					AutocompleteParameters[key] = stringFilter.AutocompleteOptions!.AdditionalParameters![key];
 				}
 			}
+
+			// Every filter box stays one line, as in the prototype: the picks are always grouped as "first" and "+N",
+			// even when a page asks for one chip per pick (GroupSelectedValues = false), which made the box grow a line
+			// per row of chips. Each pick can still be removed: click the box, and untick it in the list (or x clears all).
+			AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.GroupSelectedValues)] = true;
 
 			if (stringFilter.AutocompleteOptions != null)
 			{
@@ -141,6 +127,7 @@
 					!string.IsNullOrWhiteSpace(ShiftList?.EntitySet))
 			{
 				AllowAutocomplete = true;
+				stringFilter.CanPickFromList = true;
 				AutocompleteParameters[nameof(ShiftAutocomplete<ShiftEntityDTOBase>.EntitySet)] = ShiftList.EntitySet;
 				if (IsMultiSelectOperator(stringFilter.Operator))
 				{
@@ -187,6 +174,18 @@
 
 		base.OperatorChanged(oDataOperator);
 	}
+
+	private RenderFragment ListTitle => @<div class="filter-operator-title filter-menu-title">@Label</div>;
+
+	// The autocomplete's type is only known at run time (the filter's DTO), hence the generic method above.
+	private static RenderFragment<Components.ShiftAutocomplete.SelectedValuesGroupContext<T>> GroupTemplate<T>(FilterModelBase filter) where T : ShiftEntityDTOBase =>
+		group => builder =>
+		{
+			builder.OpenComponent<FilterAutocompleteGroup<T>>(0);
+			builder.AddAttribute(1, nameof(FilterAutocompleteGroup<T>.Group), group);
+			builder.AddAttribute(2, nameof(FilterAutocompleteGroup<T>.Filter), filter);
+			builder.CloseComponent();
+		};
 
 	private bool IsMultiSelectOperator(ODataOperator oDataOperator)
 	{
