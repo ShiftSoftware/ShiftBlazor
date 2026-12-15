@@ -418,6 +418,87 @@ public class ShiftFormBasicTests : ShiftBlazorTestContext
         Assert.Contains("second", cut.Find("header").ToHtml());
     }
 
+    /// <summary>
+    ///     The form is busy from the first moment of a task, also while a handler of OnTaskStart is still
+    ///     waiting. A second click in that time must do nothing.
+    /// </summary>
+    [Fact]
+    public async Task ShouldIgnoreSecondTaskWhileOnTaskStartIsWaiting()
+    {
+        var runs = 0;
+        var handler = new TaskCompletionSource();
+        var cut = Render<ShiftFormBasic<SampleDTO>>(parameters => parameters
+            .Add(p => p.OnTaskStart, async (ShiftEvent<FormTasks> e) => await handler.Task));
+
+        Task first = default!, second = default!;
+        await cut.InvokeAsync(() =>
+        {
+            first = cut.Instance.RunTask(FormTasks.Save, () => { runs++; return ValueTask.CompletedTask; });
+            second = cut.Instance.RunTask(FormTasks.Save, () => { runs++; return ValueTask.CompletedTask; });
+        });
+
+        Assert.True(cut.Instance.DisableSubmit);
+
+        handler.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(1, runs);
+        Assert.Equal(FormTasks.None, cut.Instance.TaskInProgress);
+    }
+
+    /// <summary>
+    ///     When OnTaskStart cancels the task, the form must be free again, so that the user can try again.
+    /// </summary>
+    [Fact]
+    public async Task ShouldBeFreeAgainWhenOnTaskStartCancelsTheTask()
+    {
+        var runs = 0;
+        var cancel = true;
+        IRenderedComponent<ShiftFormBasic<SampleDTO>> cut = default!;
+        cut = Render<ShiftFormBasic<SampleDTO>>(parameters => parameters
+            .Add(p => p.OnTaskStart, (ShiftEvent<FormTasks> e) =>
+            {
+                // An app page renders again when its handler runs, so the form is on screen as busy here.
+                cut.Render();
+                Assert.True(FindSubmitButton(cut).Find("button").HasAttribute("disabled"));
+                e.ShouldPreventDefault = cancel;
+            }));
+
+        Task Run() => cut.InvokeAsync(() => cut.Instance.RunTask(FormTasks.Save, () => { runs++; return ValueTask.CompletedTask; }));
+
+        await Run();
+        Assert.Equal(0, runs);
+        Assert.Equal(FormTasks.None, cut.Instance.TaskInProgress);
+        Assert.False(FindSubmitButton(cut).Find("button").HasAttribute("disabled"));
+
+        cancel = false;
+        await Run();
+        Assert.Equal(1, runs);
+    }
+
+    /// <summary>
+    ///     When a handler of OnTaskStart throws, the error still reaches the app, but the form must not stay busy.
+    /// </summary>
+    [Fact]
+    public async Task ShouldBeFreeAgainWhenOnTaskStartThrows()
+    {
+        FormTasks? taskInHandler = null;
+        ShiftFormBasic<SampleDTO> form = default!;
+        var cut = Render<ShiftFormBasic<SampleDTO>>(parameters => parameters
+            .Add(p => p.OnTaskStart, (ShiftEvent<FormTasks> e) =>
+            {
+                taskInHandler = form.TaskInProgress;
+                throw new InvalidOperationException("handler failed");
+            }));
+        form = cut.Instance;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            cut.InvokeAsync(() => form.RunTask(FormTasks.Save, () => ValueTask.CompletedTask)));
+
+        Assert.Equal(FormTasks.Save, taskInHandler);
+        Assert.Equal(FormTasks.None, form.TaskInProgress);
+    }
+
     [Fact]
     public void ShouldMakeFormScrollableInModal()
     {

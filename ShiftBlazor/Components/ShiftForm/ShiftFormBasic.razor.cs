@@ -550,10 +550,27 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
             return;
         }
 
-        await _OnTaskStart.InvokeAsync(Task);
-        if (await OnTaskStart.PreventableInvokeAsync(Task)) return;
-
+        // Busy before the first await. Set after it, a second click during OnTaskStart would start the task again.
         TaskInProgress = Task;
+
+        var started = false;
+
+        try
+        {
+            await _OnTaskStart.InvokeAsync(Task);
+            started = !await OnTaskStart.PreventableInvokeAsync(Task);
+        }
+        finally
+        {
+            if (!started)
+            {
+                // The task was cancelled or OnTaskStart threw. The form may be on screen as busy, so draw it again.
+                TaskInProgress = FormTasks.None;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+
+        if (!started) return;
 
         try
         {
