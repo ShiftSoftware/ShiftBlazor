@@ -482,32 +482,24 @@ public class ShiftEntityFormTests : ShiftBlazorTestContext
         Assert.EndsWith($"{title} ({comp.Instance.Value.ID})", comp.Instance.DocumentTitle);
     }
 
-    //[Fact]
-    //public void ShouldReziseForm()
-    //{
-    //    var comp = Render<MudDialogInstance>(DialogParameters => DialogParameters
-    //        .Add(p => p.Id, Guid.NewGuid())
-    //        .Add(p => p.Title, "Dialog Title")
-    //        .Add(p => p.Options, new DialogOptions { FullScreen = false })
-    //        .Add<ShiftEntityForm<SampleDTO>>(p => p.Content, z => z
-    //            .Add(p => p.Endpoint, path)
-    //            .Add(p => p.Key, "1")
-    //        )
-    //    );
+    [Fact]
+    public async Task ShouldResizeFormInDialog()
+    {
+        var providers = Render<IncludeMudProviders>();
+        var dialogs = Services.GetRequiredService<IDialogService>();
+        await providers.InvokeAsync(() => dialogs.ShowAsync<ShiftEntityForm<SampleDTO>>("", new DialogParameters { { "Endpoint", path }, { "Key", "1" } }));
+        var form = providers.FindComponent<ShiftEntityForm<SampleDTO>>();
 
-    //    var entityForm = comp.FindComponent<ShiftEntityForm<SampleDTO>>().Instance;
+        await form.Find("button[aria-label=Maximize]").ClickAsync(new());
 
-    //    Assert.False(entityForm.MudDialog!.Options.FullScreen);
+        Assert.True(form.Instance.MudDialog!.Options.FullScreen);
+        Assert.NotEmpty(providers.FindAll(".mud-dialog-fullscreen"));
 
-    //    var maxButton = comp
-    //        .FindComponent<MudToolBar>()
-    //        .FindComponents<MudTooltip>()
-    //        .First(x => x.Instance.Text == "Maximize");
+        await form.Find("button[aria-label=Minimize]").ClickAsync(new());
 
-    //    comp.InvokeAsync(() => maxButton.Find("button").Click());
-
-    //    comp.WaitForAssertion(() => Assert.True(entityForm.MudDialog!.Options.FullScreen));
-    //}
+        Assert.False(form.Instance.MudDialog!.Options.FullScreen);
+        Assert.Empty(providers.FindAll(".mud-dialog-fullscreen"));
+    }
 
 
     [Fact]

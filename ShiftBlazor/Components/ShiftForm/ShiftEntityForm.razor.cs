@@ -1342,18 +1342,22 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
     }
 
-    public void ResizeForm()
+    /// <summary>Switches a form in a dialog between full screen and its normal size.</summary>
+    public async Task ResizeForm()
     {
         if (MudDialog == null)
         {
             return;
         }
 
-        Maximized = MudDialog.Options.FullScreen != true;
-        MudDialog.SetOptionsAsync(MudDialog.Options with
+        var maximize = MudDialog.Options.FullScreen != true;
+
+        await MudDialog.SetOptionsAsync(MudDialog.Options with
         {
-            FullScreen = Maximized,
+            FullScreen = maximize,
         });
+
+        Maximized = maximize;
     }
 
     internal async Task FetchItem(DateTimeOffset? asOf = null)
