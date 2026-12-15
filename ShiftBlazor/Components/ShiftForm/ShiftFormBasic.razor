@@ -81,7 +81,9 @@
 
                 <ShiftValidator @ref="shiftValidator" DisableValidationOnFieldChange="OnlyValidateOnSubmit" EnableFluentValidation Validator="Validator" />
 
-                <div @ref="ContentContainerRef" class="@ContentCssClass">
+                <div @ref="ContentContainerRef" class="@ContentCssClass"
+                     @onkeydown="_userStarts.Run" @onpointerdown="_userStarts.Run"
+                     @onchange="_userChanges.Run" @onfocusout="_userChanges.Run">
                     <div class="pa-6">
                         <CascadingValue Value="Mode < FormModes.Edit" Name="@FormHelper.ParentReadOnlyName">
                         <CascadingValue Value="TaskInProgress != FormTasks.None" Name="@FormHelper.ParentDisabledName">

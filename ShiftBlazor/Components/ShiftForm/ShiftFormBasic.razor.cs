@@ -16,6 +16,7 @@ using ShiftSoftware.ShiftBlazor.Utils;
 using ShiftSoftware.ShiftEntity.Model;
 using ShiftSoftware.TypeAuth.Core;
 using ShiftSoftware.TypeAuth.Core.Actions;
+using System.Text.Json;
 
 namespace ShiftSoftware.ShiftBlazor.Components;
 
@@ -221,6 +222,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
                 _editContext.OnFieldChanged -= FieldChangedHandler;
 
             _editContext = value;
+            ForgetUntrackedChanges();
 
             if (_editContext != null)
                 _editContext.OnFieldChanged += FieldChangedHandler;
@@ -239,7 +241,92 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
                                               && !Embedded
                                               && !_changesAreHandled
                                               && Mode >= FormModes.Edit
-                                              && EditContext?.IsModified() == true;
+                                              && HasChanges;
+
+    /// <summary>Whether the user changed something since the form got its value.</summary>
+    internal bool HasChanges => EditContext?.IsModified() == true || _changedWithoutFor;
+
+    // The EditContext hears only about fields that have For. For the other fields the form compares its value with
+    // the value from just before the user started. A field that is not part of the value, such as a search box,
+    // makes no difference there.
+    private string? _valueBeforeUser;
+    private bool _userStarted;
+    private bool _changedWithoutFor;
+    private int _comparison;
+    internal readonly QuietHandler _userStarts;
+    internal readonly QuietHandler _userChanges;
+
+    public ShiftFormBasic()
+    {
+        _userStarts = new(UserStarts);
+        _userChanges = new(CompareSoon);
+    }
+
+    /// <summary>Handles an event of the page without drawing the form again, which an event handler does by itself.</summary>
+    internal sealed class QuietHandler(System.Action action) : IHandleEvent
+    {
+        public void Run() => action();
+
+        Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem item, object? arg) => item.InvokeAsync(arg);
+    }
+
+    private void UserStarts()
+    {
+        if (_userStarted || Mode < FormModes.Edit || Embedded || DisableUnsavedChangesWarning)
+            return;
+
+        _userStarted = true;
+        _valueBeforeUser = ValueAsText();
+    }
+
+    private void CompareSoon()
+    {
+        if (!_userStarted || HasChanges)
+            return;
+
+        var comparison = ++_comparison;
+
+        _ = InvokeAsync(async () =>
+        {
+            // The input hands over its value first, and several events of one change need only one comparison.
+            await Task.Delay(100);
+
+            if (comparison == _comparison && CompareWithValueBeforeUser())
+                StateHasChanged();
+        });
+    }
+
+    /// <summary>Returns <c>true</c> when this comparison is the first one that finds a change.</summary>
+    private bool CompareWithValueBeforeUser()
+    {
+        if (_valueBeforeUser == null || HasChanges || ValueAsText() is not { } now || now == _valueBeforeUser)
+            return false;
+
+        _changedWithoutFor = true;
+        _changesAreHandled = false;
+        return true;
+    }
+
+    private string? ValueAsText()
+    {
+        try
+        {
+            return JsonSerializer.Serialize(Value);
+        }
+        catch (Exception)
+        {
+            // Not every value can be written as JSON. Such a form still sees the changes of fields that have For.
+            return null;
+        }
+    }
+
+    private protected void ForgetUntrackedChanges()
+    {
+        _userStarted = false;
+        _valueBeforeUser = null;
+        _changedWithoutFor = false;
+        _comparison++;
+    }
 
     internal virtual string _SubmitText { get; set; } = "Submit";
     internal bool AlertEnabled { get; set; } = false;
@@ -379,6 +466,9 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
             EditContext.OnFieldChanged -= SuppressDirtyOnLoadHandler;
             EditContext = new EditContext(Value);
         }
+
+        // A bound field draws the page again, and the page draws the form again.
+        CompareSoon();
     }
 
     protected override async Task OnInitializedAsync()
@@ -546,7 +636,9 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     internal async Task<bool> ConfirmClose(string? messageBody = null)
     {
-        if (EditContext?.IsModified() == true)
+        CompareWithValueBeforeUser();
+
+        if (HasChanges)
         {
             var message = new Message
             {
@@ -623,7 +715,10 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     {
         // Here the app saves, so the form can only know that the app took the values.
         if (!await OnValidSubmit.PreventableInvokeAsync(context))
+        {
             _changesAreHandled = true;
+            ForgetUntrackedChanges();
+        }
     }
 
     internal virtual async Task SubmitHandler(EditContext context, FormTasks formTask = FormTasks.Save)

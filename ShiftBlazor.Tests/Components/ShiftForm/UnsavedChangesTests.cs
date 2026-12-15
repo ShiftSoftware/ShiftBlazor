@@ -160,6 +160,82 @@ public class UnsavedChangesTests : ShiftBlazorTestContext
         Assert.Empty(providers.FindComponents<PopupMessage>());
     }
 
+    /// <summary>City has no For, so the EditContext never hears about it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShouldNoticeAChangeInAFieldWithoutFor(bool entityForm)
+    {
+        var providers = Render<IncludeMudProviders>();
+        IRenderedComponent<IComponent> host = entityForm ? Render<EntityFormWithFields>() : Render<FormWithFields>();
+
+        host.FindAll("input")[2].KeyDown("E");
+        Type(host, 2, "Erbil");
+
+        host.WaitForAssertion(() => Assert.True(IsMarked(host)));
+
+        var before = Nav.Uri;
+        await host.InvokeAsync(() => Nav.NavigateTo("/somewhere-else"));
+        await Answer(providers, false);
+
+        Assert.Equal(before, Nav.Uri);
+    }
+
+    /// <summary>The user is faster than the comparison: types and presses Cancel at once.</summary>
+    [Fact]
+    public async Task ShouldAskOnCancelRightAfterAChangeWithoutFor()
+    {
+        var providers = Render<IncludeMudProviders>();
+        var host = Render<EntityFormWithFields>(p => p.Add(x => x.Key, "1"));
+        var form = host.FindComponent<ShiftEntityForm<SampleDTO>>();
+        host.WaitForAssertion(() => Assert.True(form.Instance.Value.ID != null && form.Instance.TaskInProgress == FormTasks.None));
+        await host.InvokeAsync(() => form.Instance.EditItem());
+        host.FindAll("input")[2].KeyDown("E");
+        Type(host, 2, "Erbil");
+
+        var cancel = host.InvokeAsync(() => form.Instance.CancelChanges());
+        await Answer(providers, true);
+        await cancel;
+
+        Assert.Equal(FormModes.View, form.Instance.Mode);
+        Assert.Null(host.Instance.Value.City);
+        Assert.False(IsMarked(host));
+    }
+
+    /// <summary>What the app fills in by itself is not a change by the user, and a click alone changes nothing.</summary>
+    [Fact]
+    public async Task ShouldNotMarkTheFormWithoutAChangeByTheUser()
+    {
+        var host = Render<FormWithFields>();
+
+        host.Instance.Value.City = "filled in by the app";
+        host.Render();
+        host.FindAll("input")[2].PointerDown();
+        host.FindAll("input")[2].FocusOut();
+        await Task.Delay(400);
+
+        Assert.False(IsMarked(host));
+    }
+
+    [Fact]
+    public async Task ShouldForgetAChangeWithoutForAfterTheSave()
+    {
+        var host = Render<EntityFormWithFields>(p => p.Add(x => x.OnSaveAction, FormOnSaveAction.ViewFormOnSave));
+        host.FindAll("input")[2].KeyDown("E");
+        Type(host, 2, "Erbil");
+        host.WaitForAssertion(() => Assert.True(IsMarked(host)));
+        Type(host, 0, "Sara");
+        Type(host, 1, "Ali");
+
+        var form = host.FindComponent<ShiftEntityForm<SampleDTO>>();
+        await host.InvokeAsync(() => form.Instance.SubmitHandler(form.Instance.EditContext));
+        await Task.Delay(400);
+
+        Assert.Equal(FormModes.View, form.Instance.Mode);
+        Assert.False(form.Instance.HasChanges);
+        Assert.False(IsMarked(host));
+    }
+
     [Fact]
     public async Task ShouldStillAskAfterAFailedSave()
     {
