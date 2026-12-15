@@ -1,5 +1,6 @@
 ﻿@using ShiftSoftware.ShiftBlazor.Enums
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
 @using ShiftSoftware.TypeAuth.Core
 @typeparam T where T : class, new()
 @namespace ShiftSoftware.ShiftBlazor.Components
@@ -8,6 +9,11 @@
 
 <CascadingValue Value="this" Name="ShiftForm">
 <article style="height: 100%;" id="@($"Form-{Id}")">
+    @if (WarnsAboutUnsavedChanges)
+    {
+        <NavigationLock ConfirmExternalNavigation="true" OnBeforeInternalNavigation="ConfirmLeaving" />
+    }
+
     <MudFocusTrap Disabled="MudDialog == null" DefaultFocus="DefaultFocus.Element">
         
         <MudPaper Elevation="25" Class="shift-form-paper" Style="height: 100%;">
@@ -18,6 +24,8 @@
                     <MudToolBar Dense="true" Class="light-toolbar shift-toolbar-header" Style="@ColorHelperClass.GetToolbarStyles(NavColor, NavIconFlatColor)">
                         <MudIcon Icon="@IconSvg"></MudIcon>
                         <MudText Class="px-4" Style="margin:0;">@(Title ?? Loc["FormDefaultTitle"])</MudText>
+
+                        <span class="shift-unsaved-mark @(WarnsAboutUnsavedChanges ? "show" : null)" role="status" title="@UnsavedMarkText">@(WarnsAboutUnsavedChanges ? UnsavedMarkText : null)</span>
 
                         @ToolbarStartTemplate
 

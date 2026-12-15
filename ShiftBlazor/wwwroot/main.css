@@ -53,6 +53,33 @@
     margin-inline-end: -12px;
 }
 
+/* The dot after the form title while it has unsaved changes. Its text is for screen readers and the tooltip. */
+.shift-unsaved-mark {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    overflow: hidden;
+    color: transparent;
+    font-size: 0;
+    background-color: var(--mud-palette-warning);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 320ms ease, visibility 0s linear 320ms;
+}
+
+    .shift-unsaved-mark.show {
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
+    }
+
+@media (prefers-reduced-motion: reduce) {
+    .shift-unsaved-mark {
+        transition: none;
+    }
+}
+
 .user-avatar-dropdown .mud-list-item-icon {
     min-width: 40px;
 }

@@ -840,6 +840,9 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         MadeChanges = true;
 
+        // Saved, so there is nothing left to lose when the form or the app navigates from here on.
+        context.MarkAsUnmodified();
+
         if (ForceSaveAsNew)
         {
             ForceSaveAsNew = false;

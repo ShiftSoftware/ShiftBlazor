@@ -1,6 +1,7 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
@@ -25,6 +26,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     [Inject] ShiftModal ShiftModal { get; set; } = default!;
     [Inject] IDialogService DialogService { get; set; } = default!;
     [Inject] SettingManager SettingManager { get; set; } = default!;
+    [Inject] NavigationManager NavManager { get; set; } = default!;
     [Inject] ShiftBlazorLocalizer Loc { get; set; } = default!;
     [Inject] IServiceProvider ServiceProvider { get; set; } = default!;
 
@@ -191,6 +193,14 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     public bool OnlyValidateOnSubmit { get; set;  }
 
     /// <summary>
+    ///     By default, the form shows a mark next to its title while it has unsaved changes, and asks the
+    ///     user before a link, the Back button or closing the tab throws them away. Set this to <c>true</c>
+    ///     for a form that has nothing to lose, for example a sign-in form or a search form.
+    /// </summary>
+    [Parameter]
+    public bool DisableUnsavedChangesWarning { get; set; }
+
+    /// <summary>
     /// When true, renders ChildContent read-only for a supplied Value without taking over the
     /// page: no forced Create mode, no shortcut registration, no autofocus. Used by the compare view.
     /// </summary>
@@ -201,7 +211,35 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     public FormTasks TaskInProgress { get; set; }
     public Dictionary<KeyboardKeys, object> Shortcuts { get; set; } = new();
     public EditForm? Form { get; set; }
-    public EditContext EditContext { get; set; } = default!;
+    public EditContext EditContext
+    {
+        get => _editContext;
+        set
+        {
+            if (_editContext != null)
+                _editContext.OnFieldChanged -= FieldChangedHandler;
+
+            _editContext = value;
+
+            if (_editContext != null)
+                _editContext.OnFieldChanged += FieldChangedHandler;
+        }
+    }
+    private EditContext _editContext = default!;
+
+    // The changes are not lost any more: the app took them in OnValidSubmit, or the user agreed to lose them.
+    // The next change turns the warning on again.
+    private bool _changesAreHandled;
+    private bool _unsavedMarkOnScreen;
+    private Task<bool>? _leaveQuestion;
+
+    /// <summary>Whether the form warns that leaving it now loses what the user typed.</summary>
+    internal bool WarnsAboutUnsavedChanges => !DisableUnsavedChangesWarning
+                                              && !Embedded
+                                              && !_changesAreHandled
+                                              && Mode >= FormModes.Edit
+                                              && EditContext?.IsModified() == true;
+
     internal virtual string _SubmitText { get; set; } = "Submit";
     internal bool AlertEnabled { get; set; } = false;
     internal MudBlazor.Severity AlertSeverity { get; set; }
@@ -235,6 +273,8 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
                                                   && (HideSubmit || !HasWriteAccess);
     internal bool _RenderSubmitButton => Mode >= FormModes.Edit && !HideSubmit && HasWriteAccess;
 
+    internal string UnsavedMarkText => Text("UnsavedChanges", "Unsaved changes");
+
     internal ElementReference ContentContainerRef = default!;
     internal string ContentCssClass =>
         new CssBuilder("form-body")
@@ -265,8 +305,6 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         _SubmitText = string.IsNullOrWhiteSpace(SubmitText)
             ? Loc["SubmitTextDefault"]
             : SubmitText;
-
-        //NavManager.RegisterLocationChangingHandler(LocationChangingHandler);
     }
 
     protected override void OnParametersSet()
@@ -295,6 +333,8 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     protected override void OnAfterRender(bool firstRender)
     {
+        _unsavedMarkOnScreen = WarnsAboutUnsavedChanges;
+
         if (firstRender && AutoFocus && !Embedded)
         {
             Task.Delay(10).ContinueWith(async x =>
@@ -329,14 +369,69 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         }
     }
 
-    //internal ValueTask LocationChangingHandler(LocationChangingContext ctx)
-    //{
-    //    if (editContext.IsModified())
-    //    {
-    //        ctx.PreventNavigation();
-    //    }
-    //    return new ValueTask();
-    //}
+    private void FieldChangedHandler(object? sender, FieldChangedEventArgs e)
+    {
+        if (_suppressDirtyOnLoad)
+            return;
+
+        _changesAreHandled = false;
+
+        // Typing in a field does not render the form itself, so draw the mark when the first change arrives.
+        if (_unsavedMarkOnScreen != WarnsAboutUnsavedChanges)
+            _ = InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    ///     Asks the user before navigation inside the app throws unsaved changes away. The browser asks its own
+    ///     question when the tab closes or loads another site.
+    /// </summary>
+    internal async Task ConfirmLeaving(LocationChangingContext context)
+    {
+        if (!WarnsAboutUnsavedChanges)
+            return;
+
+        // During a task it is the form or the app that moves on, for example to the address of the new record.
+        // A click on a link is still the user.
+        if (TaskInProgress != FormTasks.None && !context.IsNavigationIntercepted)
+            return;
+
+        // A new query on the same page keeps the form and its values. A dialog does not survive any navigation.
+        var target = NavManager.ToAbsoluteUri(context.TargetLocation);
+        if (MudDialog == null && target.AbsolutePath == new Uri(NavManager.Uri).AbsolutePath)
+            return;
+
+        // A second click while the question is open waits for the same answer.
+        _leaveQuestion ??= ConfirmClose(Text("LeaveWarningMessage", "You have unsaved changes. Do you want to leave without saving?"));
+
+        bool leave;
+
+        try
+        {
+            leave = await _leaveQuestion;
+        }
+        finally
+        {
+            _leaveQuestion = null;
+        }
+
+        if (!leave)
+        {
+            context.PreventNavigation();
+            return;
+        }
+
+        // Without this, a full page load would make the browser ask the same question again.
+        _changesAreHandled = true;
+        StateHasChanged();
+    }
+
+    /// <summary>A text from the localization package, or <paramref name="fallback"/> for an app whose package does not have it yet.</summary>
+    internal string Text(string key, string fallback)
+    {
+        var text = Loc[key];
+
+        return text.ResourceNotFound ? fallback : text.Value;
+    }
 
     public virtual async ValueTask HandleShortcut(KeyboardKeys key)
     {
@@ -472,7 +567,9 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     internal virtual async Task ValidSubmitHandler(EditContext context)
     {
-        await OnValidSubmit.PreventableInvokeAsync(context);
+        // Here the app saves, so the form can only know that the app took the values.
+        if (!await OnValidSubmit.PreventableInvokeAsync(context))
+            _changesAreHandled = true;
     }
 
     internal virtual async Task SubmitHandler(EditContext context, FormTasks formTask = FormTasks.Save)
