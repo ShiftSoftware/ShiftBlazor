@@ -25,21 +25,23 @@
     [Parameter]
     public KeyboardKeys? KeyboardKey { get; set; }
 
+    private bool _ownsShortcut;
+
     protected override void OnInitialized()
     {
         base.OnInitialized();
 
         if (KeyboardKey != null && ShiftEntityForm is IShortcutComponent comp && ShiftList == null)
         {
-            comp?.Shortcuts.TryAdd(KeyboardKey.Value, OnClick);
+            _ownsShortcut = comp.AddShortcut(KeyboardKey.Value, OnClick);
         }
     }
 
     public void Dispose()
     {
-        if (KeyboardKey != null && ShiftEntityForm is IShortcutComponent comp && ShiftList == null)
+        if (_ownsShortcut && KeyboardKey != null && ShiftEntityForm is IShortcutComponent comp)
         {
-            comp?.Shortcuts.Remove(KeyboardKey.Value);
+            comp.Shortcuts.Remove(KeyboardKey.Value);
         }
     }
 }

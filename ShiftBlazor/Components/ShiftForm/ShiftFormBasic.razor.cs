@@ -577,6 +577,8 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     internal string Text(string key, string fallback) => Loc.Text(key, fallback);
 
+    bool IShortcutComponent.HandlesKey(KeyboardKeys key) => key is KeyboardKeys.Escape or KeyboardKeys.KeyS;
+
     public virtual async ValueTask HandleShortcut(KeyboardKeys key)
     {
         switch (key)
