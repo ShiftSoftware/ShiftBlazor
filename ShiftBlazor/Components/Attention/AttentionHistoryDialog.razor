@@ -1,10 +1,11 @@
 @namespace ShiftSoftware.ShiftBlazor.Components
+@inject ShiftSoftware.ShiftBlazor.Localization.ShiftBlazorLocalizer Loc
 
 <MudDialog>
     <TitleContent>
         <div style="display: flex; align-items: center; gap: 10px;">
             <MudIcon Icon="@Icons.Material.Filled.History" />
-            <MudText Typo="Typo.h6">Signal history</MudText>
+            <MudText Typo="Typo.h6">@Loc.Text("AttentionHistory", "Signal history")</MudText>
             @if (!string.IsNullOrWhiteSpace(EntityType))
             {
                 <MudText Typo="Typo.caption" Style="opacity: 0.7; margin-left: 4px;">

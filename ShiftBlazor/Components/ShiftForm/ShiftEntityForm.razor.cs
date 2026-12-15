@@ -298,7 +298,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             var closeRevision = Mode == FormModes.Archive;
 
             return cancelChanges || closeRevision || _RenderSubmitButton
-                ? new(_RenderSubmitButton, ForceSaveAsNew ? Loc["Save as New"] : _SubmitText, cancelChanges, closeRevision, cancelChanges && AllowSaveAsNew)
+                ? new(_RenderSubmitButton, ForceSaveAsNew ? SaveAsNewText : _SubmitText, cancelChanges, closeRevision, cancelChanges && AllowSaveAsNew)
                 : null;
         }
     }
@@ -856,6 +856,10 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         }
     }
 
+    private string AttentionHistoryText => Text("AttentionHistory", "Signal history");
+
+    private string SaveAsNewText => Text("SaveAsNew", "Save as New");
+
     internal override object? RecordKey => Key;
 
     internal override FormTasks SaveTask => ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save;
@@ -906,7 +910,6 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 return;
             throw;
         }
-
 
         if (value == null)
         {
@@ -1338,7 +1341,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             { x => x.EntityType, typeof(T).Name },
             { x => x.EntityId, Key?.ToString() },
         };
-        await DialogService.ShowAsync<AttentionHistoryDialog>("Signal history", parameters,
+        await DialogService.ShowAsync<AttentionHistoryDialog>(AttentionHistoryText, parameters,
             new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
     }
 

@@ -723,6 +723,9 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         }
     }
 
+    /// <summary>The name of the form inside a sentence, where an empty title would leave a gap.</summary>
+    internal string NameInText => string.IsNullOrWhiteSpace(Title) ? Loc["FormDefaultTitle"] : Title;
+
     internal string GetTitle() => Title ?? Loc["FormDefaultTitle"] ?? string.Empty;
 
     /// <summary>The key of the record, for a form that has one.</summary>
@@ -839,9 +842,9 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         catch (Exception e)
         {
             #if DEBUG
-                MsgService.Error(Loc["FormTaskError", Loc[$"FormTask{Task.ToString()}"]], e.Message, e.ToString(), buttonText: Loc["DropdownViewButtonText"]);
+                MsgService.Error(Loc["FormTaskError", Text($"FormTask{Task}", Task.ToString())], e.Message, e.ToString(), buttonText: Loc["DropdownViewButtonText"]);
             #else
-                MsgService.Error(Loc["FormTaskError", Loc[$"FormTask{Task.ToString()}"]], buttonText: Loc["DropdownViewButtonText"]);
+                MsgService.Error(Loc["FormTaskError", Text($"FormTask{Task}", Task.ToString())], buttonText: Loc["DropdownViewButtonText"]);
             #endif
         }
 

@@ -34,11 +34,11 @@
 
                         @if (_RenderAttentionBell)
                         {
-                            <MudTooltip Text="Signal history">
+                            <MudTooltip Text="@AttentionHistoryText">
                                 <MudButtonExtended Variant="Variant.Text"
                                                     Color="Color.Tertiary"
                                                     Style="min-width:40px;"
-                                                    aria-label="Signal history"
+                                                    aria-label="@AttentionHistoryText"
                                                     OnClick="OpenAttentionHistory">
                                     <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" />
                                 </MudButtonExtended>
@@ -174,7 +174,7 @@
                                         ShowAcknowledgeButton="@(!ClearAttentionOnOpen)"
                                         OnAcknowledge="HandleAttentionAcknowledge"
                                         OnClearSignal="ClearAttentionSignal"
-                                        FooterNote="@(ClearAttentionOnOpen ? "Automatically acknowledged on open" : null)" />
+                                        FooterNote="@(ClearAttentionOnOpen ? Text("AttentionAutoAcknowledged", "Automatically acknowledged on open") : null)" />
                     </FormBanner>
                 </Banners>
             </ShiftFormHeader>
@@ -237,7 +237,7 @@
                                 else
                                 {
                                     <MudAlert Severity="Severity.Error">
-                                        @(Mode >= FormModes.Edit ? Loc["WriteAccessDenied", GetTitle()] : Loc["ReadAccessDenied", GetTitle()])
+                                        @(Mode >= FormModes.Edit ? Loc["WriteAccessDenied", NameInText] : Loc["ReadAccessDenied", NameInText])
                                     </MudAlert>
                                 }
                                 
@@ -272,7 +272,7 @@
                             @if (FooterButtons?.SaveAsNew == true)
                             {
                                 <MudMenu Color="Color.Primary" Disabled="@DisableSubmit" Icon="@Icons.Material.Filled.ArrowDropDown" AriaLabel="@Text("MoreSaveOptions", "More ways to save")">
-                                    <MudMenuItem OnClick="async () => await SubmitHandler(this.EditContext, FormTasks.SaveAsNew)" IconColor="Color.Primary" Icon="@Icons.Material.Filled.SaveAs">@Loc["Save as New"]</MudMenuItem>
+                                    <MudMenuItem OnClick="async () => await SubmitHandler(this.EditContext, FormTasks.SaveAsNew)" IconColor="Color.Primary" Icon="@Icons.Material.Filled.SaveAs">@SaveAsNewText</MudMenuItem>
                                 </MudMenu>
                             }
                         </SaveMenu>
