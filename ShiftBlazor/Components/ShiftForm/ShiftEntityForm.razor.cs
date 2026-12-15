@@ -1021,13 +1021,9 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         await base.SetValue(value);
 
+        // Here and not in the background: the user edits this same object, and Cancel must restore it as it was loaded.
         if (copyValue)
-        {
-            _ = Task.Run(() =>
-            {
-                OriginalValue = JsonSerializer.Serialize(value);
-            });
-        }
+            OriginalValue = JsonSerializer.Serialize(value);
 
         if (AttentionSignals is null && !IsCreateMode)
             await LoadAttentionSignalsInternal();

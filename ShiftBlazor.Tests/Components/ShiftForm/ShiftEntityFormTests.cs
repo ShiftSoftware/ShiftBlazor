@@ -317,6 +317,23 @@ public class ShiftEntityFormTests : ShiftBlazorTestContext
 
     }
 
+    /// <summary>The copy is made before anybody can change the value, so Cancel never restores a changed one.</summary>
+    [Fact]
+    public async Task ShouldCopyTheOriginalValueBeforeItCanChange()
+    {
+        var comp = Render<ShiftEntityForm<SampleDTO>>(p => p.Add(x => x.Endpoint, path).Add(x => x.Key, "1"));
+        var value = new SampleDTO { ID = "1", Name = "before" };
+
+        await comp.InvokeAsync(async () =>
+        {
+            await comp.Instance.SetValue(value);
+            value.Name = "after";
+        });
+
+        Assert.Contains("before", comp.Instance.OriginalValue);
+        Assert.DoesNotContain("after", comp.Instance.OriginalValue);
+    }
+
     /// <summary>Opens record 1 and clicks Delete. The list gets every task that starts or finishes after that.</summary>
     private (IRenderedComponent<IncludeMudProviders> Page, IRenderedComponent<ShiftEntityForm<SampleDTO>> Form, List<string> Tasks) ClickDelete()
     {
