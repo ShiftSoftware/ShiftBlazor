@@ -362,6 +362,62 @@ public class ShiftFormBasicTests : ShiftBlazorTestContext
         cut.WaitForAssertion(() => Assert.Contains(text, cut.Find("header").ToHtml()));
     }
 
+    /// <summary>
+    ///     An alert without a duration stays until the user closes it, also when the form renders again.
+    /// </summary>
+    [Fact]
+    public async Task ShouldKeepAlertWithoutDurationUntilClosed()
+    {
+        var text = "stays until closed";
+        var cut = Render<ShiftFormBasic<SampleDTO>>();
+
+        await cut.InvokeAsync(() => cut.Instance.ShowAlert(text, Severity.Info, null));
+        await Task.Delay(200);
+        cut.Render();
+
+        Assert.Contains(text, cut.Find("header").ToHtml());
+
+        cut.Find("header .mud-alert-close button").Click();
+
+        Assert.DoesNotContain(text, cut.Find("header").ToHtml());
+    }
+
+    /// <summary>
+    ///     An alert with a duration closes by itself, so it has no close button.
+    /// </summary>
+    [Fact]
+    public async Task ShouldHideAlertAfterItsDuration()
+    {
+        var text = "closes by itself";
+        var cut = Render<ShiftFormBasic<SampleDTO>>();
+
+        await cut.InvokeAsync(() => cut.Instance.ShowAlert(text, Severity.Info, 1));
+
+        Assert.Contains(text, cut.Find("header").ToHtml());
+        Assert.Empty(cut.FindAll("header .mud-alert-close"));
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain(text, cut.Find("header").ToHtml()), TimeSpan.FromSeconds(3));
+    }
+
+    /// <summary>
+    ///     A new alert replaces the old one together with its timer. The old timer must not hide the new alert.
+    /// </summary>
+    [Theory]
+    [InlineData(5)]
+    [InlineData(null)]
+    public async Task ShouldNotHideNewAlertWhenOldAlertEnds(int? newDuration)
+    {
+        var cut = Render<ShiftFormBasic<SampleDTO>>();
+
+        await cut.InvokeAsync(() => cut.Instance.ShowAlert("first", Severity.Info, 1));
+        await Task.Delay(400);
+        await cut.InvokeAsync(() => cut.Instance.ShowAlert("second", Severity.Info, newDuration));
+        await Task.Delay(1000); // the first alert would have ended by now
+        cut.Render();
+
+        Assert.Contains("second", cut.Find("header").ToHtml());
+    }
+
     [Fact]
     public void ShouldMakeFormScrollableInModal()
     {

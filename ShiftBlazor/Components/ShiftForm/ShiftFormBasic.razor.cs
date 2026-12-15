@@ -206,6 +206,10 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     internal bool AlertEnabled { get; set; } = false;
     internal MudBlazor.Severity AlertSeverity { get; set; }
     internal string AlertMessage { get; set; } = default!;
+    // True for an alert without a duration: it stays until the user closes it, so it needs a close button.
+    internal bool AlertClosable { get; set; }
+    // The timer of the alert on screen. There is only one, so an old alert can never hide a newer one.
+    private CancellationTokenSource? _alertTimer;
 
     /// <summary>
     ///     Whether anything about this form's record changed while it was open. Decides what the
@@ -489,25 +493,54 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         });
     }
 
+    /// <summary>
+    ///     Shows an alert at the top of the form. It replaces the alert that is already there.
+    /// </summary>
+    /// <param name="durationInSeconds">
+    ///     How long the alert stays. With <c>null</c> it stays until the user closes it.
+    /// </param>
     internal void ShowAlert(string message, MudBlazor.Severity severity = MudBlazor.Severity.Warning, int? durationInSeconds = null)
     {
-        AlertSeverity = severity;
-        AlertMessage = message;
-        AlertEnabled = true;
-        InvokeAsync(StateHasChanged);
-        Task.Run(async () =>
+        _ = InvokeAsync(async () =>
         {
-            if (durationInSeconds.HasValue)
+            StopAlertTimer();
+
+            AlertSeverity = severity;
+            AlertMessage = message;
+            AlertClosable = durationInSeconds == null;
+            AlertEnabled = true;
+            StateHasChanged();
+
+            if (durationInSeconds is not { } seconds)
+                return;
+
+            var timer = _alertTimer = new CancellationTokenSource();
+
+            try
             {
-                await Task.Delay(durationInSeconds.Value * 1000);
-                AlertEnabled = false;
-                await InvokeAsync(StateHasChanged);
+                await Task.Delay(TimeSpan.FromSeconds(seconds), timer.Token);
             }
-            else
+            catch (OperationCanceledException)
             {
-                AlertEnabled = false;
+                // A newer alert took over, the user closed this one, or the form is gone.
+                return;
             }
+
+            HideAlert();
         });
+    }
+
+    internal void HideAlert()
+    {
+        StopAlertTimer();
+        AlertEnabled = false;
+        StateHasChanged();
+    }
+
+    private void StopAlertTimer()
+    {
+        _alertTimer?.Cancel();
+        _alertTimer = null;
     }
 
     internal async Task RunTask(FormTasks Task, Func<ValueTask> action)
@@ -585,6 +618,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     public virtual void Dispose()
     {
+        StopAlertTimer();
         IShortcutComponent.Remove(Id);
     }
 }

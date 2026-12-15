@@ -58,7 +58,7 @@
 
                 @if (AlertEnabled)
                 {
-                    <MudAlert Severity="@AlertSeverity">@AlertMessage</MudAlert>
+                    <MudAlert Severity="@AlertSeverity" ShowCloseIcon="AlertClosable" CloseIconClicked="HideAlert">@AlertMessage</MudAlert>
                 }
             </header>
 
