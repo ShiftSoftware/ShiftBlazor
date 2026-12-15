@@ -202,6 +202,32 @@ public class UnsavedChangesTests : ShiftBlazorTestContext
         Assert.False(IsMarked(host));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShouldAskBeforeADialogClosesWithUnsavedChanges(bool close)
+    {
+        var providers = Render<IncludeMudProviders>();
+        var dialogs = Services.GetRequiredService<IDialogService>();
+        await providers.InvokeAsync(() => dialogs.ShowAsync<EntityFormWithFields>());
+        var host = providers.FindComponent<EntityFormWithFields>();
+        var form = host.FindComponent<ShiftEntityForm<SampleDTO>>();
+        Type(host, 0, "Sara");
+
+        var closing = host.InvokeAsync(async () => await form.Instance.HandleShortcut(KeyboardKeys.Escape));
+        await Answer(providers, close);
+        await closing;
+
+        if (close)
+        {
+            providers.WaitForAssertion(() => Assert.Empty(providers.FindComponents<EntityFormWithFields>()));
+            return;
+        }
+
+        Assert.Equal("Sara", host.Instance.Value.Name);
+        Assert.True(IsMarked(host));
+    }
+
     /// <summary>What the app fills in by itself is not a change by the user, and a click alone changes nothing.</summary>
     [Fact]
     public async Task ShouldNotMarkTheFormWithoutAChangeByTheUser()
