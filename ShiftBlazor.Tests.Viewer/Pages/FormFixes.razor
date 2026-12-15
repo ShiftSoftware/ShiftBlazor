@@ -1,0 +1,69 @@
+﻿@page "/form-fixes/{Key?}"
+@using ShiftSoftware.ShiftBlazor.Localization
+
+@* A form shown as a page, for trying out saving, leaving, alerts and the keyboard by hand.
+   It needs the test API. See FormSample in its Program.cs for the names with a special meaning. *@
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-6">
+    <MudPaper Elevation="0" Class="d-flex flex-wrap align-center gap-4 mb-4">
+        <MudLink Href="/">Leave this page</MudLink>
+        <MudLink Href="/form-fixes">New record</MudLink>
+        <MudLink Href="/form-fixes/1">Record 1</MudLink>
+        <MudLink Href="/form-fixes/2">Record 2</MudLink>
+        <MudSwitch @bind-Value="SlowStart" Color="Color.Primary" Label="Wait 2 seconds in OnTaskStart" />
+        <MudText id="save-count">Saves sent: @SaveCount</MudText>
+    </MudPaper>
+
+    <ShiftEntityForm @key="FormKey" T="FormSample" Endpoint="api/FormSample" Title="Form" AllowSaveAsNew
+                     Key="Key" KeyChanged="OnKeyChanged" @bind-Value="Item"
+                     OnBeforeRequest="CountSaves" OnTaskStart="WaitBeforeTask">
+        <MudStack>
+            <MudTextFieldExtended Label="Name" @bind-Value="context.Item.Name" For="() => context.Item.Name" />
+            <MudTextFieldExtended Label="City" @bind-Value="context.Item.City" For="() => context.Item.City" />
+            <MudTextFieldExtended Label="Notes (this field has no For)" @bind-Value="context.Item.Notes" />
+            <div>
+                <MudButton OnClick='() => context.ShowAlert("This alert stays until you close it", Severity.Info, null)'>Alert that stays</MudButton>
+                <MudButton OnClick='() => context.ShowAlert("This alert closes after 5 seconds", Severity.Success, 5)'>Alert for 5 seconds</MudButton>
+            </div>
+        </MudStack>
+    </ShiftEntityForm>
+</MudContainer>
+
+@code {
+    [Parameter]
+    public string? Key { get; set; }
+
+    private FormSample Item = new();
+    private bool SlowStart;
+    private int SaveCount;
+
+    // A new form for every record that is opened by a link, but not when a saved record gets its own key.
+    private Guid FormKey = Guid.NewGuid();
+    private string? ShownKey;
+
+    protected override void OnParametersSet()
+    {
+        if (Key == ShownKey)
+            return;
+
+        ShownKey = Key;
+        Item = new();
+        FormKey = Guid.NewGuid();
+    }
+
+    private void OnKeyChanged(object? key) => Key = ShownKey = key?.ToString();
+
+    private ValueTask<bool> CountSaves(HttpRequestMessage request)
+    {
+        if (request.Method != HttpMethod.Get)
+            SaveCount++;
+
+        return ValueTask.FromResult(true);
+    }
+
+    private async Task WaitBeforeTask(ShiftEvent<FormTasks> task)
+    {
+        if (SlowStart && task.Data is FormTasks.Save or FormTasks.SaveAsNew)
+            await Task.Delay(2000);
+    }
+}
