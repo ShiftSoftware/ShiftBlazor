@@ -64,7 +64,7 @@
 
                             @if (_RenderPrintButton)
                             {
-                                <MudTooltip Text="@Loc["Print"]">
+                                <MudTooltip Text="@ActionTooltip(Loc["Print"], DisablePrint, FormModes.Archive)">
                                     <MudButtonExtended KeyboardKey="KeyboardKeys.KeyP"
                                                         Style="min-width:40px;"
                                                         Color="NavIconFlatColor ? Color.Inherit : Color.Warning"
@@ -87,7 +87,7 @@
 
                             @if (_RenderRevisionButton)
                             {
-                                <MudTooltip Text="@Loc["Revisions"]">
+                                <MudTooltip Text="@ActionTooltip(Loc["Revisions"], DisableRevisions, FormModes.Archive)">
                                     <MudButtonExtended KeyboardKey="KeyboardKeys.KeyR"
                                                         Style="min-width:40px;"
                                                         Disabled="DisableRevisions || Mode > FormModes.Archive || TaskInProgress != FormTasks.None"
@@ -105,12 +105,12 @@
                                             <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.History" />
                                         }
                                     </MudButtonExtended>
-                                </MudTooltip>;
+                                </MudTooltip>
                             }
 
                             @if (_RenderDeleteButton)
                             {
-                                <MudTooltip Text="@Loc["Delete"]">
+                                <MudTooltip Text="@ActionTooltip(Loc["Delete"], DisableDelete, FormModes.View)">
                                     <MudButtonExtended KeyboardKey="KeyboardKeys.KeyD"
                                                         Style="min-width:40px;"
                                                         Disabled="DisableDelete || Mode > FormModes.View || TaskInProgress != FormTasks.None"
@@ -134,7 +134,7 @@
 
                             @if (_RenderEditButton)
                             {
-                                <MudTooltip Text="@Loc["Edit"]">
+                                <MudTooltip Text="@ActionTooltip(Loc["Edit"], DisableEdit, FormModes.View)">
                                     <MudButtonExtended Style="min-width:40px;"
                                                         Class="shift-form-edit"
                                                         Disabled="DisableEdit || Mode > FormModes.View || TaskInProgress != FormTasks.None"
@@ -352,7 +352,7 @@
                                                         </MudButtonExtended>
                                                         @if (buttons.SaveAsNew)
                                                         {
-                                                            <MudMenu Color="Color.Primary" Disabled="@DisableSubmit" Icon="@Icons.Material.Filled.ArrowDropDown">
+                                                            <MudMenu Color="Color.Primary" Disabled="@DisableSubmit" Icon="@Icons.Material.Filled.ArrowDropDown" AriaLabel="@Text("MoreSaveOptions", "More ways to save")">
                                                                 <MudMenuItem OnClick="async () => await SubmitHandler(this.EditContext, FormTasks.SaveAsNew)" IconColor="Color.Primary" Icon="@Icons.Material.Filled.SaveAs">@Loc["Save as New"]</MudMenuItem>
                                                             </MudMenu>
                                                         }

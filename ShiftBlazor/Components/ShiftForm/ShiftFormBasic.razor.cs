@@ -485,13 +485,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         StateHasChanged();
     }
 
-    /// <summary>A text from the localization package, or <paramref name="fallback"/> for an app whose package does not have it yet.</summary>
-    internal string Text(string key, string fallback)
-    {
-        var text = Loc[key];
-
-        return text.ResourceNotFound ? fallback : text.Value;
-    }
+    internal string Text(string key, string fallback) => Loc.Text(key, fallback);
 
     public virtual async ValueTask HandleShortcut(KeyboardKeys key)
     {

@@ -303,6 +303,26 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         }
     }
 
+    /// <summary>
+    /// The tooltip of a header button: its name, and while the button is disabled also the reason.
+    /// </summary>
+    /// <param name="disabledByApp">The app disabled the button with a parameter.</param>
+    /// <param name="lastMode">The last mode in which the button works.</param>
+    internal string ActionTooltip(string name, bool disabledByApp, FormModes lastMode)
+    {
+        var reason = disabledByApp ? Text("DisabledByApp", "not available for this record")
+            : Mode > lastMode ? Mode switch
+            {
+                FormModes.Create => Text("DisabledWhileCreating", "save the new record first"),
+                FormModes.Edit => Text("DisabledWhileEditing", "save or cancel your changes first"),
+                _ => Text("DisabledInRevision", "close the old version first"),
+            }
+            : TaskInProgress != FormTasks.None ? Text("DisabledWhileBusy", "please wait")
+            : null;
+
+        return reason == null ? name : $"{name}: {reason}";
+    }
+
     internal bool HasActiveAttention => EffectiveAttentionSignals?.Any(x => x.ClearedAt is null) == true;
 
     bool IsCreateMode => Mode == FormModes.Create || (Mode == FormModes.Edit && TaskInProgress == FormTasks.SaveAsNew);
