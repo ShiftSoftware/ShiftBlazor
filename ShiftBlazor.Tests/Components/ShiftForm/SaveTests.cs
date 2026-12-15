@@ -59,6 +59,23 @@ public class SaveTests : ShiftBlazorTestContext
         Assert.Equal("Omar", record.Name);
     }
 
+    /// <summary>The record that is open is still the old one when the copy could not be saved.</summary>
+    [Fact]
+    public async Task ShouldStayOnTheOldRecordWhenSaveAsNewFails()
+    {
+        var providers = Render<IncludeMudProviders>();
+        MockHttp.When(HttpMethod.Post, BaseUrl.AddUrlPath("Probe")).Respond(HttpStatusCode.InternalServerError);
+        var form = await Edit();
+
+        await Save(form, FormTasks.SaveAsNew);
+
+        Assert.Equal(FormModes.Edit, form.Instance.Mode);
+        Assert.Equal("7", form.Instance.Key);
+        Assert.Equal("7", form.Instance.Value.ID);
+        Assert.Equal("Omar", form.Instance.Value.Name);
+        providers.WaitForAssertion(() => Assert.Contains("Could not Save", providers.Markup));
+    }
+
     [Fact]
     public async Task ShouldShowTheErrorOfTheServerOnItsField()
     {

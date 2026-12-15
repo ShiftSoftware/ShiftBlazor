@@ -870,6 +870,10 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         var message = "";
 
+        // A copy gets its own ID from the server. Until then this is still the old record, also when the save fails.
+        var oldId = Value.ID;
+        var sent = Value;
+
         if (IsCreateMode)
         {
             Value.ID = null;
@@ -909,6 +913,11 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             if (OnError != null && !(await OnError.Invoke(e)))
                 return;
             throw;
+        }
+        finally
+        {
+            if (value == null)
+                sent.ID = oldId;
         }
 
         if (value == null)
