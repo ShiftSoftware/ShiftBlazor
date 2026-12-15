@@ -18,7 +18,7 @@ public class FormChildContext<T> where T : class, new()
     public object? Key => Self.RecordKey;
 
     /// <summary>True when the user changed something that is not saved yet.</summary>
-    public bool IsDirty => Self.HasChanges;
+    public bool IsDirty => Self.HasUnsavedChanges;
 
     /// <summary>
     ///     Saves the form like its own save button: it validates first, and it does nothing while the user only reads

@@ -133,7 +133,7 @@ public class UnsavedChangesTests : ShiftBlazorTestContext
         await host.InvokeAsync(() => form.Instance.SubmitHandler(form.Instance.EditContext));
         if (!insideHandler) await host.InvokeAsync(() => Nav.NavigateTo("/done"));
 
-        Assert.EndsWith("/done", Nav.Uri);
+        host.WaitForAssertion(() => Assert.EndsWith("/done", Nav.Uri));
         Assert.Empty(providers.FindComponents<PopupMessage>());
     }
 
@@ -283,5 +283,98 @@ public class UnsavedChangesTests : ShiftBlazorTestContext
         await Answer(providers, false);
 
         Assert.Equal(before, Nav.Uri);
+    }
+
+    /// <summary>The app saves in OnValidSubmit, and the form stays open.</summary>
+    private static async Task<IRenderedComponent<ShiftFormBasic<SampleDTO>>> SaveInTheApp(IRenderedComponent<FormWithFields> host)
+    {
+        Type(host, 0, "Sara");
+        Type(host, 1, "Ali");
+
+        var form = host.FindComponent<ShiftFormBasic<SampleDTO>>();
+        await host.InvokeAsync(() => form.Instance.SubmitHandler(form.Instance.EditContext));
+        host.WaitForAssertion(() => Assert.False(IsMarked(host)));
+
+        return form;
+    }
+
+    [Fact]
+    public async Task ShouldNoticeAChangeWithoutForAfterTheAppSaved()
+    {
+        var host = Render<FormWithFields>();
+        var form = await SaveInTheApp(host);
+
+        host.FindAll("input")[2].KeyDown("E");
+        Type(host, 2, "Erbil");
+
+        host.WaitForAssertion(() => Assert.True(IsMarked(host)));
+        Assert.True(form.Instance.WarnsAboutUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task ShouldNotBeDirtyAfterTheAppSaved()
+    {
+        var host = Render<FormWithFields>();
+        var form = await SaveInTheApp(host);
+
+        Assert.False(new FormChildContext<SampleDTO>(form.Instance).IsDirty);
+
+        Type(host, 0, "Lana");
+
+        Assert.True(new FormChildContext<SampleDTO>(form.Instance).IsDirty);
+    }
+
+    /// <summary>The browser asks its own question on a full page load, so the lock must be gone before the app moves on.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShouldNotLetTheBrowserAskWhenTheAppMovesOnDuringItsSave(bool samePage)
+    {
+        var host = Render<FormWithFields>(p => p.Add(x => x.OnValidSubmit, (ShiftEvent<EditContext> e) =>
+        {
+            e.ShouldPreventDefault = true;
+            Nav.NavigateTo(samePage ? "/?tab=2" : "/done");
+        }));
+        Type(host, 0, "Sara");
+        Type(host, 1, "Ali");
+        Assert.Single(host.FindComponents<NavigationLock>());
+
+        var lockWhenMoving = new TaskCompletionSource<bool>();
+        Nav.LocationChanged += (_, _) => lockWhenMoving.TrySetResult(host.FindComponents<NavigationLock>().Count > 0);
+
+        var form = host.FindComponent<ShiftFormBasic<SampleDTO>>();
+        await host.InvokeAsync(() => form.Instance.SubmitHandler(form.Instance.EditContext));
+
+        // On the same page the form stays, and this save did not work.
+        Assert.Equal(samePage, await lockWhenMoving.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.EndsWith(samePage ? "/?tab=2" : "/done", Nav.Uri);
+        host.WaitForAssertion(() => Assert.Equal(samePage, IsMarked(host)));
+    }
+
+    /// <summary>During Save as New the form takes the ID out for a moment. That is not a change by the user.</summary>
+    [Fact]
+    public async Task ShouldNotMarkTheFormWhileItSavesACopy()
+    {
+        MockHttp.When(HttpMethod.Post, BaseUrl.AddUrlPath("Slow")).Respond(async () =>
+        {
+            await Task.Delay(400);
+            return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        });
+        MockHttp.When(HttpMethod.Get, BaseUrl.AddUrlPath("Slow", "1")).Respond("application/json",
+            """{"Entity":{"ID":"1","Name":"Sara","LastName":"Ali"}}""");
+
+        var host = Render<EntityFormWithFields>(p => p.Add(x => x.Endpoint, "Slow").Add(x => x.Key, "1"));
+        var form = host.FindComponent<ShiftEntityForm<SampleDTO>>();
+        host.WaitForAssertion(() => Assert.True(form.Instance.Value.ID != null && form.Instance.TaskInProgress == FormTasks.None));
+        await host.InvokeAsync(() => form.Instance.EditItem());
+
+        // The Tab key starts the comparison without a change.
+        host.FindAll("input")[2].KeyDown("Tab");
+        host.FindAll("input")[2].FocusOut();
+        await host.InvokeAsync(() => form.Instance.SubmitHandler(form.Instance.EditContext, FormTasks.SaveAsNew));
+        await Task.Delay(400);
+
+        Assert.Equal("1", form.Instance.Value.ID);
+        Assert.False(IsMarked(host));
     }
 }

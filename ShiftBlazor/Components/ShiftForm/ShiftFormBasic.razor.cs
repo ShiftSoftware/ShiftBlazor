@@ -152,8 +152,15 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     [Parameter]
     public EventCallback<ShiftEvent<EditContext>> OnInvalidSubmit { get; set; }
+
+    /// <summary>
+    ///     Runs when the user saves and the values are valid. In a <see cref="ShiftFormBasic{T}"/> the app saves here,
+    ///     so the form cannot know whether the save worked. When it did not, set
+    ///     <see cref="ShiftEvent{T}.ShouldPreventDefault"/>. The form then still warns about unsaved changes.
+    /// </summary>
     [Parameter]
     public EventCallback<ShiftEvent<EditContext>> OnValidSubmit { get; set; }
+
     [Parameter]
     public EventCallback<ShiftEvent<EditContext>> OnSubmit { get; set; }
     [Parameter]
@@ -239,12 +246,14 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     /// <summary>Whether the form warns that leaving it now loses what the user typed.</summary>
     internal bool WarnsAboutUnsavedChanges => !DisableUnsavedChangesWarning
                                               && !Embedded
-                                              && !_changesAreHandled
                                               && Mode >= FormModes.Edit
-                                              && HasChanges;
+                                              && HasUnsavedChanges;
 
     /// <summary>Whether the user changed something since the form got its value.</summary>
     internal bool HasChanges => EditContext?.IsModified() == true || _changedWithoutFor;
+
+    /// <summary>Whether there are changes that would be lost now.</summary>
+    internal bool HasUnsavedChanges => HasChanges && !_changesAreHandled;
 
     // The EditContext hears only about fields that have For. For the other fields the form compares its value with
     // the value from just before the user started. A field that is not part of the value, such as a search box,
@@ -272,7 +281,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     private void UserStarts()
     {
-        if (_userStarted || Mode < FormModes.Edit || Embedded || DisableUnsavedChangesWarning)
+        if (_userStarted || HasUnsavedChanges || Mode < FormModes.Edit || Embedded || DisableUnsavedChangesWarning)
             return;
 
         _userStarted = true;
@@ -281,7 +290,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     private void CompareSoon()
     {
-        if (!_userStarted || HasChanges)
+        if (!_userStarted || HasUnsavedChanges)
             return;
 
         var comparison = ++_comparison;
@@ -289,7 +298,9 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         _ = InvokeAsync(async () =>
         {
             // The input hands over its value first, and several events of one change need only one comparison.
-            await Task.Delay(100);
+            // During a task the form itself changes the value, for example the ID of a copy.
+            do await Task.Delay(100);
+            while (comparison == _comparison && TaskInProgress != FormTasks.None);
 
             if (comparison == _comparison && CompareWithValueBeforeUser())
                 StateHasChanged();
@@ -299,7 +310,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     /// <summary>Returns <c>true</c> when this comparison is the first one that finds a change.</summary>
     private bool CompareWithValueBeforeUser()
     {
-        if (_valueBeforeUser == null || HasChanges || ValueAsText() is not { } now || now == _valueBeforeUser)
+        if (_valueBeforeUser == null || HasUnsavedChanges || TaskInProgress != FormTasks.None || ValueAsText() is not { } now || now == _valueBeforeUser)
             return false;
 
         _changedWithoutFor = true;
@@ -540,15 +551,21 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         if (!WarnsAboutUnsavedChanges)
             return;
 
-        // During a task it is the form or the app that moves on, for example to the address of the new record.
-        // A click on a link is still the user.
-        if (TaskInProgress != FormTasks.None && !context.IsNavigationIntercepted)
-            return;
-
         // A new query on the same page keeps the form and its values. A dialog does not survive any navigation.
         var target = NavManager.ToAbsoluteUri(context.TargetLocation);
         if (MudDialog == null && target.AbsolutePath == new Uri(NavManager.Uri).AbsolutePath)
             return;
+
+        // During a task it is the form or the app that moves on, for example to the address of the new record.
+        // A click on a link is still the user.
+        if (TaskInProgress != FormTasks.None && !context.IsNavigationIntercepted)
+        {
+            StopWarning();
+
+            // Inside an event handler the form is drawn only after the first wait, and the browser must hear it first.
+            await Task.Yield();
+            return;
+        }
 
         // A second click while the question is open waits for the same answer.
         _leaveQuestion ??= ConfirmClose(Text("LeaveWarningMessage", "You have unsaved changes. Do you want to leave without saving?"));
@@ -570,8 +587,14 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
             return;
         }
 
-        // Without this, a full page load would make the browser ask the same question again.
+        StopWarning();
+    }
+
+    /// <summary>Stops the warning before the page is left, so that a full page load does not make the browser ask too.</summary>
+    private void StopWarning()
+    {
         _changesAreHandled = true;
+        ForgetUntrackedChanges();
         StateHasChanged();
     }
 
