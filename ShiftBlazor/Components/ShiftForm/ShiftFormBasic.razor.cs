@@ -723,6 +723,16 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         }
     }
 
+    /// <summary>The key of the record, for a form that has one.</summary>
+    internal virtual object? RecordKey => null;
+
+    /// <summary>What the save button of the form does.</summary>
+    internal virtual FormTasks SaveTask => FormTasks.Save;
+
+    internal Task Submit() => Mode >= FormModes.Edit && HasWriteAccess
+        ? SubmitHandler(EditContext, SaveTask)
+        : Task.CompletedTask;
+
     internal virtual async Task SubmitHandler(EditContext context, FormTasks formTask = FormTasks.Save)
     {
         await RunTask(formTask, async () =>

@@ -703,7 +703,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             case KeyboardKeys.KeyS:
                 if (Form != null && _RenderSubmitButton)
                 {
-                    await SubmitHandler(this.EditContext, this.ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save);
+                    await Submit();
                 }
                 break;
 
@@ -855,6 +855,10 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             StateHasChanged();
         }
     }
+
+    internal override object? RecordKey => Key;
+
+    internal override FormTasks SaveTask => ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save;
 
     internal override async Task ValidSubmitHandler(EditContext context)
     {

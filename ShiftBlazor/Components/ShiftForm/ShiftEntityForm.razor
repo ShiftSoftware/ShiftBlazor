@@ -340,7 +340,7 @@
                                                 @if (buttons?.Submit == true)
                                                 {
                                                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Text">
-                                                        <MudButtonExtended KeyboardKey="KeyboardKeys.KeyS" ButtonType="ButtonType.Button" Disabled="@DisableSubmit" OnClick="async () => await SubmitHandler(this.EditContext, this.ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save)">
+                                                        <MudButtonExtended KeyboardKey="KeyboardKeys.KeyS" ButtonType="ButtonType.Button" Disabled="@DisableSubmit" OnClick="Submit">
                                                             @if (TaskInProgress == FormTasks.Save || TaskInProgress == FormTasks.SaveAsNew)
                                                             {
                                                                 <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
