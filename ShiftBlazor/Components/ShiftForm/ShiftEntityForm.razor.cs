@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MudBlazor;
 using ShiftSoftware.ShiftBlazor.Components.Print;
@@ -38,6 +39,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     [Inject] IJSRuntime JsRuntime { get; set; } = default!;
     [Inject] PrintService PrintService { get; set; } = default!;
     [Inject] ISnackbar Snackbar { get; set; } = default!;
+    [Inject] MessageService MsgService { get; set; } = default!;
     [Inject] IAttentionHubClient AttentionHubClient { get; set; } = default!;
 
     /// <summary>
@@ -524,9 +526,10 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
             _viewingPresenceHandle = handle;
         }
-        catch
+        catch (Exception e)
         {
             // No presence this session; evaluators raise signals as normal.
+            LogAttentionFailure("report who is viewing the record", e);
         }
     }
 
@@ -571,9 +574,10 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         {
             _attentionSubscription = await AttentionHubClient.SubscribeAsync(baseAddress, entityType, OnAttentionRaised);
         }
-        catch
+        catch (Exception e)
         {
             // No real-time updates this session; the form still works and reflects attention on next open.
+            LogAttentionFailure("listen for real-time updates", e);
         }
     }
 
@@ -1029,10 +1033,15 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 _internalAttentionSignals = await res.Content.ReadFromJsonAsync<List<StoredAttentionSignal>>(
                     new JsonSerializerOptions(JsonSerializerDefaults.Web));
             }
+            else
+            {
+                LogAttentionFailure("load the signals", status: res.StatusCode);
+            }
         }
-        catch
+        catch (Exception e)
         {
             _internalAttentionSignals = null;
+            LogAttentionFailure("load the signals", e);
         }
     }
 
@@ -1054,8 +1063,12 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     /// cancel-restore snapshot) so a subsequent edit + save doesn't trip a version conflict
     /// with the pre-clear stamp.
     /// </para>
+    /// <para>
+    /// A failure is always logged. With <paramref name="userAsked"/> the user clicked to clear and is
+    /// waiting for the result, so a failure is shown too.
+    /// </para>
     /// </summary>
-    private async Task ClearAttentionInternal(bool reloadAfter = true, AttentionClearFilter? filter = null)
+    private async Task ClearAttentionInternal(bool reloadAfter = true, AttentionClearFilter? filter = null, bool userAsked = false)
     {
         var keyStr = Key?.ToString();
         if (string.IsNullOrEmpty(keyStr) || Endpoint is null)
@@ -1090,10 +1103,34 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 // The method catches its own errors.
                 _ = PublishLocalClearedEchoAsync();
             }
+            else
+            {
+                ClearFailed(status: res.StatusCode);
+            }
         }
-        catch
+        catch (Exception e)
         {
+            ClearFailed(e);
         }
+
+        void ClearFailed(Exception? exception = null, HttpStatusCode? status = null)
+        {
+            LogAttentionFailure("clear the signals", exception, status);
+
+            if (userAsked)
+                MsgService.Error(Text("AttentionClearFailed", "Could not acknowledge. Please try again."));
+        }
+    }
+
+    /// <summary>
+    /// Attention is an extra on top of the record, so its failures never stop the form. The log is the only
+    /// place where they can be seen.
+    /// </summary>
+    private void LogAttentionFailure(string action, Exception? exception = null, HttpStatusCode? status = null)
+    {
+        ServiceProvider.GetService<ILoggerFactory>()
+            ?.CreateLogger("ShiftSoftware.ShiftBlazor.Components.ShiftEntityForm")
+            .LogWarning(exception, "Attention: could not {Action} for {Endpoint}/{Key}. Status: {Status}", action, Endpoint, Key, (int?)status);
     }
 
     /// <summary>
@@ -1150,8 +1187,9 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 RaisedAt = DateTimeOffset.UtcNow,
             }, _attentionSubscription);
         }
-        catch
+        catch (Exception e)
         {
+            LogAttentionFailure("tell the other components about the clear", e);
         }
     }
 
@@ -1203,7 +1241,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         if (OnAttentionCleared.HasDelegate)
             await OnAttentionCleared.InvokeAsync();
         else
-            await ClearAttentionInternal();
+            await ClearAttentionInternal(userAsked: true);
     }
 
     /// <summary>
@@ -1226,16 +1264,16 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     /// No-op when that signal isn't currently active.
     /// </summary>
     public Task ClearAttentionSignal(StoredAttentionSignal signal)
-        => ClearAttentionMatchingAsync(AttentionClearFilter.Signal(signal.Source, signal.Category));
+        => ClearAttentionMatchingAsync(AttentionClearFilter.Signal(signal.Source, signal.Category), userAsked: true);
 
     /// <summary>
     /// Shared path for the on-demand clear methods: skips the round-trip when no active signal
     /// matches, otherwise posts the scoped / per-signal clear and refreshes the banner.
     /// </summary>
-    private Task ClearAttentionMatchingAsync(AttentionClearFilter filter)
+    private Task ClearAttentionMatchingAsync(AttentionClearFilter filter, bool userAsked = false)
     {
         var hasMatch = EffectiveAttentionSignals?.Any(s => s.ClearedAt is null && filter.Matches(s)) == true;
-        return hasMatch ? ClearAttentionInternal(reloadAfter: true, filter) : Task.CompletedTask;
+        return hasMatch ? ClearAttentionInternal(reloadAfter: true, filter, userAsked) : Task.CompletedTask;
     }
 
     /// <summary>
