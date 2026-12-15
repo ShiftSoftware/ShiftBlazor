@@ -27,6 +27,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     [Inject] IDialogService DialogService { get; set; } = default!;
     [Inject] SettingManager SettingManager { get; set; } = default!;
     [Inject] NavigationManager NavManager { get; set; } = default!;
+    [Inject] IJSRuntime JsRuntime { get; set; } = default!;
     [Inject] ShiftBlazorLocalizer Loc { get; set; } = default!;
     [Inject] IServiceProvider ServiceProvider { get; set; } = default!;
 
@@ -318,6 +319,9 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     {
         var version = ++_footerVersion;
         StateHasChanged();
+
+        if (AutoFocus && !Embedded && Mode == FormModes.View)
+            await JsRuntime.InvokeVoidAsync("focusFormHeader", $"Form-{Id}");
 
         await Task.Delay(ShiftFormMotion.SettleMilliseconds);
 

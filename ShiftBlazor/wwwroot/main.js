@@ -282,6 +282,21 @@ function resizeMenuItems() {
     }
 }
 
+// The focused button of a form leaves the page after Save or Cancel. Without a new place for the focus, the
+// keyboard starts again at the top of the page. Goes to Edit, or to the first header button that can be used.
+// Does nothing when the user is already somewhere else, for example in a message that opened after the save.
+window.focusFormHeader = function (formId) {
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest("[inert]")) return;
+
+    const form = document.getElementById(formId);
+    if (!form) return;
+
+    const canFocus = (button) => !button.disabled && getComputedStyle(button).visibility !== "hidden" && button.getClientRects().length > 0;
+    const buttons = [...form.querySelectorAll("button.shift-form-edit"), ...form.querySelectorAll(".shift-toolbar-header button")];
+    buttons.find(canFocus)?.focus({ preventScroll: true });
+};
+
 window.registerSlideDownEvent = function (element, dotNetObj) {
     element.ontransitionend = () => dotNetObj.invokeMethodAsync("TransitionEndHandler");
     element.children[0].ontransitionend = (e) => e.stopPropagation();

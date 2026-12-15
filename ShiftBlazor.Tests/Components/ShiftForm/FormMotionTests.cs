@@ -60,6 +60,27 @@ public class FormMotionTests : ShiftBlazorTestContext
         form.WaitForAssertion(() => Assert.Empty(Footer(form).QuerySelectorAll("button")), Long);
     }
 
+    /// <summary>The button with the focus leaves, so the keyboard needs a new place: the Edit button.</summary>
+    [Theory]
+    [InlineData("cancel", true)]
+    [InlineData("save", true)]
+    [InlineData("cancel", false)]
+    public async Task ShouldMoveTheFocusToTheHeaderWhenTheFooterButtonsLeave(string leaveBy, bool autoFocus)
+    {
+        var form = Open(p => p.Add(x => x.AutoFocus, autoFocus));
+        await form.InvokeAsync(() => form.Instance.EditItem());
+        Assert.Empty(JSInterop.Invocations["focusFormHeader"]);
+
+        form.Instance.Value.LastName = "Ali";
+        await form.InvokeAsync(() => leaveBy == "cancel" ? form.Instance.CancelChanges() : form.Instance.SubmitHandler(form.Instance.EditContext));
+
+        Assert.False(form.Find("button.shift-form-edit").HasAttribute("disabled"));
+        Assert.Equal(autoFocus ? 1 : 0, JSInterop.Invocations["focusFormHeader"].Count);
+
+        if (autoFocus)
+            Assert.Equal($"Form-{form.Instance.Id}", JSInterop.Invocations["focusFormHeader"][0].Arguments[0]);
+    }
+
     [Fact]
     public async Task ShouldOpenTheFooterAgainWhileItCloses()
     {
