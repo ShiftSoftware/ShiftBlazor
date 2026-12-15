@@ -1496,17 +1496,56 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         if (MudDialog == null)
         {
-            _addressChange = WaitForAddressChange();
+            var address = TaskInProgress switch
+            {
+                FormTasks.Save => AddKeyToAddress(NavManager.Uri, key),
+                FormTasks.SaveAsNew => ReplaceKeyInAddress(NavManager.Uri, oldKey?.ToString(), key),
+                _ => NavManager.Uri,
+            };
 
-            if (TaskInProgress == FormTasks.Save)
-                NavManager.NavigateTo(NavManager.Uri.AddUrlPath(key.ToString()));
-            else if (TaskInProgress == FormTasks.SaveAsNew)
-                NavManager.NavigateTo(NavManager.Uri.Replace(oldKey!.ToString()!, key.ToString()));
+            if (address != NavManager.Uri)
+            {
+                _addressChange = WaitForAddressChange();
+                NavManager.NavigateTo(address);
+            }
         }
         else
         {
             ShiftModal.UpdateKey(key);
         }
+    }
+
+    private static string AddKeyToAddress(string address, string key)
+    {
+        var (path, end) = SplitAddress(address);
+
+        return $"{path.TrimEnd('/')}/{Uri.EscapeDataString(key)}{end}";
+    }
+
+    private static string ReplaceKeyInAddress(string address, string? oldKey, string key)
+    {
+        var (path, end) = SplitAddress(address);
+        var parts = path.Split('/');
+
+        // The key of this form is the last one in the path. 0 to 2 are the scheme and the host.
+        for (var i = parts.Length - 1; i > 2; i--)
+        {
+            if (Uri.UnescapeDataString(parts[i]) == oldKey)
+            {
+                parts[i] = Uri.EscapeDataString(key);
+                return string.Join('/', parts) + end;
+            }
+        }
+
+        return address;
+    }
+
+    /// <summary>Splits an address into its path and its end: the query and the fragment.</summary>
+    private static (string Path, string End) SplitAddress(string address)
+    {
+        var split = address.IndexOfAny(['?', '#']);
+
+        return split < 0 ? (address, "") : (address[..split], address[split..]);
     }
 
     internal async Task OpenInNewTab()
