@@ -31,10 +31,11 @@
 
                         @ToolbarStartTemplate
 
-                        @if (TaskInProgress == FormTasks.Fetch)
-                        {
-                            <MudProgressCircular Color="NavIconFlatColor ? Color.Inherit : Color.Default" Indeterminate="true" />
-                        }
+                        <div class="slide-aside @(TaskInProgress == FormTasks.Fetch ? "show" : null)">
+                            <div>
+                                <MudProgressCircular Color="NavIconFlatColor ? Color.Inherit : Color.Default" Indeterminate="true" />
+                            </div>
+                        </div>
 
                         <MudSpacer></MudSpacer>
 
@@ -199,29 +200,25 @@
 
                 @* An embedded pane says which revision it is in its own header, and the banner would
                    also offset one pane against the other, which is what breaks side-by-side reading. *@
-                @if (Mode == FormModes.Archive && !Embedded)
-                {
+                <FormBanner Show="Mode == FormModes.Archive && !Embedded">
                     <MudAlert Severity="Severity.Warning">@Loc["RevisionIndicator"]</MudAlert>
-                }
+                </FormBanner>
 
-                @if (Value.IsDeleted)
-                {
+                <FormBanner Show="Value.IsDeleted">
                     <MudAlert Severity="Severity.Error">@Loc["DeletedIndicator"]</MudAlert>
-                }
+                </FormBanner>
 
-                @if (EffectiveAttentionSignals is { Count: > 0 })
-                {
+                <FormBanner Show="HasActiveAttention">
                     <AttentionBanner Signals="EffectiveAttentionSignals"
                                     ShowAcknowledgeButton="@(!ClearAttentionOnOpen)"
                                     OnAcknowledge="HandleAttentionAcknowledge"
                                     OnClearSignal="ClearAttentionSignal"
                                     FooterNote="@(ClearAttentionOnOpen ? "Automatically acknowledged on open" : null)" />
-                }
+                </FormBanner>
 
-                @if (AlertEnabled)
-                {
+                <FormBanner Show="AlertEnabled">
                     <MudAlert Severity="@AlertSeverity" ShowCloseIcon="AlertClosable" CloseIconClicked="HideAlert">@AlertMessage</MudAlert>
-                }
+                </FormBanner>
             </header>
 
             @if (EditContext == null)
@@ -293,75 +290,79 @@
                     <footer>
                         @FooterTemplate
 
-                        @if (!(DisableFooterToolbar || IsFooterToolbarEmpty))
-                        {
-                            <MudToolBar>
-
-                                @FooterToolbarStartTemplate
-
-                                <MudSpacer></MudSpacer>
-
-                                @if (FooterToolbarCenterTemplate != null)
-                                {
-                                    @FooterToolbarCenterTemplate
-                                    <MudSpacer></MudSpacer>
-                                }
-
-                                @FooterToolbarEndTemplate
-
-                                @if (Mode == FormModes.Edit && !ForceSaveAsNew)
-                                {
-                                    <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
-                                                Disabled="@(TaskInProgress != FormTasks.None)"
-                                                StartIcon="@Icons.Material.Filled.Cancel"
-                                                OnClick="CancelChanges">
-                                        @Loc["CancelChanges"]
-                                    </MudButtonExtended>
-                                }
-                                else if (Mode == FormModes.Archive)
-                                {
-                                    <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
-                                                Disabled="@(TaskInProgress != FormTasks.None)"
-                                                StartIcon="@Icons.Material.Filled.Cancel"
-                                                OnClick="CloseRevision">
-                                        @Loc["CloseRevisions"]
-                                    </MudButtonExtended>
-                                }
-
-                                @if (_RenderSubmitButton)
-                                {
-                                        <MudButtonGroup Color="Color.Primary" Variant="Variant.Text">
-                                            <MudButtonExtended KeyboardKey="KeyboardKeys.KeyS" ButtonType="ButtonType.Button" Disabled="@DisableSubmit" OnClick="async () => await SubmitHandler(this.EditContext, this.ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save)">
-                                                @if (TaskInProgress == FormTasks.Save || TaskInProgress == FormTasks.SaveAsNew)
-                                                {
-                                                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                                                }
-                                                else
-                                                {
-                                                    <MudIcon Icon="@Icons.Material.Filled.Save" />
-                                                }
-
-                                                <MudText Style="padding:0 10px;">
-                                                    @if (ForceSaveAsNew)
-                                                    {
-                                                        @Loc["Save as New"]
-                                                    }
-                                                    else
-                                                    {
-                                                        @_SubmitText
-                                                    }
-                                                </MudText>
-                                            </MudButtonExtended>
-                                            @if (Mode == FormModes.Edit && AllowSaveAsNew && !ForceSaveAsNew)
-                                            {
-                                                <MudMenu Color="Color.Primary" Disabled="@DisableSubmit" Icon="@Icons.Material.Filled.ArrowDropDown">
-                                                    <MudMenuItem OnClick="async () => await SubmitHandler(this.EditContext, FormTasks.SaveAsNew)" IconColor="Color.Primary" Icon="@Icons.Material.Filled.SaveAs">@Loc["Save as New"]</MudMenuItem>
-                                                </MudMenu>
-                                            }
-                                        </MudButtonGroup>
-                                    }
-                            </MudToolBar>
+                        @{
+                            // One copy for the whole footer. The text of a button is drawn later than the form, when the form may have dropped the buttons.
+                            var buttons = FooterButtons;
                         }
+                        <div class="slide-down @(FooterToolbarOpen ? "show" : FooterLeavingClass)">
+                            <div>
+                                @if (FooterToolbarOpen || (buttons != null && !DisableFooterToolbar))
+                                {
+                                    <MudToolBar>
+
+                                        @FooterToolbarStartTemplate
+
+                                        <MudSpacer></MudSpacer>
+
+                                        @if (FooterToolbarCenterTemplate != null)
+                                        {
+                                            @FooterToolbarCenterTemplate
+                                            <MudSpacer></MudSpacer>
+                                        }
+
+                                        @FooterToolbarEndTemplate
+
+                                        @* Buttons that are sliding away are inert: a second click must not save again. *@
+                                        <div class="slide-aside @(FooterButtonsOpen || !FooterHasTemplates ? "show" : FooterLeavingClass)" inert="@(NeededFooterButtons == null)">
+                                            <div class="d-flex align-center">
+                                                @if (buttons?.CancelChanges == true)
+                                                {
+                                                    <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
+                                                                Disabled="@(TaskInProgress != FormTasks.None)"
+                                                                StartIcon="@Icons.Material.Filled.Cancel"
+                                                                OnClick="CancelChanges">
+                                                        @Loc["CancelChanges"]
+                                                    </MudButtonExtended>
+                                                }
+                                                else if (buttons?.CloseRevision == true)
+                                                {
+                                                    <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
+                                                                Disabled="@(TaskInProgress != FormTasks.None)"
+                                                                StartIcon="@Icons.Material.Filled.Cancel"
+                                                                OnClick="CloseRevision">
+                                                        @Loc["CloseRevisions"]
+                                                    </MudButtonExtended>
+                                                }
+
+                                                @if (buttons?.Submit == true)
+                                                {
+                                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Text">
+                                                        <MudButtonExtended KeyboardKey="KeyboardKeys.KeyS" ButtonType="ButtonType.Button" Disabled="@DisableSubmit" OnClick="async () => await SubmitHandler(this.EditContext, this.ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save)">
+                                                            @if (TaskInProgress == FormTasks.Save || TaskInProgress == FormTasks.SaveAsNew)
+                                                            {
+                                                                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <MudIcon Icon="@Icons.Material.Filled.Save" />
+                                                            }
+
+                                                            <MudText Style="padding:0 10px;">@buttons.SubmitText</MudText>
+                                                        </MudButtonExtended>
+                                                        @if (buttons.SaveAsNew)
+                                                        {
+                                                            <MudMenu Color="Color.Primary" Disabled="@DisableSubmit" Icon="@Icons.Material.Filled.ArrowDropDown">
+                                                                <MudMenuItem OnClick="async () => await SubmitHandler(this.EditContext, FormTasks.SaveAsNew)" IconColor="Color.Primary" Icon="@Icons.Material.Filled.SaveAs">@Loc["Save as New"]</MudMenuItem>
+                                                            </MudMenu>
+                                                        }
+                                                    </MudButtonGroup>
+                                                }
+                                            </div>
+                                        </div>
+                                    </MudToolBar>
+                                }
+                            </div>
+                        </div>
                     </footer>
 
                 </EditForm>

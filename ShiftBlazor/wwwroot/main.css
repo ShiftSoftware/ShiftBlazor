@@ -577,21 +577,75 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     display: grid;
     overflow: clip;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 350ms ease, opacity 250ms ease, transform 250ms ease, margin 250ms ease, opacity 250ms ease;
+    /* Shut content must not be reached with the Tab key, so it is also hidden, but only after it has slid away. */
+    visibility: hidden;
+    transition: grid-template-rows 320ms ease, visibility 0s linear 320ms;
 }
     .slide-down.show {
         grid-template-rows: 1fr;
+        visibility: visible;
+        transition-delay: 0s;
     }
 
 @starting-style {
     .slide-down.first-render.show {
         grid-template-rows: 0fr;
     }
+
+    /* A new element that replaces an open one slides shut too. */
+    .slide-down.leaving {
+        grid-template-rows: 1fr;
+        visibility: visible;
+    }
+
+    .slide-aside.leaving {
+        grid-template-columns: 1fr;
+        opacity: 1;
+        visibility: visible;
+    }
 }
 
     .slide-down > * {
         overflow: hidden;
     }
+
+/* The same sideways, for a few buttons or a spinner in a toolbar. */
+.slide-aside {
+    display: inline-grid;
+    flex: none;
+    overflow: clip;
+    white-space: nowrap;
+    grid-template-columns: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition: grid-template-columns 320ms ease, opacity 320ms ease, visibility 0s linear 320ms;
+}
+
+    .slide-aside.show {
+        grid-template-columns: 1fr;
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
+    }
+
+    .slide-aside > * {
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    /* A spinner that nobody sees does not have to turn. */
+    .slide-aside:not(.show) .mud-progress-circular * {
+        animation-play-state: paused;
+    }
+
+/* Not "transition: none": SlideDown waits for the transitionend event, which then never comes. */
+@media (prefers-reduced-motion: reduce) {
+    .slide-down,
+    .slide-aside {
+        transition-duration: 1ms;
+        transition-delay: 0s;
+    }
+}
 
 
 .menu-items-container  {

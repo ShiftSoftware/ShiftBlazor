@@ -10,6 +10,7 @@
         <MudLink Href="/form-fixes">New record</MudLink>
         <MudLink Href="/form-fixes/1">Record 1</MudLink>
         <MudLink Href="/form-fixes/2">Record 2</MudLink>
+        <MudLink OnClick="@(() => Modal.Open<FormFixes>("1"))">Record 1 in a dialog</MudLink>
         <MudSwitch @bind-Value="SlowStart" Color="Color.Primary" Label="Wait 2 seconds in OnTaskStart" />
         <MudText id="save-count">Saves sent: @SaveCount</MudText>
     </MudPaper>
@@ -30,6 +31,9 @@
 </MudContainer>
 
 @code {
+    [Inject]
+    private ShiftModal Modal { get; set; } = default!;
+
     [Parameter]
     public string? Key { get; set; }
 

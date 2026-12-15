@@ -273,6 +273,61 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
                                                   && (HideSubmit || !HasWriteAccess);
     internal bool _RenderSubmitButton => Mode >= FormModes.Edit && !HideSubmit && HasWriteAccess;
 
+    /// <summary>The buttons that the form itself puts in the footer.</summary>
+    internal record FooterButtonSet(bool Submit, string SubmitText, bool CancelChanges = false, bool CloseRevision = false, bool SaveAsNew = false);
+
+    /// <summary>The footer buttons that the form needs now, or <c>null</c> when it needs none.</summary>
+    internal virtual FooterButtonSet? NeededFooterButtons => _RenderSubmitButton ? new(true, _SubmitText) : null;
+
+    // The buttons stay on screen until they have slid away. The form keeps them, and not the footer, because
+    // everything inside the EditForm is built again when a save or a cancel puts a new value in the form.
+    private FooterButtonSet? _lastFooterButtons;
+    private bool _footerButtonsHeld;
+    private int _footerVersion;
+
+    /// <summary>The form is on its way back to View mode, and its value is not restored yet.</summary>
+    internal bool ReturningToView { get; set; }
+
+    internal FooterButtonSet? FooterButtons => NeededFooterButtons ?? _lastFooterButtons;
+    internal bool FooterButtonsOpen => NeededFooterButtons != null || _footerButtonsHeld;
+    internal bool FooterToolbarOpen => !DisableFooterToolbar && (!IsFooterToolbarEmpty || _footerButtonsHeld);
+    internal bool FooterHasTemplates => FooterToolbarStartTemplate != null || FooterToolbarCenterTemplate != null || FooterToolbarEndTemplate != null;
+
+    // A cancel builds the footer again and shuts it at once. The class tells the browser that it was open before.
+    internal string? FooterLeavingClass => _lastFooterButtons != null && !FooterButtonsOpen ? "leaving" : null;
+
+    private void UpdateFooterButtons()
+    {
+        if (NeededFooterButtons is { } needed)
+        {
+            _lastFooterButtons = needed;
+            _footerButtonsHeld = true;
+            _footerVersion++;
+            return;
+        }
+
+        // Wait for the new value. The footer that is built again with it would otherwise start out shut.
+        if (!_footerButtonsHeld || TaskInProgress != FormTasks.None || ReturningToView)
+            return;
+
+        _footerButtonsHeld = false;
+        _ = InvokeAsync(SlideFooterButtonsAway);
+    }
+
+    private async Task SlideFooterButtonsAway()
+    {
+        var version = ++_footerVersion;
+        StateHasChanged();
+
+        await Task.Delay(ShiftFormMotion.SettleMilliseconds);
+
+        if (version != _footerVersion)
+            return;
+
+        _lastFooterButtons = null;
+        StateHasChanged();
+    }
+
     internal string UnsavedMarkText => Text("UnsavedChanges", "Unsaved changes");
 
     internal ElementReference ContentContainerRef = default!;
@@ -334,6 +389,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     protected override void OnAfterRender(bool firstRender)
     {
         _unsavedMarkOnScreen = WarnsAboutUnsavedChanges;
+        UpdateFooterButtons();
 
         if (firstRender && AutoFocus && !Embedded)
         {
@@ -683,6 +739,8 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         }
 
         TaskInProgress = FormTasks.None;
+        // A shortcut or code in the app can start a task too, and then nobody else draws the form again.
+        await InvokeAsync(StateHasChanged);
         await _OnTaskFinished.InvokeAsync(Task);
         await OnTaskFinished.InvokeAsync(Task);
     }

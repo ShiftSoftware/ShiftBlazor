@@ -379,7 +379,9 @@ public class ShiftFormBasicTests : ShiftBlazorTestContext
 
         cut.Find("header .mud-alert-close button").Click();
 
-        Assert.DoesNotContain(text, cut.Find("header").ToHtml());
+        // It slides shut first, and is removed after that.
+        Assert.False(cut.Instance.AlertEnabled);
+        cut.WaitForAssertion(() => Assert.DoesNotContain(text, cut.Find("header").ToHtml()), TimeSpan.FromSeconds(5));
     }
 
     /// <summary>
@@ -518,8 +520,8 @@ public class ShiftFormBasicTests : ShiftBlazorTestContext
         //render the component again after flag has been changed
         cut.Render();
 
-        //Footer toolbar should not have the Save/Create button
-        Assert.DoesNotContain(cut.FindComponents<MudButtonExtended>(), x => x.Instance.KeyboardKey == KeyboardKeys.KeyS);
+        //Footer toolbar should not have the Save/Create button, after it has slid away
+        cut.WaitForAssertion(() => Assert.DoesNotContain(cut.FindComponents<MudButtonExtended>(), x => x.Instance.KeyboardKey == KeyboardKeys.KeyS), TimeSpan.FromSeconds(5));
     }
 
     [Fact]

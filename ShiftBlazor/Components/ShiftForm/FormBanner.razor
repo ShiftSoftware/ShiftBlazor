@@ -1,0 +1,51 @@
+@namespace ShiftSoftware.ShiftBlazor.Components
+
+@* A row of the form header that slides open and shut. It stays mounted, so the content below moves and never jumps. *@
+<div class="slide-down @(Show ? "show" : null)" inert="@(!Show)">
+    <div>
+        @if (Show || _leaving)
+        {
+            <HeldContent Hold="!Show">@ChildContent</HeldContent>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public bool Show { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    // The content stays in the page while it slides shut, and is removed after that.
+    private bool _leaving;
+    private bool _shown;
+    private int _changes;
+
+    protected override void OnParametersSet()
+    {
+        if (Show == _shown)
+            return;
+
+        _shown = Show;
+        _changes++;
+        _leaving = !Show;
+
+        if (_leaving)
+            _ = RemoveWhenShut();
+    }
+
+    private async Task RemoveWhenShut()
+    {
+        var change = _changes;
+
+        await Task.Delay(ShiftFormMotion.SettleMilliseconds);
+
+        // It opened again in the meantime.
+        if (change != _changes)
+            return;
+
+        _leaving = false;
+        StateHasChanged();
+    }
+}

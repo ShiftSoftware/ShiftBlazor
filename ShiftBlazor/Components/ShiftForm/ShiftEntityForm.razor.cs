@@ -289,6 +289,22 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                                                    && !_RenderSubmitButton
                                                    && Mode != FormModes.Edit
                                                    && Mode != FormModes.Archive;
+
+    internal override FooterButtonSet? NeededFooterButtons
+    {
+        get
+        {
+            var cancelChanges = Mode == FormModes.Edit && !ForceSaveAsNew;
+            var closeRevision = Mode == FormModes.Archive;
+
+            return cancelChanges || closeRevision || _RenderSubmitButton
+                ? new(_RenderSubmitButton, ForceSaveAsNew ? Loc["Save as New"] : _SubmitText, cancelChanges, closeRevision, cancelChanges && AllowSaveAsNew)
+                : null;
+        }
+    }
+
+    internal bool HasActiveAttention => EffectiveAttentionSignals?.Any(x => x.ClearedAt is null) == true;
+
     bool IsCreateMode => Mode == FormModes.Create || (Mode == FormModes.Edit && TaskInProgress == FormTasks.SaveAsNew);
 
     internal string ItemUrl
@@ -801,9 +817,22 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             return;
 
         if (await ConfirmClose())
+            await ReturnToView();
+    }
+
+    private async Task ReturnToView()
+    {
+        ReturningToView = true;
+
+        try
         {
             await SetMode(FormModes.View);
             await RestoreOriginalValue();
+        }
+        finally
+        {
+            ReturningToView = false;
+            StateHasChanged();
         }
     }
 
@@ -1589,10 +1618,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     internal async Task CloseRevision()
     {
         if (Mode == FormModes.Archive)
-        {
-            await SetMode(FormModes.View);
-            await RestoreOriginalValue();
-        }
+            await ReturnToView();
     }
 
     private string GetTitle()
