@@ -20,207 +20,164 @@
 
         <MudPaper Elevation="25" Class="shift-form-paper" Style="height: 100%;">
 
-            <header>
-                @if (!DisableHeaderToolbar)
-                {
-                    <MudToolBar Dense="true" Class="light-toolbar shift-toolbar-header" Style="@ColorHelperClass.GetToolbarStyles(NavColor, NavIconFlatColor)">
-                        <MudIcon Icon="@IconSvg"></MudIcon>
-                        <MudText Class="px-4" Style="margin:0;">@GetTitle()</MudText>
-
-                        <span class="shift-unsaved-mark @(WarnsAboutUnsavedChanges ? "show" : null)" role="status" title="@UnsavedMarkText">@(WarnsAboutUnsavedChanges ? UnsavedMarkText : null)</span>
-
-                        @ToolbarStartTemplate
-
-                        <div class="slide-aside @(TaskInProgress == FormTasks.Fetch ? "show" : null)">
-                            <div>
-                                <MudProgressCircular Color="NavIconFlatColor ? Color.Inherit : Color.Default" Indeterminate="true" />
-                            </div>
+            <ShiftFormHeader Form="this" HasActions="_RenderHeaderControlsDivider">
+                <Progress>
+                    <div class="slide-aside @(TaskInProgress == FormTasks.Fetch ? "show" : null)">
+                        <div>
+                            <MudProgressCircular Color="NavIconFlatColor ? Color.Inherit : Color.Default" Indeterminate="true" />
                         </div>
+                    </div>
+                </Progress>
+                <Actions>
+                    <ToolbarMenuItems>
+                        @ToolbarEndTemplate
 
-                        <MudSpacer></MudSpacer>
-
-                        @if (ToolbarCenterTemplate != null)
+                        @if (_RenderAttentionBell)
                         {
-                            @ToolbarCenterTemplate
-                            <MudSpacer></MudSpacer>
-                        }
-
-                        <ToolbarMenuItems>
-                            @ToolbarEndTemplate
-
-                            @if (_RenderAttentionBell)
-                            {
-                                <MudTooltip Text="Signal history">
-                                    <MudButtonExtended Variant="Variant.Text"
-                                                        Color="Color.Tertiary"
-                                                        Style="min-width:40px;"
-                                                        aria-label="Signal history"
-                                                        OnClick="OpenAttentionHistory">
-                                        <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" />
-                                    </MudButtonExtended>
-                                </MudTooltip>
-                            }
-
-
-                            @if (_RenderPrintButton)
-                            {
-                                <MudTooltip Text="@ActionTooltip(Loc["Print"], DisablePrint, FormModes.Archive)">
-                                    <MudButtonExtended KeyboardKey="KeyboardKeys.KeyP"
-                                                        Style="min-width:40px;"
-                                                        Color="NavIconFlatColor ? Color.Inherit : Color.Warning"
-                                                        Variant="Variant.Text"
-                                                        Size="Size.Medium"
-                                                        Disabled="DisablePrint || Mode > FormModes.Archive || TaskInProgress != FormTasks.None"
-                                                        aria-label="@Loc["Print"]"
-                                                        OnClick="PrintItem">
-                                        @if (TaskInProgress == FormTasks.Print)
-                                        {
-                                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                                        }
-                                        else
-                                        {
-                                            <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.Print" />
-                                        }
-                                    </MudButtonExtended>
-                                </MudTooltip>
-                            }
-
-                            @if (_RenderRevisionButton)
-                            {
-                                <MudTooltip Text="@ActionTooltip(Loc["Revisions"], DisableRevisions, FormModes.Archive)">
-                                    <MudButtonExtended KeyboardKey="KeyboardKeys.KeyR"
-                                                        Style="min-width:40px;"
-                                                        Disabled="DisableRevisions || Mode > FormModes.Archive || TaskInProgress != FormTasks.None"
-                                                        Variant="Variant.Text"
-                                                        Size="Size.Medium"
-                                                        Color="NavIconFlatColor ? Color.Inherit : Color.Warning"
-                                                        aria-label="@Loc["Revisions"]"
-                                                        OnClick="ViewRevisions">
-                                        @if (TaskInProgress == FormTasks.FetchRevisions)
-                                        {
-                                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                                        }
-                                        else
-                                        {
-                                            <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.History" />
-                                        }
-                                    </MudButtonExtended>
-                                </MudTooltip>
-                            }
-
-                            @if (_RenderDeleteButton)
-                            {
-                                <MudTooltip Text="@ActionTooltip(Loc["Delete"], DisableDelete, FormModes.View)">
-                                    <MudButtonExtended KeyboardKey="KeyboardKeys.KeyD"
-                                                        Style="min-width:40px;"
-                                                        Disabled="DisableDelete || Mode > FormModes.View || TaskInProgress != FormTasks.None"
-                                                        Variant="Variant.Text"
-                                                        Size="Size.Medium"
-                                                        Color="NavIconFlatColor ? Color.Inherit : Color.Error"
-                                                        aria-label="@Loc["Delete"]"
-                                                        OnClick="DeleteItem">
-                                        @if (TaskInProgress == FormTasks.Delete)
-                                        {
-                                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                                        }
-
-                                        else
-                                        {
-                                            <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.DeleteForever" />
-                                        }
-                                    </MudButtonExtended>
-                                </MudTooltip>
-                            }
-
-                            @if (_RenderEditButton)
-                            {
-                                <MudTooltip Text="@ActionTooltip(Loc["Edit"], DisableEdit, FormModes.View)">
-                                    <MudButtonExtended Style="min-width:40px;"
-                                                        Class="shift-form-edit"
-                                                        Disabled="DisableEdit || Mode > FormModes.View || TaskInProgress != FormTasks.None"
-                                                        Variant="Variant.Text"
-                                                        Size="Size.Medium"
-                                                        Color="NavIconFlatColor ? Color.Inherit : Color.Primary"
-                                                        aria-label="@Loc["Edit"]"
-                                                        KeyboardKey="KeyboardKeys.KeyE"
-                                                        OnClick="EditItem">
-                                        <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.Edit" />
-                                    </MudButtonExtended>
-                                </MudTooltip>
-                            }
-                        </ToolbarMenuItems>
-
-                        @if (_RenderHeaderControlsDivider && MudDialog != null)
-                        {
-                            <MudDivider Vertical="true" Class="shift-vertical-divider"></MudDivider>
-                        }
-
-                        @if (MudDialog != null)
-                        {
-                            @ToolbarControlsTemplate
-
-                            <MudTooltip Text="@Loc["NewTab"]">
-                                <MudButtonExtended KeyboardKey="KeyboardKeys.KeyN"
-                                                    Variant="Variant.Text"
-                                                    Color="NavIconFlatColor ? Color.Inherit : Color.Default"
+                            <MudTooltip Text="Signal history">
+                                <MudButtonExtended Variant="Variant.Text"
+                                                    Color="Color.Tertiary"
                                                     Style="min-width:40px;"
-                                                    aria-label="@Loc["NewTab"]"
-                                                    OnClick="OpenInNewTab">
-                                    <MudIcon Icon="@Icons.Material.Filled.OpenInNew"></MudIcon>
+                                                    aria-label="Signal history"
+                                                    OnClick="OpenAttentionHistory">
+                                    <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" />
                                 </MudButtonExtended>
                             </MudTooltip>
+                        }
 
-                            <MudTooltip Text="@(Maximized != true ? Loc["Maximize"] : Loc["Minimize"])">
-                                <MudButtonExtended KeyboardKey="KeyboardKeys.KeyM"
+
+                        @if (_RenderPrintButton)
+                        {
+                            <MudTooltip Text="@ActionTooltip(Loc["Print"], DisablePrint, FormModes.Archive)">
+                                <MudButtonExtended KeyboardKey="KeyboardKeys.KeyP"
                                                     Style="min-width:40px;"
+                                                    Color="NavIconFlatColor ? Color.Inherit : Color.Warning"
                                                     Variant="Variant.Text"
                                                     Size="Size.Medium"
-                                                    Color="NavIconFlatColor ? Color.Inherit : Color.Default"
-                                                    aria-label="@(Maximized != true ? Loc["Maximize"] : Loc["Minimize"])"
-                                                    OnClick="ResizeForm">
-                                    <MudIcon Size="Size.Medium" Icon="@(Maximized != true ? Icons.Material.Filled.Fullscreen : Icons.Material.Filled.FullscreenExit)" />
-                                </MudButtonExtended>
-                            </MudTooltip>
-
-                            <MudTooltip Text="@Loc["ModalClose"]">
-                                <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
-                                                    Style="min-width:40px;"
-                                                    Variant="Variant.Text"
-                                                    Size="Size.Medium"
-                                                    Color="NavIconFlatColor ? Color.Inherit : Color.Default"
-                                                    aria-label="@Loc["ModalClose"]"
-                                                    OnClick="() => Cancel()">
-                                    <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.Close" />
+                                                    Disabled="DisablePrint || Mode > FormModes.Archive || TaskInProgress != FormTasks.None"
+                                                    aria-label="@Loc["Print"]"
+                                                    OnClick="PrintItem">
+                                    @if (TaskInProgress == FormTasks.Print)
+                                    {
+                                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                                    }
+                                    else
+                                    {
+                                        <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.Print" />
+                                    }
                                 </MudButtonExtended>
                             </MudTooltip>
                         }
-                    </MudToolBar>
-                }
 
-                @HeaderTemplate
+                        @if (_RenderRevisionButton)
+                        {
+                            <MudTooltip Text="@ActionTooltip(Loc["Revisions"], DisableRevisions, FormModes.Archive)">
+                                <MudButtonExtended KeyboardKey="KeyboardKeys.KeyR"
+                                                    Style="min-width:40px;"
+                                                    Disabled="DisableRevisions || Mode > FormModes.Archive || TaskInProgress != FormTasks.None"
+                                                    Variant="Variant.Text"
+                                                    Size="Size.Medium"
+                                                    Color="NavIconFlatColor ? Color.Inherit : Color.Warning"
+                                                    aria-label="@Loc["Revisions"]"
+                                                    OnClick="ViewRevisions">
+                                    @if (TaskInProgress == FormTasks.FetchRevisions)
+                                    {
+                                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                                    }
+                                    else
+                                    {
+                                        <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.History" />
+                                    }
+                                </MudButtonExtended>
+                            </MudTooltip>
+                        }
 
-                @* An embedded pane says which revision it is in its own header, and the banner would
-                   also offset one pane against the other, which is what breaks side-by-side reading. *@
-                <FormBanner Show="Mode == FormModes.Archive && !Embedded">
-                    <MudAlert Severity="Severity.Warning">@Loc["RevisionIndicator"]</MudAlert>
-                </FormBanner>
+                        @if (_RenderDeleteButton)
+                        {
+                            <MudTooltip Text="@ActionTooltip(Loc["Delete"], DisableDelete, FormModes.View)">
+                                <MudButtonExtended KeyboardKey="KeyboardKeys.KeyD"
+                                                    Style="min-width:40px;"
+                                                    Disabled="DisableDelete || Mode > FormModes.View || TaskInProgress != FormTasks.None"
+                                                    Variant="Variant.Text"
+                                                    Size="Size.Medium"
+                                                    Color="NavIconFlatColor ? Color.Inherit : Color.Error"
+                                                    aria-label="@Loc["Delete"]"
+                                                    OnClick="DeleteItem">
+                                    @if (TaskInProgress == FormTasks.Delete)
+                                    {
+                                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                                    }
 
-                <FormBanner Show="Value.IsDeleted">
-                    <MudAlert Severity="Severity.Error">@Loc["DeletedIndicator"]</MudAlert>
-                </FormBanner>
+                                    else
+                                    {
+                                        <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.DeleteForever" />
+                                    }
+                                </MudButtonExtended>
+                            </MudTooltip>
+                        }
 
-                <FormBanner Show="HasActiveAttention">
-                    <AttentionBanner Signals="EffectiveAttentionSignals"
-                                    ShowAcknowledgeButton="@(!ClearAttentionOnOpen)"
-                                    OnAcknowledge="HandleAttentionAcknowledge"
-                                    OnClearSignal="ClearAttentionSignal"
-                                    FooterNote="@(ClearAttentionOnOpen ? "Automatically acknowledged on open" : null)" />
-                </FormBanner>
+                        @if (_RenderEditButton)
+                        {
+                            <MudTooltip Text="@ActionTooltip(Loc["Edit"], DisableEdit, FormModes.View)">
+                                <MudButtonExtended Style="min-width:40px;"
+                                                    Class="shift-form-edit"
+                                                    Disabled="DisableEdit || Mode > FormModes.View || TaskInProgress != FormTasks.None"
+                                                    Variant="Variant.Text"
+                                                    Size="Size.Medium"
+                                                    Color="NavIconFlatColor ? Color.Inherit : Color.Primary"
+                                                    aria-label="@Loc["Edit"]"
+                                                    KeyboardKey="KeyboardKeys.KeyE"
+                                                    OnClick="EditItem">
+                                    <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.Edit" />
+                                </MudButtonExtended>
+                            </MudTooltip>
+                        }
+                    </ToolbarMenuItems>
+                </Actions>
+                <DialogActions>
+                    <MudTooltip Text="@Loc["NewTab"]">
+                        <MudButtonExtended KeyboardKey="KeyboardKeys.KeyN"
+                                            Variant="Variant.Text"
+                                            Color="NavIconFlatColor ? Color.Inherit : Color.Default"
+                                            Style="min-width:40px;"
+                                            aria-label="@Loc["NewTab"]"
+                                            OnClick="OpenInNewTab">
+                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew"></MudIcon>
+                        </MudButtonExtended>
+                    </MudTooltip>
 
-                <FormBanner Show="AlertEnabled">
-                    <MudAlert Severity="@AlertSeverity" ShowCloseIcon="AlertClosable" CloseIconClicked="HideAlert">@AlertMessage</MudAlert>
-                </FormBanner>
-            </header>
+                    <MudTooltip Text="@(Maximized != true ? Loc["Maximize"] : Loc["Minimize"])">
+                        <MudButtonExtended KeyboardKey="KeyboardKeys.KeyM"
+                                            Style="min-width:40px;"
+                                            Variant="Variant.Text"
+                                            Size="Size.Medium"
+                                            Color="NavIconFlatColor ? Color.Inherit : Color.Default"
+                                            aria-label="@(Maximized != true ? Loc["Maximize"] : Loc["Minimize"])"
+                                            OnClick="ResizeForm">
+                            <MudIcon Size="Size.Medium" Icon="@(Maximized != true ? Icons.Material.Filled.Fullscreen : Icons.Material.Filled.FullscreenExit)" />
+                        </MudButtonExtended>
+                    </MudTooltip>
+                </DialogActions>
+                <Banners>
+                    @* An embedded pane says which revision it is in its own header, and the banner would
+                       also offset one pane against the other, which is what breaks side-by-side reading. *@
+                    <FormBanner Show="Mode == FormModes.Archive && !Embedded">
+                        <MudAlert Severity="Severity.Warning">@Loc["RevisionIndicator"]</MudAlert>
+                    </FormBanner>
+
+                    <FormBanner Show="Value.IsDeleted">
+                        <MudAlert Severity="Severity.Error">@Loc["DeletedIndicator"]</MudAlert>
+                    </FormBanner>
+
+                    <FormBanner Show="HasActiveAttention">
+                        <AttentionBanner Signals="EffectiveAttentionSignals"
+                                        ShowAcknowledgeButton="@(!ClearAttentionOnOpen)"
+                                        OnAcknowledge="HandleAttentionAcknowledge"
+                                        OnClearSignal="ClearAttentionSignal"
+                                        FooterNote="@(ClearAttentionOnOpen ? "Automatically acknowledged on open" : null)" />
+                    </FormBanner>
+                </Banners>
+            </ShiftFormHeader>
 
             @if (EditContext == null)
             {
@@ -290,83 +247,36 @@
                         </div>
                     </div>
 
-                    <footer>
-                        @FooterTemplate
-
-                        @{
-                            // One copy for the whole footer. The text of a button is drawn later than the form, when the form may have dropped the buttons.
-                            var buttons = FooterButtons;
-                        }
-                        <div class="slide-down @(FooterToolbarOpen ? "show" : FooterLeavingClass)">
-                            <div>
-                                @if (FooterToolbarOpen || (buttons != null && !DisableFooterToolbar))
-                                {
-                                    <MudToolBar>
-
-                                        @FooterToolbarStartTemplate
-
-                                        <MudSpacer></MudSpacer>
-
-                                        @if (FooterToolbarCenterTemplate != null)
-                                        {
-                                            @FooterToolbarCenterTemplate
-                                            <MudSpacer></MudSpacer>
-                                        }
-
-                                        @FooterToolbarEndTemplate
-
-                                        @* Buttons that are sliding away are inert: a second click must not save again. *@
-                                        <div class="slide-aside @(FooterButtonsOpen || !FooterHasTemplates ? "show" : FooterLeavingClass)" inert="@(NeededFooterButtons == null)">
-                                            <div class="d-flex align-center">
-                                                @if (buttons?.CancelChanges == true)
-                                                {
-                                                    <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
-                                                                Disabled="@(TaskInProgress != FormTasks.None)"
-                                                                StartIcon="@Icons.Material.Filled.Cancel"
-                                                                OnClick="CancelChanges">
-                                                        @Loc["CancelChanges"]
-                                                    </MudButtonExtended>
-                                                }
-                                                else if (buttons?.CloseRevision == true)
-                                                {
-                                                    <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
-                                                                Disabled="@(TaskInProgress != FormTasks.None)"
-                                                                StartIcon="@Icons.Material.Filled.Cancel"
-                                                                OnClick="CloseRevision">
-                                                        @Loc["CloseRevisions"]
-                                                    </MudButtonExtended>
-                                                }
-
-                                                @if (buttons?.Submit == true)
-                                                {
-                                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Text">
-                                                        <MudButtonExtended KeyboardKey="KeyboardKeys.KeyS" ButtonType="ButtonType.Button" Disabled="@DisableSubmit" OnClick="Submit">
-                                                            @if (TaskInProgress == FormTasks.Save || TaskInProgress == FormTasks.SaveAsNew)
-                                                            {
-                                                                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                                                            }
-                                                            else
-                                                            {
-                                                                <MudIcon Icon="@Icons.Material.Filled.Save" />
-                                                            }
-
-                                                            <MudText Style="padding:0 10px;">@buttons.SubmitText</MudText>
-                                                        </MudButtonExtended>
-                                                        @if (buttons.SaveAsNew)
-                                                        {
-                                                            <MudMenu Color="Color.Primary" Disabled="@DisableSubmit" Icon="@Icons.Material.Filled.ArrowDropDown" AriaLabel="@Text("MoreSaveOptions", "More ways to save")">
-                                                                <MudMenuItem OnClick="async () => await SubmitHandler(this.EditContext, FormTasks.SaveAsNew)" IconColor="Color.Primary" Icon="@Icons.Material.Filled.SaveAs">@Loc["Save as New"]</MudMenuItem>
-                                                            </MudMenu>
-                                                        }
-                                                    </MudButtonGroup>
-                                                }
-                                            </div>
-                                        </div>
-                                    </MudToolBar>
-                                }
-                            </div>
-                        </div>
-                    </footer>
+                    <ShiftFormFooter Form="this">
+                        <LeaveButton>
+                            @if (FooterButtons?.CancelChanges == true)
+                            {
+                                <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
+                                            Disabled="@(TaskInProgress != FormTasks.None)"
+                                            StartIcon="@Icons.Material.Filled.Cancel"
+                                            OnClick="CancelChanges">
+                                    @Loc["CancelChanges"]
+                                </MudButtonExtended>
+                            }
+                            else if (FooterButtons?.CloseRevision == true)
+                            {
+                                <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
+                                            Disabled="@(TaskInProgress != FormTasks.None)"
+                                            StartIcon="@Icons.Material.Filled.Cancel"
+                                            OnClick="CloseRevision">
+                                    @Loc["CloseRevisions"]
+                                </MudButtonExtended>
+                            }
+                        </LeaveButton>
+                        <SaveMenu>
+                            @if (FooterButtons?.SaveAsNew == true)
+                            {
+                                <MudMenu Color="Color.Primary" Disabled="@DisableSubmit" Icon="@Icons.Material.Filled.ArrowDropDown" AriaLabel="@Text("MoreSaveOptions", "More ways to save")">
+                                    <MudMenuItem OnClick="async () => await SubmitHandler(this.EditContext, FormTasks.SaveAsNew)" IconColor="Color.Primary" Icon="@Icons.Material.Filled.SaveAs">@Loc["Save as New"]</MudMenuItem>
+                                </MudMenu>
+                            }
+                        </SaveMenu>
+                    </ShiftFormFooter>
 
                 </EditForm>
             }

@@ -723,6 +723,8 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         }
     }
 
+    internal string GetTitle() => Title ?? Loc["FormDefaultTitle"] ?? string.Empty;
+
     /// <summary>The key of the record, for a form that has one.</summary>
     internal virtual object? RecordKey => null;
 
