@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MudBlazor;
@@ -805,6 +806,8 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         }
 
         T? value = null;
+        _savedMessage = null;
+        _addressChange = null;
 
         try
         {
@@ -835,6 +838,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         if (value == null)
         {
+            await ShowSavedMessage();
             return;
         }
 
@@ -872,6 +876,59 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             await SetValue(value);
         }
 
+        await ShowSavedMessage();
+    }
+
+    // The message of a successful save waits here until the form has moved to the address of the new record.
+    private Message? _savedMessage;
+    private Task? _addressChange;
+
+    private async Task ShowSavedMessage()
+    {
+        if (_savedMessage is not { } message)
+            return;
+
+        _savedMessage = null;
+
+        // Navigation closes every open dialog, so a message shown before it ends would disappear at once.
+        if (_addressChange != null)
+            await _addressChange;
+
+        ShowServerMessage(message, success: true);
+    }
+
+    private void ShowServerMessage(Message message, bool success)
+    {
+        var parameters = new DialogParameters {
+            { "Message", message },
+            { "Color", success ? Color.Success : Color.Error },
+            { "Icon", success ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Error },
+        };
+
+        _ = DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
+        {
+            MaxWidth = MaxWidth.ExtraSmall,
+            NoHeader = true,
+            CloseOnEscapeKey = false,
+        });
+    }
+
+    /// <summary>Ends when the address has changed, or after a second when the navigation did not happen.</summary>
+    private async Task WaitForAddressChange()
+    {
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Changed(object? sender, LocationChangedEventArgs e) => changed.TrySetResult();
+
+        NavManager.LocationChanged += Changed;
+
+        try
+        {
+            await Task.WhenAny(changed.Task, Task.Delay(1000));
+        }
+        finally
+        {
+            NavManager.LocationChanged -= Changed;
+        }
     }
 
     internal override async Task SetMode(FormModes mode)
@@ -1283,23 +1340,16 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 return null;
             }
 
-            var parameters = new DialogParameters {
-                { "Message", result.Message },
-                { "Color", Color.Error },
-                { "Icon", Icons.Material.Filled.Error },
-            };
-
-            _ = DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
-            {
-                MaxWidth = MaxWidth.ExtraSmall,
-                NoHeader = true,
-                CloseOnEscapeKey = false,
-            });
-
             if (!res.IsSuccessStatusCode)
             {
+                ShowServerMessage(result.Message, success: false);
                 return null;
             }
+
+            if (TaskInProgress is FormTasks.Save or FormTasks.SaveAsNew)
+                _savedMessage = result.Message;
+            else
+                ShowServerMessage(result.Message, success: true);
         }
 
         if (res.IsSuccessStatusCode)
@@ -1347,6 +1397,8 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         if (MudDialog == null)
         {
+            _addressChange = WaitForAddressChange();
+
             if (TaskInProgress == FormTasks.Save)
                 NavManager.NavigateTo(NavManager.Uri.AddUrlPath(key.ToString()));
             else if (TaskInProgress == FormTasks.SaveAsNew)
