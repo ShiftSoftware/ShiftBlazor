@@ -678,64 +678,79 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         }
     }
 
+    private bool _deleteQuestionOpen;
+
     public async Task DeleteItem()
     {
-        if (Mode >= FormModes.Archive && TaskInProgress != FormTasks.None)
+        if (TaskInProgress != FormTasks.None || _deleteQuestionOpen)
             return;
+
+        _deleteQuestionOpen = true;
+
+        try
+        {
+            // Ask first. The form is busy only while the delete runs, not while the user thinks about the answer.
+            if (!await ConfirmDelete())
+                return;
+        }
+        finally
+        {
+            _deleteQuestionOpen = false;
+        }
 
         await RunTask(FormTasks.Delete, async () =>
         {
-            var message = new Message
+            try
             {
-                Title = Loc["DeleteWarningTitle"],
-                Body = Loc["DeleteWarningMessage"],
-            };
+                using var requestMessage = HttpClient.CreateRequestMessage(HttpMethod.Delete, new Uri(ItemUrl));
 
-            var parameters = new DialogParameters
-            {
-                { "Message", message },
-                { "Color", Color.Error },
-                { "ConfirmText",  Loc["DeleteAccept"].ToString()},
-                { "CancelText",  Loc["DeleteDecline"].ToString()}
-            };
+                AddAttentionOriginHeader(requestMessage);
 
-            var dialogReference = await DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
-            {
-                MaxWidth = MaxWidth.ExtraSmall,
-                NoHeader = true,
-                CloseOnEscapeKey = false,
-            });
+                if (OnBeforeRequest != null && !(await OnBeforeRequest.Invoke(requestMessage)))
+                    return;
 
-            var result = await dialogReference.Result;
-
-            if (result?.Canceled != true)
-            {
-                try
+                using (var res = await HttpClient.SendAsync(requestMessage))
                 {
-                    using var requestMessage = HttpClient.CreateRequestMessage(HttpMethod.Delete, new Uri(ItemUrl));
-
-                    AddAttentionOriginHeader(requestMessage);
-
-                    if (OnBeforeRequest != null && !(await OnBeforeRequest.Invoke(requestMessage)))
+                    if (OnResponse != null && !(await OnResponse.Invoke(res)))
                         return;
 
-                    using (var res = await HttpClient.SendAsync(requestMessage))
-                    {
-                        if (OnResponse != null && !(await OnResponse.Invoke(res)))
-                            return;
-
-                        await SetValue(await ParseEntityResponse(res));
-                    }
-                    MadeChanges = true;
+                    await SetValue(await ParseEntityResponse(res));
                 }
-                catch (Exception e)
-                {
-                    if (OnError != null && !(await OnError.Invoke(e)))
-                        return;
-                    throw;
-                }
+                MadeChanges = true;
+            }
+            catch (Exception e)
+            {
+                if (OnError != null && !(await OnError.Invoke(e)))
+                    return;
+                throw;
             }
         });
+    }
+
+    private async Task<bool> ConfirmDelete()
+    {
+        var message = new Message
+        {
+            Title = Loc["DeleteWarningTitle"],
+            Body = Loc["DeleteWarningMessage"],
+        };
+
+        var parameters = new DialogParameters
+        {
+            { "Message", message },
+            { "Color", Color.Error },
+            { "ConfirmText",  Loc["DeleteAccept"].ToString()},
+            { "CancelText",  Loc["DeleteDecline"].ToString()}
+        };
+
+        var dialogReference = await DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
+        {
+            MaxWidth = MaxWidth.ExtraSmall,
+            NoHeader = true,
+            CloseOnEscapeKey = false,
+        });
+
+        return await dialogReference.Result is { Canceled: false };
     }
 
     public async Task PrintItem()

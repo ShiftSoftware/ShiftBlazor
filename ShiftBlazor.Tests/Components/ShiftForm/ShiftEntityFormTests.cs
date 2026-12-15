@@ -317,45 +317,77 @@ public class ShiftEntityFormTests : ShiftBlazorTestContext
 
     }
 
-    //[Fact]
-    //public void ShouldDeleteItemAfterConfirming()
-    //{
-    //    var deleteTaskStarted = false;
-    //    var deleteTaskFinished = false;
+    /// <summary>Opens record 1 and clicks Delete. The list gets every task that starts or finishes after that.</summary>
+    private (IRenderedComponent<IncludeMudProviders> Page, IRenderedComponent<ShiftEntityForm<SampleDTO>> Form, List<string> Tasks) ClickDelete()
+    {
+        var tasks = new List<string>();
 
-    //    var comp = Render<IncludeMudProviders>(_params => _params.AddChildContent<ShiftEntityForm<SampleDTO>>(
-    //        parameters => parameters
-    //            .Add(p => p.Key, "1")
-    //            .Add(p => p.Endpoint, path)
-    //            .Add(p => p.OnTaskStart, (task) => deleteTaskStarted = task.Data == FormTasks.Delete)
-    //            .Add(p => p.OnTaskFinished, (task) => deleteTaskFinished = task == FormTasks.Delete)
-    //    ));
+        var page = Render<IncludeMudProviders>(_params => _params.AddChildContent<ShiftEntityForm<SampleDTO>>(
+            parameters => parameters
+                .Add(p => p.Key, "1")
+                .Add(p => p.Endpoint, path)
+                .Add(p => p.OnTaskStart, (ShiftEvent<FormTasks> task) => tasks.Add("start " + task.Data))
+                .Add(p => p.OnTaskFinished, (FormTasks task) => tasks.Add("finish " + task))
+        ));
 
-    //    var entityForm = comp.FindComponent<ShiftEntityForm<SampleDTO>>();
-    //    Assert.False(entityForm.Instance.Value.IsDeleted, "Item should not be deleted");
+        var form = page.FindComponent<ShiftEntityForm<SampleDTO>>();
+        page.WaitForAssertion(() => Assert.Contains("finish Fetch", tasks));
+        tasks.Clear();
 
-    //    var deleteButton = comp.FindComponent<MudToolBar>()
-    //        .FindComponents<MudTooltip>()
-    //        .First(x => x.Instance.Text == "Delete");
+        page.WaitForElement("button[aria-label=Delete]:not([disabled])").Click();
+        page.WaitForAssertion(() => Assert.Single(page.FindComponents<PopupMessage>()));
 
-    //    deleteButton.InvokeAsync(() => deleteButton.Find("button").Click());
+        return (page, form, tasks);
+    }
 
-    //    comp.WaitForAssertion(() => Assert.True(deleteTaskStarted, "deleteTaskStarted failed"));
+    private static Task AnswerDelete(IRenderedComponent<IncludeMudProviders> page, string button) =>
+        page.InvokeAsync(() => page.FindComponent<PopupMessage>().FindAll("button").First(x => x.TextContent.Contains(button)).Click());
 
+    [Fact]
+    public async Task ShouldDeleteItemAfterConfirming()
+    {
+        var (page, form, tasks) = ClickDelete();
 
-    //    var msgBox = comp.FindComponent<PopupMessage>();
+        // While the question is open nothing runs yet, so the form must not look busy.
+        Assert.Equal(FormTasks.None, form.Instance.TaskInProgress);
+        Assert.Empty(tasks);
+        Assert.False(form.Instance.Value.IsDeleted);
 
-    //    Assert.Equal("Delete", msgBox.Instance.ConfirmText);
+        await AnswerDelete(page, "Delete");
 
+        page.WaitForAssertion(() => Assert.Equal(["start Delete", "finish Delete"], tasks));
+        Assert.True(form.Instance.Value.IsDeleted);
+        Assert.Equal(FormTasks.None, form.Instance.TaskInProgress);
+    }
 
-    //    comp.WaitForAssertion(() => Assert.False(deleteTaskFinished, "delete task finished before confirming"));
+    [Fact]
+    public async Task ShouldNotDeleteItemAfterDeclining()
+    {
+        var (page, form, tasks) = ClickDelete();
 
-    //    msgBox.InvokeAsync(() => msgBox.FindAll("button").First(x => x.TextContent.Contains("Delete")).Click());
+        await AnswerDelete(page, "Cancel");
 
-    //    comp.WaitForAssertion(() => Assert.True(deleteTaskFinished, "delete task did not finish after confirm"));
+        page.WaitForAssertion(() => Assert.Empty(page.FindComponents<PopupMessage>()));
+        Assert.Empty(tasks);
+        Assert.False(form.Instance.Value.IsDeleted);
+    }
 
-    //    Assert.True(entityForm.Instance.Value.IsDeleted, "Item should be deleted");
-    //}
+    [Fact]
+    public async Task ShouldAskOnceBeforeDeleting()
+    {
+        var (page, form, tasks) = ClickDelete();
+
+        await form.InvokeAsync(() => form.Instance.DeleteItem());
+
+        Assert.Single(page.FindComponents<PopupMessage>());
+
+        // After an answer the question can be asked again.
+        await AnswerDelete(page, "Cancel");
+        _ = form.InvokeAsync(() => form.Instance.DeleteItem());
+
+        page.WaitForAssertion(() => Assert.Single(page.FindComponents<PopupMessage>()));
+        Assert.Empty(tasks);
+    }
 
     //[Fact]
     //public void ShouldChangeToEditMode()
