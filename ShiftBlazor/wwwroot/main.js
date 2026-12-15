@@ -312,6 +312,79 @@ function responsiveFix() {
     resizeMenuItems();
 }
 
+// The Back button while a form has unsaved changes.
+// Blazor first goes back to the entry that the user left, then asks, and leaves again only after a yes. It counts the
+// steps with a number that it keeps in its own history entries. Entries that others add, for example the address of
+// a dialog, do not have the right number. Blazor then goes 0 steps, which reloads the page, or too many.
+// So every entry gets a number here too, and the count of Blazor is corrected.
+(function () {
+    const go = history.go.bind(history);
+    const entryNumber = () => history.state?._shiftEntry;
+
+    let current = entryNumber() ?? 0;
+    let left = current;
+    let lastEvent;
+    let wayOut;
+    let isReturning = false;
+    let arrival;
+
+    const changeEntry = (method, isNew) => {
+        const original = history[method].bind(history);
+
+        history[method] = function (state, title, url) {
+            const number = isNew ? (current ?? left ?? 0) + 1 : current;
+            const canHoldNumber = state == null || Object.getPrototypeOf(state) === Object.prototype;
+
+            original(canHoldNumber ? { ...state, _shiftEntry: number } : state, title, url);
+            current = number;
+        };
+    };
+
+    changeEntry("pushState", true);
+    changeEntry("replaceState", false);
+
+    if (entryNumber() === undefined) history.replaceState(history.state, "");
+
+    // Blazor and this script both listen, and either can be the first to hear about a step.
+    const noteStep = (e) => {
+        if (e === lastEvent) return;
+
+        lastEvent = e;
+        left = current;
+        current = entryNumber();
+
+        if (isReturning) arrival = e;
+        isReturning = false;
+    };
+
+    window.addEventListener("popstate", noteStep);
+
+    history.go = function (steps) {
+        const e = window.event?.type === "popstate" ? window.event : undefined;
+        if (e) noteStep(e);
+
+        // The user made a step, and Blazor goes back to the entry that the user left.
+        if (e && e !== arrival) {
+            wayOut = undefined;
+
+            if (left !== undefined && current !== undefined && left !== current) {
+                const realSteps = left - current;
+                wayOut = { blazorSteps: -steps, realSteps: -realSteps };
+                isReturning = true;
+                return go(realSteps);
+            }
+        }
+        // The user may leave, so Blazor makes the step again. Without a question this is still the event of the return.
+        else if (wayOut && wayOut.blazorSteps === steps) {
+            const { realSteps } = wayOut;
+            wayOut = undefined;
+            return go(realSteps);
+        }
+
+        return go(steps);
+    };
+})();
+
 window.addEventListener("keydown", handleKeydown);
 window.addEventListener("keyup", releaseAltKey);
 window.addEventListener("blur", releaseAltKey);
