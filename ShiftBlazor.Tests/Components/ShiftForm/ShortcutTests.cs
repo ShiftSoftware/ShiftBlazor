@@ -7,14 +7,16 @@ using ShiftSoftware.ShiftEntity.Model;
 
 namespace ShiftSoftware.ShiftBlazor.Tests.Components.ShiftForm;
 
-/// <summary>A key must do what the button with that key would do.</summary>
+/// <summary>A key must do what the button with that key would do, and nothing when that button is disabled.</summary>
 public class ShortcutTests : ShiftBlazorTestContext
 {
-    private IRenderedComponent<ShiftEntityForm<SampleDTO>> Open(string endpoint = "Product")
+    private IRenderedComponent<ShiftEntityForm<SampleDTO>> Open(string endpoint = "Product", bool disabled = false)
     {
         var form = Render<ShiftEntityForm<SampleDTO>>(p => p
             .Add(x => x.Endpoint, endpoint)
-            .Add(x => x.Key, "1"));
+            .Add(x => x.Key, "1")
+            .Add(x => x.DisableDelete, disabled)
+            .Add(x => x.DisableEdit, disabled));
         form.WaitForAssertion(() => Assert.True(form.Instance.Value.ID != null && form.Instance.TaskInProgress == FormTasks.None));
         form.Render();
         return form;
@@ -94,5 +96,35 @@ public class ShortcutTests : ShiftBlazorTestContext
 
         form.WaitForAssertion(() => Assert.Equal(FormModes.View, form.Instance.Mode));
         Assert.Equal(1, MockHttp.GetMatchCount(saves));
+    }
+
+    [Fact]
+    public async Task ShouldNotRunTheActionOfAButtonThatTheAppDisabled()
+    {
+        var providers = Render<IncludeMudProviders>();
+        var form = Open(disabled: true);
+
+        _ = Press(form, KeyboardKeys.KeyD);
+        await Press(form, KeyboardKeys.KeyE);
+
+        Assert.Empty(providers.FindComponents<PopupMessage>());
+        Assert.Equal(FormModes.View, form.Instance.Mode);
+    }
+
+    /// <summary>Delete is disabled while the user edits. The key must follow the button as it is now, not as it was at first.</summary>
+    [Fact]
+    public async Task ShouldFollowTheButtonWhenItsStateChanges()
+    {
+        var providers = Render<IncludeMudProviders>();
+        var form = Open();
+        await form.InvokeAsync(() => form.Instance.EditItem());
+
+        _ = Press(form, KeyboardKeys.KeyD);
+        Assert.Empty(providers.FindComponents<PopupMessage>());
+
+        await form.InvokeAsync(() => form.Instance.SetMode(FormModes.View));
+
+        _ = Press(form, KeyboardKeys.KeyD);
+        providers.WaitForAssertion(() => Assert.Single(providers.FindComponents<PopupMessage>()));
     }
 }

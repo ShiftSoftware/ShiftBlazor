@@ -27,13 +27,16 @@
 
     private bool _ownsShortcut;
 
+    // Reads the button when the key is pressed: a disabled button does nothing, and OnClick can have changed since the first render.
+    private Task PressWithKey() => GetDisabledState() ? Task.CompletedTask : OnClick.InvokeAsync();
+
     protected override void OnInitialized()
     {
         base.OnInitialized();
 
         if (KeyboardKey != null && ShiftEntityForm is IShortcutComponent comp && ShiftList == null)
         {
-            _ownsShortcut = comp.AddShortcut(KeyboardKey.Value, OnClick);
+            _ownsShortcut = comp.AddShortcut(KeyboardKey.Value, EventCallback.Factory.Create(this, PressWithKey));
         }
     }
 
