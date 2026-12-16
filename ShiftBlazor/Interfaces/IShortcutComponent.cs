@@ -8,6 +8,12 @@ public interface IShortcutComponent : IDisposable
     public Dictionary<KeyboardKeys, object> Shortcuts { get; set; }
     public ValueTask HandleShortcut(KeyboardKeys actions);
 
+    /// <summary>True for a key that the component handles itself. A button with such a key only shows the key.</summary>
+    internal bool HandlesKey(KeyboardKeys key) => false;
+
+    /// <summary>Lets a button answer a key. False when the component or another button has the key already.</summary>
+    internal bool AddShortcut(KeyboardKeys key, object action) => !HandlesKey(key) && Shortcuts.TryAdd(key, action);
+
     private static OrderedDictionary<Guid, IShortcutComponent> Components { get; set; } = new();
 
     // The registry is static, so every component in the process shares it — and components are

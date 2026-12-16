@@ -1,0 +1,74 @@
+@namespace ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Enums
+@typeparam T where T : class, new()
+
+@* The footer that ShiftFormBasic and ShiftEntityForm share. *@
+<footer>
+    @Form.FooterTemplate
+
+    @{
+        // One copy for the whole footer. The text of a button is drawn later than the form, when the form may have dropped the buttons.
+        var buttons = Form.FooterButtons;
+    }
+    <div class="slide-down @(Form.FooterToolbarOpen ? "show" : Form.FooterLeavingClass)">
+        <div>
+            @if (Form.FooterToolbarOpen || (buttons != null && !Form.DisableFooterToolbar))
+            {
+                <MudToolBar>
+
+                    @Form.FooterToolbarStartTemplate
+
+                    <MudSpacer></MudSpacer>
+
+                    @if (Form.FooterToolbarCenterTemplate != null)
+                    {
+                        @Form.FooterToolbarCenterTemplate
+                        <MudSpacer></MudSpacer>
+                    }
+
+                    @Form.FooterToolbarEndTemplate
+
+                    @* Buttons that are sliding away are inert: a second click must not save again. *@
+                    <div class="slide-aside @(Form.FooterButtonsOpen || !Form.FooterHasTemplates ? "show" : Form.FooterLeavingClass)" inert="@(Form.NeededFooterButtons == null)">
+                        <div class="d-flex align-center">
+                            @LeaveButton
+
+                            @if (buttons?.Submit == true)
+                            {
+                                <MudButtonGroup Color="Color.Primary" Variant="Variant.Text">
+                                    <MudButtonExtended KeyboardKey="KeyboardKeys.KeyS" ButtonType="ButtonType.Button" Disabled="@Form.DisableSubmit" OnClick="EventCallback.Factory.Create<MouseEventArgs>(Form, Form.Submit)">
+                                        @if (Form.TaskInProgress is FormTasks.Save or FormTasks.SaveAsNew)
+                                        {
+                                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                                        }
+                                        else
+                                        {
+                                            <MudIcon Icon="@Icons.Material.Filled.Save" />
+                                        }
+
+                                        <MudText Style="padding:0 10px;">@buttons.SubmitText</MudText>
+                                    </MudButtonExtended>
+
+                                    @SaveMenu
+                                </MudButtonGroup>
+                            }
+                        </div>
+                    </div>
+                </MudToolBar>
+            }
+        </div>
+    </div>
+</footer>
+
+@code {
+    [Parameter, EditorRequired]
+    public ShiftFormBasic<T> Form { get; set; } = default!;
+
+    /// <summary>The button that leaves the current mode without saving, before the save button.</summary>
+    [Parameter]
+    public RenderFragment? LeaveButton { get; set; }
+
+    /// <summary>More ways to save, after the save button.</summary>
+    [Parameter]
+    public RenderFragment? SaveMenu { get; set; }
+}

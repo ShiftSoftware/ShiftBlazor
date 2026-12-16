@@ -1,0 +1,14 @@
+@* An entity form whose fields the tests can type in, with and without For. *@
+@using ShiftSoftware.ShiftBlazor.Enums
+<ShiftEntityForm T="SampleDTO" Endpoint="@Endpoint" @bind-Key="Key" @bind-Value="Value" AllowSaveAsNew OnSaveAction="OnSaveAction">
+    <MudTextFieldExtended Label="Name" @bind-Value="context.Item.Name" For="() => context.Item.Name" />
+    <MudTextFieldExtended Label="LastName" @bind-Value="context.Item.LastName" For="() => context.Item.LastName" />
+    <MudTextFieldExtended Label="City" @bind-Value="context.Item.City" />
+</ShiftEntityForm>
+
+@code {
+    [Parameter] public string Endpoint { get; set; } = "Product";
+    [Parameter] public object? Key { get; set; }
+    [Parameter] public FormOnSaveAction? OnSaveAction { get; set; }
+    public SampleDTO Value { get; set; } = new();
+}

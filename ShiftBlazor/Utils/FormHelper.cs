@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -9,20 +10,28 @@ public class FormHelper
 {
     public const string ParentDisabledName = "ParentDisabled";
     public const string ParentReadOnlyName = "ParentReadOnly";
-    public static bool IsRequired<T>(Expression<Func<T>> _for)
+
+    private static readonly ConcurrentDictionary<(Type Type, string Name), bool> _required = new();
+
+    /// <summary>
+    ///     True when the field has a [Required] attribute, or a NotEmpty or NotNull rule in the validator of its type.
+    ///     The answer is kept for each type and field: every input asks when it is drawn, and finding a validator means
+    ///     searching the whole assembly.
+    /// </summary>
+    public static bool IsRequired<T>(Expression<Func<T>> _for) =>
+        _for?.Body is MemberExpression { Expression.Type: { } type, Member.Name: var name }
+        && _required.GetOrAdd((type, name), static field => FindIsRequired(field.Type, field.Name));
+
+    private static bool FindIsRequired(Type type, string name)
     {
         try
         {
-            var memberExpression = (MemberExpression)_for!.Body;
-            var type = memberExpression.Expression?.Type;
-            var name = memberExpression.Member.Name;
-
-            var isRequired = (type?.GetProperty(name))?.GetCustomAttribute<RequiredAttribute>() != null;
+            var isRequired = type.GetProperty(name)?.GetCustomAttribute<RequiredAttribute>() != null;
             
             if (isRequired) return isRequired;
 
             var assemblyScanner = AssemblyScanner
-                .FindValidatorsInAssembly(type?.Assembly)
+                .FindValidatorsInAssembly(type.Assembly)
                 .FirstOrDefault(x => x.InterfaceType.GenericTypeArguments.First() == type);
 
             if (assemblyScanner != null)
@@ -38,11 +47,9 @@ public class FormHelper
             }
 
             return isRequired;
-
         }
         catch (Exception)
         {
-
             return false;
         }
     }

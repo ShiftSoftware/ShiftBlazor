@@ -1,0 +1,14 @@
+@* A form with a save button of the app in its content. The tests read the form through the context. *@
+@using ShiftSoftware.ShiftBlazor.Enums
+<ShiftEntityForm T="SampleDTO" Endpoint="Probe" Key="Key" Mode="Mode" HideSubmit OnSaveAction="FormOnSaveAction.ViewFormOnSave">
+    @{ Context = context; }
+    <MudTextFieldExtended Label="Name" @bind-Value="context.Item.Name" For="() => context.Item.Name" />
+    <MudTextFieldExtended Label="LastName" @bind-Value="context.Item.LastName" For="() => context.Item.LastName" />
+    <button id="own-save" type="button" @onclick="context.Submit">Save @context.Key</button>
+</ShiftEntityForm>
+
+@code {
+    [Parameter] public object? Key { get; set; }
+    [Parameter] public FormModes Mode { get; set; }
+    public FormChildContext<SampleDTO> Context { get; private set; } = default!;
+}

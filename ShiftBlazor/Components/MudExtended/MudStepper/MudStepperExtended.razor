@@ -1,4 +1,5 @@
 ﻿@inherits MudStepper
+@implements IDisposable
 
 @namespace ShiftSoftware.ShiftBlazor.Components
 @using System.Text.Json
@@ -15,6 +16,7 @@
     public bool ValidateOnStepChange { get; set; } = true;
 
     private bool _hasError = false;
+    private FormSectionListener? _sections;
 
     protected override void OnInitialized()
     {
@@ -28,40 +30,36 @@
         }
 
         if (ShiftForm != null)
-        {
-            ShiftForm.EditContext.OnValidationRequested += (sender, args) =>
-            {
-                foreach (var section in ShiftForm.GetSections().Where(x => x.For != null))
-                {
-                    var step = this.Steps.FirstOrDefault(x => x.Title == section.For);
-                    if (step == null)
-                    {
-                        continue;
-                    }
-
-                    foreach (var field in section.Fields)
-                    {
-                        var hasErrors = ShiftForm.EditContext.GetValidationMessages(field).Any();
-
-                        if (hasErrors)
-                        {
-                            step.HasValidationError = true;
-                            step.SetHasErrorAsync(true);
-                            break;
-                        }
-                        else if (step.HasValidationError)
-                        {
-                            step.HasValidationError = false;
-                            step.SetHasErrorAsync(false);
-                        }
-                    }
-                }
-            };
-
-        }
+            _sections = new(ShiftForm, () => _ = InvokeAsync(ShowErrorsAsync));
 
         base.OnInitialized();
     }
+
+    private static object? IdOf(IStepContext step) => (step as MudStep)?.UserAttributes.GetValueOrDefault("id");
+
+    private async Task ShowErrorsAsync()
+    {
+        try
+        {
+            foreach (var step in this.Steps.ToList())
+            {
+                if (_sections?.HasErrors(IdOf(step), step.Title) is not { } hasErrors)
+                    continue;
+
+                if (hasErrors || step.HasValidationError)
+                {
+                    step.HasValidationError = hasErrors;
+                    await step.SetHasErrorAsync(hasErrors);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            await DispatchExceptionAsync(e);
+        }
+    }
+
+    public void Dispose() => _sections?.Dispose();
 
     private async Task ValidateBeforeStep(StepperInteractionEventArgs args)
     {
@@ -113,7 +111,7 @@
         // only if the action is StepAction.Complete
         // and the step has a form section associated with it
         // we validate the section
-        var section = ShiftForm.GetSections().Where(x => x.For != null).FirstOrDefault(x => x.For == step.Title);
+        var section = _sections?.FindSection(IdOf(step), step.Title);
 
         if (section != null)
         {

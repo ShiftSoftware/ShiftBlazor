@@ -1,0 +1,47 @@
+@* A form whose fields are split over panels, tabs or steps. Each part has an id and a visible text, as a translated app has. *@
+@using Microsoft.AspNetCore.Components.Forms
+<ShiftFormBasic T="SampleDTO" @bind-Value="Value" Title="@("Form " + Tick)">
+    @if (Show)
+    {
+        @switch (Kind)
+        {
+            case "panels":
+                <MudExpansionPanelsExtended>
+                    <MudExpansionPanel Text="Ma'lumat" id="first">
+                        <FormSection For="@FirstFor"><MudTextFieldExtended @bind-Value="Value.LastName" For="() => Value.LastName" /></FormSection>
+                    </MudExpansionPanel>
+                    <MudExpansionPanel Text="Second" id="second">
+                        <FormSection For="@SecondFor"><MudTextFieldExtended @bind-Value="Value.Name" For="() => Value.Name" /></FormSection>
+                    </MudExpansionPanel>
+                </MudExpansionPanelsExtended>
+                break;
+            case "tabs":
+                <MudTabsExtended>
+                    <MudTabPanel Text="Ma'lumat" ID="@("first")">
+                        <FormSection For="@FirstFor"><MudTextFieldExtended @bind-Value="Value.LastName" For="() => Value.LastName" /></FormSection>
+                    </MudTabPanel>
+                    <MudTabPanel Text="Second" ID="@("second")">
+                        <FormSection For="@SecondFor"><MudTextFieldExtended @bind-Value="Value.Name" For="() => Value.Name" /></FormSection>
+                    </MudTabPanel>
+                </MudTabsExtended>
+                break;
+            case "steps":
+                <MudStepperExtended>
+                    <MudStep Title="Second" id="second">
+                        <FormSection For="@SecondFor"><MudTextFieldExtended @bind-Value="Value.Name" For="() => Value.Name" /></FormSection>
+                    </MudStep>
+                </MudStepperExtended>
+                break;
+        }
+    }
+</ShiftFormBasic>
+
+@code {
+    [Parameter] public string Kind { get; set; } = "panels";
+    [Parameter] public int Tick { get; set; }
+    [Parameter] public bool Show { get; set; } = true;
+    [Parameter] public string FirstFor { get; set; } = "first";
+    [Parameter] public string SecondFor { get; set; } = "second";
+
+    public SampleDTO Value { get; set; } = new() { LastName = "Ali" };
+}

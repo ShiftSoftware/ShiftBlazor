@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MudBlazor;
 using ShiftSoftware.ShiftBlazor.Components.Print;
@@ -37,6 +39,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     [Inject] IJSRuntime JsRuntime { get; set; } = default!;
     [Inject] PrintService PrintService { get; set; } = default!;
     [Inject] ISnackbar Snackbar { get; set; } = default!;
+    [Inject] MessageService MsgService { get; set; } = default!;
     [Inject] IAttentionHubClient AttentionHubClient { get; set; } = default!;
 
     /// <summary>
@@ -286,6 +289,42 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                                                    && !_RenderSubmitButton
                                                    && Mode != FormModes.Edit
                                                    && Mode != FormModes.Archive;
+
+    internal override FooterButtonSet? NeededFooterButtons
+    {
+        get
+        {
+            var cancelChanges = Mode == FormModes.Edit && !ForceSaveAsNew;
+            var closeRevision = Mode == FormModes.Archive;
+
+            return cancelChanges || closeRevision || _RenderSubmitButton
+                ? new(_RenderSubmitButton, ForceSaveAsNew ? SaveAsNewText : _SubmitText, cancelChanges, closeRevision, cancelChanges && AllowSaveAsNew)
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// The tooltip of a header button: its name, and while the button is disabled also the reason.
+    /// </summary>
+    /// <param name="disabledByApp">The app disabled the button with a parameter.</param>
+    /// <param name="lastMode">The last mode in which the button works.</param>
+    internal string ActionTooltip(string name, bool disabledByApp, FormModes lastMode)
+    {
+        var reason = disabledByApp ? Text("DisabledByApp", "not available for this record")
+            : Mode > lastMode ? Mode switch
+            {
+                FormModes.Create => Text("DisabledWhileCreating", "save the new record first"),
+                FormModes.Edit => Text("DisabledWhileEditing", "save or cancel your changes first"),
+                _ => Text("DisabledInRevision", "close the old version first"),
+            }
+            : TaskInProgress != FormTasks.None ? Text("DisabledWhileBusy", "please wait")
+            : null;
+
+        return reason == null ? name : $"{name}: {reason}";
+    }
+
+    internal bool HasActiveAttention => EffectiveAttentionSignals?.Any(x => x.ClearedAt is null) == true;
+
     bool IsCreateMode => Mode == FormModes.Create || (Mode == FormModes.Edit && TaskInProgress == FormTasks.SaveAsNew);
 
     internal string ItemUrl
@@ -523,9 +562,10 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
             _viewingPresenceHandle = handle;
         }
-        catch
+        catch (Exception e)
         {
             // No presence this session; evaluators raise signals as normal.
+            LogAttentionFailure("report who is viewing the record", e);
         }
     }
 
@@ -570,9 +610,10 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         {
             _attentionSubscription = await AttentionHubClient.SubscribeAsync(baseAddress, entityType, OnAttentionRaised);
         }
-        catch
+        catch (Exception e)
         {
             // No real-time updates this session; the form still works and reflects attention on next open.
+            LogAttentionFailure("listen for real-time updates", e);
         }
     }
 
@@ -662,7 +703,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             case KeyboardKeys.KeyS:
                 if (Form != null && _RenderSubmitButton)
                 {
-                    await SubmitHandler(this.EditContext, this.ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save);
+                    await Submit();
                 }
                 break;
 
@@ -677,64 +718,79 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         }
     }
 
+    private bool _deleteQuestionOpen;
+
     public async Task DeleteItem()
     {
-        if (Mode >= FormModes.Archive && TaskInProgress != FormTasks.None)
+        if (TaskInProgress != FormTasks.None || _deleteQuestionOpen)
             return;
+
+        _deleteQuestionOpen = true;
+
+        try
+        {
+            // Ask first. The form is busy only while the delete runs, not while the user thinks about the answer.
+            if (!await ConfirmDelete())
+                return;
+        }
+        finally
+        {
+            _deleteQuestionOpen = false;
+        }
 
         await RunTask(FormTasks.Delete, async () =>
         {
-            var message = new Message
+            try
             {
-                Title = Loc["DeleteWarningTitle"],
-                Body = Loc["DeleteWarningMessage"],
-            };
+                using var requestMessage = HttpClient.CreateRequestMessage(HttpMethod.Delete, new Uri(ItemUrl));
 
-            var parameters = new DialogParameters
-            {
-                { "Message", message },
-                { "Color", Color.Error },
-                { "ConfirmText",  Loc["DeleteAccept"].ToString()},
-                { "CancelText",  Loc["DeleteDecline"].ToString()}
-            };
+                AddAttentionOriginHeader(requestMessage);
 
-            var dialogReference = await DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
-            {
-                MaxWidth = MaxWidth.ExtraSmall,
-                NoHeader = true,
-                CloseOnEscapeKey = false,
-            });
+                if (OnBeforeRequest != null && !(await OnBeforeRequest.Invoke(requestMessage)))
+                    return;
 
-            var result = await dialogReference.Result;
-
-            if (result?.Canceled != true)
-            {
-                try
+                using (var res = await HttpClient.SendAsync(requestMessage))
                 {
-                    using var requestMessage = HttpClient.CreateRequestMessage(HttpMethod.Delete, new Uri(ItemUrl));
-
-                    AddAttentionOriginHeader(requestMessage);
-
-                    if (OnBeforeRequest != null && !(await OnBeforeRequest.Invoke(requestMessage)))
+                    if (OnResponse != null && !(await OnResponse.Invoke(res)))
                         return;
 
-                    using (var res = await HttpClient.SendAsync(requestMessage))
-                    {
-                        if (OnResponse != null && !(await OnResponse.Invoke(res)))
-                            return;
-
-                        await SetValue(await ParseEntityResponse(res));
-                    }
-                    MadeChanges = true;
+                    await SetValue(await ParseEntityResponse(res));
                 }
-                catch (Exception e)
-                {
-                    if (OnError != null && !(await OnError.Invoke(e)))
-                        return;
-                    throw;
-                }
+                MadeChanges = true;
+            }
+            catch (Exception e)
+            {
+                if (OnError != null && !(await OnError.Invoke(e)))
+                    return;
+                throw;
             }
         });
+    }
+
+    private async Task<bool> ConfirmDelete()
+    {
+        var message = new Message
+        {
+            Title = Loc["DeleteWarningTitle"],
+            Body = Loc["DeleteWarningMessage"],
+        };
+
+        var parameters = new DialogParameters
+        {
+            { "Message", message },
+            { "Color", Color.Error },
+            { "ConfirmText",  Loc["DeleteAccept"].ToString()},
+            { "CancelText",  Loc["DeleteDecline"].ToString()}
+        };
+
+        var dialogReference = await DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
+        {
+            MaxWidth = MaxWidth.ExtraSmall,
+            NoHeader = true,
+            CloseOnEscapeKey = false,
+        });
+
+        return await dialogReference.Result is { Canceled: false };
     }
 
     public async Task PrintItem()
@@ -781,17 +837,42 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             return;
 
         if (await ConfirmClose())
+            await ReturnToView();
+    }
+
+    private async Task ReturnToView()
+    {
+        ReturningToView = true;
+
+        try
         {
             await SetMode(FormModes.View);
             await RestoreOriginalValue();
         }
+        finally
+        {
+            ReturningToView = false;
+            StateHasChanged();
+        }
     }
+
+    private string AttentionHistoryText => Text("AttentionHistory", "Signal history");
+
+    private string SaveAsNewText => Text("SaveAsNew", "Save as New");
+
+    internal override object? RecordKey => Key;
+
+    internal override FormTasks SaveTask => ForceSaveAsNew ? FormTasks.SaveAsNew : FormTasks.Save;
 
     internal override async Task ValidSubmitHandler(EditContext context)
     {
         if (await OnValidSubmit.PreventableInvokeAsync(context)) return;
 
         var message = "";
+
+        // A copy gets its own ID from the server. Until then this is still the old record, also when the save fails.
+        var oldId = Value.ID;
+        var sent = Value;
 
         if (IsCreateMode)
         {
@@ -805,6 +886,8 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         }
 
         T? value = null;
+        _savedMessage = null;
+        _addressChange = null;
 
         try
         {
@@ -831,14 +914,23 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 return;
             throw;
         }
-
+        finally
+        {
+            if (value == null)
+                sent.ID = oldId;
+        }
 
         if (value == null)
         {
+            await ShowSavedMessage();
             return;
         }
 
         MadeChanges = true;
+
+        // Saved, so there is nothing left to lose when the form or the app navigates from here on.
+        context.MarkAsUnmodified();
+        ForgetUntrackedChanges();
 
         if (ForceSaveAsNew)
         {
@@ -869,6 +961,59 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             await SetValue(value);
         }
 
+        await ShowSavedMessage();
+    }
+
+    // The message of a successful save waits here until the form has moved to the address of the new record.
+    private Message? _savedMessage;
+    private Task? _addressChange;
+
+    private async Task ShowSavedMessage()
+    {
+        if (_savedMessage is not { } message)
+            return;
+
+        _savedMessage = null;
+
+        // Navigation closes every open dialog, so a message shown before it ends would disappear at once.
+        if (_addressChange != null)
+            await _addressChange;
+
+        ShowServerMessage(message, success: true);
+    }
+
+    private void ShowServerMessage(Message message, bool success)
+    {
+        var parameters = new DialogParameters {
+            { "Message", message },
+            { "Color", success ? Color.Success : Color.Error },
+            { "Icon", success ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Error },
+        };
+
+        _ = DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
+        {
+            MaxWidth = MaxWidth.ExtraSmall,
+            NoHeader = true,
+            CloseOnEscapeKey = false,
+        });
+    }
+
+    /// <summary>Ends when the address has changed, or after a second when the navigation did not happen.</summary>
+    private async Task WaitForAddressChange()
+    {
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Changed(object? sender, LocationChangedEventArgs e) => changed.TrySetResult();
+
+        NavManager.LocationChanged += Changed;
+
+        try
+        {
+            await Task.WhenAny(changed.Task, Task.Delay(1000));
+        }
+        finally
+        {
+            NavManager.LocationChanged -= Changed;
+        }
     }
 
     internal override async Task SetMode(FormModes mode)
@@ -892,13 +1037,9 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         await base.SetValue(value);
 
+        // Here and not in the background: the user edits this same object, and Cancel must restore it as it was loaded.
         if (copyValue)
-        {
-            _ = Task.Run(() =>
-            {
-                OriginalValue = JsonSerializer.Serialize(value);
-            });
-        }
+            OriginalValue = JsonSerializer.Serialize(value);
 
         if (AttentionSignals is null && !IsCreateMode)
             await LoadAttentionSignalsInternal();
@@ -954,10 +1095,15 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 _internalAttentionSignals = await res.Content.ReadFromJsonAsync<List<StoredAttentionSignal>>(
                     new JsonSerializerOptions(JsonSerializerDefaults.Web));
             }
+            else
+            {
+                LogAttentionFailure("load the signals", status: res.StatusCode);
+            }
         }
-        catch
+        catch (Exception e)
         {
             _internalAttentionSignals = null;
+            LogAttentionFailure("load the signals", e);
         }
     }
 
@@ -979,8 +1125,12 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     /// cancel-restore snapshot) so a subsequent edit + save doesn't trip a version conflict
     /// with the pre-clear stamp.
     /// </para>
+    /// <para>
+    /// A failure is always logged. With <paramref name="userAsked"/> the user clicked to clear and is
+    /// waiting for the result, so a failure is shown too.
+    /// </para>
     /// </summary>
-    private async Task ClearAttentionInternal(bool reloadAfter = true, AttentionClearFilter? filter = null)
+    private async Task ClearAttentionInternal(bool reloadAfter = true, AttentionClearFilter? filter = null, bool userAsked = false)
     {
         var keyStr = Key?.ToString();
         if (string.IsNullOrEmpty(keyStr) || Endpoint is null)
@@ -1015,10 +1165,34 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 // The method catches its own errors.
                 _ = PublishLocalClearedEchoAsync();
             }
+            else
+            {
+                ClearFailed(status: res.StatusCode);
+            }
         }
-        catch
+        catch (Exception e)
         {
+            ClearFailed(e);
         }
+
+        void ClearFailed(Exception? exception = null, HttpStatusCode? status = null)
+        {
+            LogAttentionFailure("clear the signals", exception, status);
+
+            if (userAsked)
+                MsgService.Error(Text("AttentionClearFailed", "Could not acknowledge. Please try again."));
+        }
+    }
+
+    /// <summary>
+    /// Attention is an extra on top of the record, so its failures never stop the form. The log is the only
+    /// place where they can be seen.
+    /// </summary>
+    private void LogAttentionFailure(string action, Exception? exception = null, HttpStatusCode? status = null)
+    {
+        ServiceProvider.GetService<ILoggerFactory>()
+            ?.CreateLogger("ShiftSoftware.ShiftBlazor.Components.ShiftEntityForm")
+            .LogWarning(exception, "Attention: could not {Action} for {Endpoint}/{Key}. Status: {Status}", action, Endpoint, Key, (int?)status);
     }
 
     /// <summary>
@@ -1075,8 +1249,9 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 RaisedAt = DateTimeOffset.UtcNow,
             }, _attentionSubscription);
         }
-        catch
+        catch (Exception e)
         {
+            LogAttentionFailure("tell the other components about the clear", e);
         }
     }
 
@@ -1128,7 +1303,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
         if (OnAttentionCleared.HasDelegate)
             await OnAttentionCleared.InvokeAsync();
         else
-            await ClearAttentionInternal();
+            await ClearAttentionInternal(userAsked: true);
     }
 
     /// <summary>
@@ -1151,16 +1326,16 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     /// No-op when that signal isn't currently active.
     /// </summary>
     public Task ClearAttentionSignal(StoredAttentionSignal signal)
-        => ClearAttentionMatchingAsync(AttentionClearFilter.Signal(signal.Source, signal.Category));
+        => ClearAttentionMatchingAsync(AttentionClearFilter.Signal(signal.Source, signal.Category), userAsked: true);
 
     /// <summary>
     /// Shared path for the on-demand clear methods: skips the round-trip when no active signal
     /// matches, otherwise posts the scoped / per-signal clear and refreshes the banner.
     /// </summary>
-    private Task ClearAttentionMatchingAsync(AttentionClearFilter filter)
+    private Task ClearAttentionMatchingAsync(AttentionClearFilter filter, bool userAsked = false)
     {
         var hasMatch = EffectiveAttentionSignals?.Any(s => s.ClearedAt is null && filter.Matches(s)) == true;
-        return hasMatch ? ClearAttentionInternal(reloadAfter: true, filter) : Task.CompletedTask;
+        return hasMatch ? ClearAttentionInternal(reloadAfter: true, filter, userAsked) : Task.CompletedTask;
     }
 
     /// <summary>
@@ -1175,22 +1350,26 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
             { x => x.EntityType, typeof(T).Name },
             { x => x.EntityId, Key?.ToString() },
         };
-        await DialogService.ShowAsync<AttentionHistoryDialog>("Signal history", parameters,
+        await DialogService.ShowAsync<AttentionHistoryDialog>(AttentionHistoryText, parameters,
             new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
     }
 
-    public void ResizeForm()
+    /// <summary>Switches a form in a dialog between full screen and its normal size.</summary>
+    public async Task ResizeForm()
     {
         if (MudDialog == null)
         {
             return;
         }
 
-        Maximized = MudDialog.Options.FullScreen != true;
-        MudDialog.SetOptionsAsync(MudDialog.Options with
+        var maximize = MudDialog.Options.FullScreen != true;
+
+        await MudDialog.SetOptionsAsync(MudDialog.Options with
         {
-            FullScreen = Maximized,
+            FullScreen = maximize,
         });
+
+        Maximized = maximize;
     }
 
     internal async Task FetchItem(DateTimeOffset? asOf = null)
@@ -1280,23 +1459,16 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
                 return null;
             }
 
-            var parameters = new DialogParameters {
-                { "Message", result.Message },
-                { "Color", Color.Error },
-                { "Icon", Icons.Material.Filled.Error },
-            };
-
-            _ = DialogService.ShowAsync<PopupMessage>("", parameters, new DialogOptions
-            {
-                MaxWidth = MaxWidth.ExtraSmall,
-                NoHeader = true,
-                CloseOnEscapeKey = false,
-            });
-
             if (!res.IsSuccessStatusCode)
             {
+                ShowServerMessage(result.Message, success: false);
                 return null;
             }
+
+            if (TaskInProgress is FormTasks.Save or FormTasks.SaveAsNew)
+                _savedMessage = result.Message;
+            else
+                ShowServerMessage(result.Message, success: true);
         }
 
         if (res.IsSuccessStatusCode)
@@ -1344,15 +1516,56 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
 
         if (MudDialog == null)
         {
-            if (TaskInProgress == FormTasks.Save)
-                NavManager.NavigateTo(NavManager.Uri.AddUrlPath(key.ToString()));
-            else if (TaskInProgress == FormTasks.SaveAsNew)
-                NavManager.NavigateTo(NavManager.Uri.Replace(oldKey!.ToString()!, key.ToString()));
+            var address = TaskInProgress switch
+            {
+                FormTasks.Save => AddKeyToAddress(NavManager.Uri, key),
+                FormTasks.SaveAsNew => ReplaceKeyInAddress(NavManager.Uri, oldKey?.ToString(), key),
+                _ => NavManager.Uri,
+            };
+
+            if (address != NavManager.Uri)
+            {
+                _addressChange = WaitForAddressChange();
+                NavManager.NavigateTo(address);
+            }
         }
         else
         {
             ShiftModal.UpdateKey(key);
         }
+    }
+
+    private static string AddKeyToAddress(string address, string key)
+    {
+        var (path, end) = SplitAddress(address);
+
+        return $"{path.TrimEnd('/')}/{Uri.EscapeDataString(key)}{end}";
+    }
+
+    private static string ReplaceKeyInAddress(string address, string? oldKey, string key)
+    {
+        var (path, end) = SplitAddress(address);
+        var parts = path.Split('/');
+
+        // The key of this form is the last one in the path. 0 to 2 are the scheme and the host.
+        for (var i = parts.Length - 1; i > 2; i--)
+        {
+            if (Uri.UnescapeDataString(parts[i]) == oldKey)
+            {
+                parts[i] = Uri.EscapeDataString(key);
+                return string.Join('/', parts) + end;
+            }
+        }
+
+        return address;
+    }
+
+    /// <summary>Splits an address into its path and its end: the query and the fragment.</summary>
+    private static (string Path, string End) SplitAddress(string address)
+    {
+        var split = address.IndexOfAny(['?', '#']);
+
+        return split < 0 ? (address, "") : (address[..split], address[split..]);
     }
 
     internal async Task OpenInNewTab()
@@ -1481,15 +1694,7 @@ public partial class ShiftEntityForm<T> : ShiftFormBasic<T>, IEntityRequestCompo
     internal async Task CloseRevision()
     {
         if (Mode == FormModes.Archive)
-        {
-            await SetMode(FormModes.View);
-            await RestoreOriginalValue();
-        }
-    }
-
-    private string GetTitle()
-    {
-        return Title ?? Loc["FormDefaultTitle"] ?? string.Empty;
+            await ReturnToView();
     }
 
     internal async Task RestoreOriginalValue()

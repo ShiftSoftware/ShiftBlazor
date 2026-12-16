@@ -12,6 +12,10 @@
     [CascadingParameter(Name = "ShiftForm")]
     public IShiftForm? ShiftForm { get; set; }
 
+    /// <summary>
+    ///     The tab, panel or step that holds this section: its id, or its text. Use the id in an app with more
+    ///     than one language, because the text changes with the language.
+    /// </summary>
     [Parameter]
     public string? For { get; set; }
 

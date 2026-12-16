@@ -4,7 +4,7 @@
 <div class="@Classname">
     <div class="menu-items">@ChildContent</div>
     <div class="menu-dropdown hide">
-        <MudMenu Icon="@Icon">
+        <MudMenu Icon="@Icon" AriaLabel="@Loc.Text("MoreActions", "More actions")">
             <MudStack>
                 @ChildContent
             </MudStack>
@@ -14,6 +14,7 @@
 
 @code {
     [Inject] IJSRuntime JsRuntime { get; set; } = default!;
+    [Inject] ShiftBlazorLocalizer Loc { get; set; } = default!;
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }

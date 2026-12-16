@@ -1,0 +1,89 @@
+@namespace ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Enums
+@typeparam T where T : class, new()
+
+@* The header that ShiftFormBasic and ShiftEntityForm share. Each form adds its own buttons and banners. *@
+<header>
+    @if (!Form.DisableHeaderToolbar)
+    {
+        <MudToolBar Dense="true" Class="light-toolbar shift-toolbar-header" Style="@ColorHelperClass.GetToolbarStyles(Form.NavColor, Form.NavIconFlatColor)">
+            <MudIcon Icon="@Form.IconSvg"></MudIcon>
+            <MudText Class="px-4" Style="margin:0;">@Form.GetTitle()</MudText>
+
+            <span class="shift-unsaved-mark @(Form.WarnsAboutUnsavedChanges ? "show" : null)" role="status" title="@Form.UnsavedMarkText">@(Form.WarnsAboutUnsavedChanges ? Form.UnsavedMarkText : null)</span>
+
+            @Form.ToolbarStartTemplate
+
+            @Progress
+
+            <MudSpacer></MudSpacer>
+
+            @if (Form.ToolbarCenterTemplate != null)
+            {
+                @Form.ToolbarCenterTemplate
+                <MudSpacer></MudSpacer>
+            }
+
+            @Actions
+
+            @if (Form.MudDialog != null)
+            {
+                @if (HasActions)
+                {
+                    <MudDivider Vertical="true" Class="shift-vertical-divider"></MudDivider>
+                }
+
+                @Form.ToolbarControlsTemplate
+
+                @DialogActions
+
+                <MudTooltip Text="@Loc["ModalClose"]">
+                    <MudButtonExtended KeyboardKey="KeyboardKeys.Escape"
+                                        Style="min-width:40px;"
+                                        Variant="Variant.Text"
+                                        Size="Size.Medium"
+                                        Color="Form.NavIconFlatColor ? Color.Inherit : Color.Default"
+                                        aria-label="@Loc["ModalClose"]"
+                                        OnClick="EventCallback.Factory.Create<MouseEventArgs>(Form, Form.Cancel)">
+                        <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.Close" />
+                    </MudButtonExtended>
+                </MudTooltip>
+            }
+        </MudToolBar>
+    }
+
+    @Form.HeaderTemplate
+
+    @Banners
+
+    <FormBanner Show="Form.AlertEnabled">
+        <MudAlert Severity="@Form.AlertSeverity" ShowCloseIcon="Form.AlertClosable" CloseIconClicked="Form.HideAlert">@Form.AlertMessage</MudAlert>
+    </FormBanner>
+</header>
+
+@code {
+    [Inject] private ShiftBlazorLocalizer Loc { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public ShiftFormBasic<T> Form { get; set; } = default!;
+
+    /// <summary>Shown after the title while the form loads.</summary>
+    [Parameter]
+    public RenderFragment? Progress { get; set; }
+
+    /// <summary>The buttons for the record, at the end of the toolbar.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>True when <see cref="Actions"/> shows something. A line then separates it from the buttons of the dialog.</summary>
+    [Parameter]
+    public bool HasActions { get; set; }
+
+    /// <summary>More buttons for the dialog, before the close button.</summary>
+    [Parameter]
+    public RenderFragment? DialogActions { get; set; }
+
+    /// <summary>The banners of the form, above its alert.</summary>
+    [Parameter]
+    public RenderFragment? Banners { get; set; }
+}
