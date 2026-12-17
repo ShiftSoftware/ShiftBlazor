@@ -382,7 +382,7 @@
 
                     @if (!DisableActionColumn && ComponentType != null)
                     {
-                        <TemplateColumn Tag="@("actions-column")" HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="@Loc["ActionsColumnHeaderText"]">
+                        <TemplateColumn Tag="@ActionsColumnTag" HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="@Loc["ActionsColumnHeaderText"]">
                             
                             <CellTemplate>
                                 @if (ActionsTemplate == null)

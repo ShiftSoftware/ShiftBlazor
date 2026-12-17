@@ -283,13 +283,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public RenderFragment? ToolbarControlsTemplate { get; set; }
 
     /// <summary>
-    /// When true, the header toolbar will not be rendered.
+    /// When true, the header toolbar will not be rendered, and neither are the buttons in it.
     /// </summary>
     [Parameter]
     public bool DisableHeaderToolbar { get; set; }
 
     /// <summary>
     /// When true, the Action Column will not be rendered.
+    /// This is the only "Disable" option that is on by default: set it to false to show the column.
     /// </summary>
     [Parameter]
     public bool DisableActionColumn { get; set; } = true;
@@ -386,6 +387,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public int? PageSize { get; set; }
 
     /// <summary>
+    /// The page sizes that the user can choose from. When null: 5, 10, 50, 100, 250, 500 and 1000.
+    /// <see cref="PageSize"/> is always one of the choices. When the size that the user chose before is no
+    /// longer in the list, the list starts with <see cref="PageSize"/>, or else with the smallest size.
+    /// </summary>
+    [Parameter]
+    public int[]? PageSizeOptions { get; set; }
+
+    /// <summary>
     /// Enable and show Export button.
     /// Warning: The export button is still invisible if the user does not have export acess <see cref="ShiftSoftware.ShiftEntity.Core.GeneralActionTree.DataGridExport"/>.
     /// </summary>
@@ -446,6 +455,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     [Parameter]
     public bool SelectOnRowClick { get; set; } = false;
 
+    /// <summary>
+    /// Shows a button in the toolbar that opens the filter panel. Off by default.
+    /// </summary>
     [Parameter]
     public bool EnableFilterPanel { get; set; }
 
@@ -467,12 +479,18 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     [Parameter]
     public RenderFragment? FilterTemplate {  get; set; }
 
+    /// <summary>
+    /// Adds a column with a Print button to every row. Off by default.
+    /// </summary>
     [Parameter]
     public bool EnablePrintColumn { get; set; }
 
     [Parameter]
     public PrintFormConfig? PrintConfig { get; set; }
 
+    /// <summary>
+    /// When true, the Refresh button will not be rendered.
+    /// </summary>
     [Parameter]
     public bool DisableReloadButton { get; set; }
 
@@ -509,6 +527,8 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     internal bool RenderAddButton = false;
     internal int SelectedPageSize;
     internal int[] PageSizes = [ 5, 10, 50, 100, 250, 500, 1000 ];
+    // Found by its tag, because an app can have its own column with the title "Actions".
+    private const string ActionsColumnTag = "actions-column";
     internal bool? deleteFilter = false;
     internal string? ErrorMessage;
     private string? ErrorDetail;
@@ -929,6 +949,11 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                         ? SortMode.Single
                         : SortMode.Multiple;
 
+        if (PageSizeOptions?.Where(x => x > 0).Distinct().Order().ToArray() is { Length: > 0 } sizes)
+        {
+            PageSizes = sizes;
+        }
+
         if (PageSize != null && !PageSizes.Any(x => x == PageSize))
         {
             PageSizes = PageSizes.Append(PageSize.Value).Order().ToArray();
@@ -942,6 +967,11 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         // Per-list preference first (keyed by GetIdentifier(), falling back internally to the
         // app-wide setting), then the developer-set parameter, then the framework default.
         SelectedPageSize = SettingManager.GetListPageSize(GetIdentifier()) ?? PageSize ?? DefaultAppSetting.ListPageSize;
+
+        // An app that sets its own sizes does that for a reason, so an old or default size cannot go around them.
+        if (PageSizeOptions != null && !PageSizes.Contains(SelectedPageSize))
+            SelectedPageSize = PageSize ?? PageSizes[0];
+
         IsFilterPanelOpen = SettingManager?.GetFilterPanelState() ?? FilterPanelDefaultOpen;
 
         AddDefaultIdFilter();
@@ -1146,7 +1176,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         // Should only check on DisableActionColumn paramater change
         if (DisableActionColumn)
         {
-            var actionColumn = DataGrid.RenderedColumns.LastOrDefault(x => x.Title == Loc["ActionsColumnHeaderText"]);
+            var actionColumn = DataGrid.RenderedColumns.LastOrDefault(x => x.Tag as string == ActionsColumnTag);
             DataGrid.RenderedColumns.Remove(actionColumn);
         }
 
