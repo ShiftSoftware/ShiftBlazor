@@ -1636,6 +1636,26 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         _ = DataGrid?.ReloadServerData();
     }
 
+    private bool RenderDeleteFilter => !DisableDeleteFilter && Values == null;
+
+    private bool RenderExport => EnableExport &&
+        (TypeAuthService is null || TypeAuthService.CanAccess(ShiftSoftware.ShiftEntity.Core.GeneralActionTree.DataGridExport));
+
+    private bool HasMoreActions => !DisableGridEditor || RenderExport || RenderDeleteFilter;
+
+    private List<bool> DeletedFilterValues => DataGrid?.FilterDefinitions
+        .Where(x => x.Column?.PropertyName == nameof(ShiftEntityDTOBase.IsDeleted))
+        .Select(x => x.Value)
+        .OfType<bool>()
+        .Distinct()
+        .ToList() ?? [];
+
+    /// <summary>Whether a filter brings deleted rows into the list. Without a filter the server leaves them out.</summary>
+    internal bool ShowsDeletedRows => DeletedFilterValues.Contains(true);
+
+    /// <summary>The choice of the user: true for deleted rows only, false for active rows only, null for both.</summary>
+    internal bool? DeletedFilter => DeletedFilterValues is [var only] ? only : null;
+
     private FilterDefinition<T> CreateDeleteFilter(bool value = true)
     {
         return new FilterDefinition<T>

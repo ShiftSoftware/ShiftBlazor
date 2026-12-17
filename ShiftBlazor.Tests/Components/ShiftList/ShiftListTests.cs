@@ -166,19 +166,27 @@ public class ShiftListTests : ShiftBlazorTestContext
     {
         Services.RemoveAll<ITypeAuthService>();
 
-        var comp = Render<ShiftListTestExport>();
-
-        var tooltip = comp.FindComponents<MudTooltip>().FirstOrDefault(x => x.Instance.Text.Contains("Export"));
-        Assert.NotNull(tooltip);
+        Assert.Contains(OpenMoreMenu(), x => x.Contains("Export"));
     }
 
     [Fact]
     public void ShouldNotRenderExportButtonWithoutAccess()
     {
+        var items = OpenMoreMenu();
+
+        Assert.NotEmpty(items);
+        Assert.DoesNotContain(items, x => x.Contains("Export"));
+    }
+
+    private List<string> OpenMoreMenu()
+    {
+        var popovers = Render<MudPopoverProvider>();
         var comp = Render<ShiftListTestExport>();
 
-        var tooltip = comp.FindComponents<MudTooltip>().FirstOrDefault(x => x.Instance.Text.Contains("Export"));
-        Assert.Null(tooltip);
+        comp.Find(".menu-items .shift-list-more button").Click();
+
+        popovers.WaitForAssertion(() => Assert.NotEmpty(popovers.FindAll(".mud-menu-item")));
+        return popovers.FindAll(".mud-menu-item").Select(x => x.TextContent).ToList();
     }
 
     [Fact]

@@ -975,6 +975,57 @@ tr:has(> td .attention-row--info) > td {
     border-top: 1px solid var(--mud-palette-table-lines);
 }
 
+/* At the start of the row, away from the find box. It gives way first when the row is narrow. */
+.shift-list-deleted-chip.mud-chip {
+    margin-inline: 0 auto;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+/* The text gets shorter, so the close button always stays in reach. */
+.shift-list-deleted-chip .mud-chip-content {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.shift-list-deleted-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shift-list-more {
+    position: relative;
+    display: inline-flex;
+}
+
+.shift-list-more > .shift-list-export-progress {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    pointer-events: none;
+}
+
+.shift-list-menu-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.shift-list-menu-text kbd {
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    font-size: var(--mud-typography-caption-size);
+}
+
+/* A touch screen has no Alt key. */
+@media (hover: none) {
+    .shift-list-menu-text kbd {
+        display: none;
+    }
+}
+
 /* Capped, not flexible: the box should stay the same width whatever else lands on this row. */
 .shift-list-find {
     flex: 0 1 260px;

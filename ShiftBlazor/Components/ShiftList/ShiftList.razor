@@ -20,6 +20,11 @@
 
                         @ToolbarStartTemplate
 
+                        @if (DisableFind)
+                        {
+                            @DeletedRowsChip
+                        }
+
                         <MudSpacer></MudSpacer>
 
                         <ToolbarMenuItems>
@@ -48,54 +53,43 @@
                                 </MudTooltip>
                             }
 
-                            @if (!DisableGridEditor)
+                            @if (HasMoreActions)
                             {
-                                <MudTooltip Text="@Loc["ColumnChooserTitle"]">
-                                    <MudIconButtonExtended Size="@IconSize"
-                                                           KeyboardKey="KeyboardKeys.KeyC"
-                                                           Icon="@Icons.Material.Filled.ViewColumn"
-                                                           Color="NavIconFlatColor ? Color.Inherit : Color.Default"
-                                                           aria-label="@Loc["ColumnChooserTitle"]"
-                                                           OnClick="OpenGridEditor" />
-                                </MudTooltip>
-                            }
+                                <div class="shift-list-more" aria-busy="@(ExportIsInProgress ? "true" : "false")">
+                                    <MudTooltip Text="@Loc["ListMoreActions"]">
+                                        <MudMenu Size="@IconSize"
+                                                 Icon="@Icons.Material.Filled.MoreHoriz"
+                                                 aria-label="@Loc["ListMoreActions"]"
+                                                 Color="NavIconFlatColor ? Color.Inherit : Color.Default"
+                                                 AnchorOrigin="Origin.BottomLeft"
+                                                 Style="display: flex; flex-direction: column;">
+                                            @if (!DisableGridEditor)
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.ViewColumn" OnClick="OpenGridEditor">@MenuText(Loc["ColumnChooserTitle"], KeyboardKeys.KeyC)</MudMenuItem>
+                                            }
+                                            @if (RenderExport)
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.FileDownload" Disabled="ExportIsInProgress" OnClick="ExportList">@MenuText(Loc["ExportButtonTitle"], KeyboardKeys.KeyE)</MudMenuItem>
+                                            }
+                                            @if (RenderDeleteFilter)
+                                            {
+                                                @if (!DisableGridEditor || RenderExport)
+                                                {
+                                                    <MudDivider />
+                                                }
+                                                @DeleteFilterOption(Loc["ShowActiveOnlyOption"], false)
+                                                @DeleteFilterOption(Loc["ShowDeletedOnlyOption"], true)
+                                                @DeleteFilterOption(Loc["ShowBothDeletedAndActiveOption"], null)
+                                            }
+                                        </MudMenu>
+                                    </MudTooltip>
 
-                          
-
-                            @if (!DisableDeleteFilter && Values == null)
-                            {
-                                <MudTooltip Text="@Loc["FilterDeletedItemsTitle"]">
-                                    <MudMenu Size="@IconSize"
-                                             Icon="@Icons.Material.Filled.RestoreFromTrash"
-                                             aria-label="@Loc["FilterDeletedItemsTitle"]"
-                                             Color="NavIconFlatColor ? Color.Inherit : Color.Default"
-                                             AnchorOrigin="Origin.BottomLeft"
-                                             Style="display: flex; flex-direction: column;">
-                                        <MudMenuItem OnClick="() => FilterDeleted()">@Loc["ShowBothDeletedAndActiveOption"]</MudMenuItem>
-                                        <MudMenuItem OnClick="() => FilterDeleted(true)">@Loc["ShowDeletedOnlyOption"]</MudMenuItem>
-                                        <MudMenuItem OnClick="() => FilterDeleted(false)">@Loc["ShowActiveOnlyOption"]</MudMenuItem>
-                                    </MudMenu>
-                                </MudTooltip>
-                            }
-
-                            @if (EnableExport && (TypeAuthService is null || TypeAuthService.CanAccess(ShiftSoftware.ShiftEntity.Core.GeneralActionTree.DataGridExport)))
-                            {
-                                <MudTooltip Text="@Loc["ExportButtonTitle"]">
-                                    @if (this.ExportIsInProgress)
+                                    @* Drawn around the button, so the toolbar does not move when an export starts or ends. *@
+                                    @if (ExportIsInProgress)
                                     {
-                                        <MudProgressCircular Class="pa-2" Color="Color.Warning" Size="IconSize" Indeterminate="true" />
+                                        <MudProgressCircular Class="shift-list-export-progress" Color="Color.Warning" Indeterminate="true" />
                                     }
-
-                                    else
-                                    {
-                                        <MudIconButtonExtended Icon="@Icons.Material.Filled.FileDownload"
-                                        KeyboardKey="KeyboardKeys.KeyE"
-                                        Size="@IconSize"
-                                        Color="NavIconFlatColor ? Color.Inherit : Color.Warning"
-                                        aria-label="@Loc["ExportButtonTitle"]"
-                                        OnClick="@ExportList" />
-                                    }
-                                </MudTooltip>
+                                </div>
                             }
 
                             @if (RenderAddButton)
@@ -112,7 +106,7 @@
 
                             @if (MudDialog != null && IsEmbed != true)
                             {
-                                @if (RenderAddButton || !DisableGridEditor || !DisableDeleteFilter || (EnableExport && (TypeAuthService is null || TypeAuthService.CanAccess(ShiftSoftware.ShiftEntity.Core.GeneralActionTree.DataGridExport))))
+                                @if (RenderAddButton || HasMoreActions)
                                 {
                                     <MudDivider Vertical="true" Class="shift-vertical-divider"></MudDivider>
                                 }
@@ -145,6 +139,8 @@
                        stopPropagation keeps keystrokes away from the window-level shortcut handler,
                        so Escape can mean "clear the find" while the box has focus. *@
                     <div class="light-toolbar shift-list-find-bar" @onkeydown:stopPropagation="true">
+                        @DeletedRowsChip
+
                         @* Sits at the start of the row (see the margin rule on its class) because
                            that space is otherwise empty, and because it must be read before the
                            count is — the count is only trustworthy once you know its scope. *@
@@ -491,6 +487,31 @@ else if (!IsEmbed)
 }
 
 @code {
+    // Tells the user why deleted rows are in the list, also when the menu that turned them on is closed.
+    private RenderFragment? DeletedRowsChip => !ShowsDeletedRows ? null :
+        @<MudChip T="string" Class="shift-list-deleted-chip" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined"
+                  Icon="@Icons.Material.Filled.RestoreFromTrash" OnClose="@(() => FilterDeleted(false))">
+            <span class="shift-list-deleted-chip-text" title="@DeletedRowsText">@DeletedRowsText</span>
+        </MudChip>;
+
+    private string DeletedRowsText => Loc[DeletedFilter == true ? "ListShowingDeletedOnly" : "ListShowingAll"];
+
+    private static RenderFragment MenuText(string text, KeyboardKeys key) =>
+        @<span class="shift-list-menu-text">
+            <span>@text</span>
+            <kbd aria-hidden="true">Alt+@IShortcutComponent.CleanKeyName(key.ToString())</kbd>
+        </span>;
+
+    private RenderFragment DeleteFilterOption(string text, bool? deleted)
+    {
+        var active = ShowsDeletedRows ? DeletedFilter == deleted : deleted == false;
+
+        return @<MudMenuItem Icon="@(active ? Icons.Material.Filled.RadioButtonChecked : Icons.Material.Filled.RadioButtonUnchecked)"
+                             role="menuitemradio"
+                             aria-checked="@(active ? "true" : "false")"
+                             OnClick="() => FilterDeleted(deleted)">@text</MudMenuItem>;
+    }
+
     private MudDropContainer<Column<T>>? _columnsPanelDropContainer { get; set; }
 
     internal void DropContainerHasChanged()
