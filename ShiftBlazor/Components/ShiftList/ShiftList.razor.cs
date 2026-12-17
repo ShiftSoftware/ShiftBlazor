@@ -337,10 +337,18 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public EventCallback<object?> OnFormClosed { get; set; }
 
     /// <summary>
-    /// Fires when DataGrid is loaded.
+    /// Fires once, when the grid is created and before its first rows are loaded.
+    /// To run code when the rows are there, use <see cref="OnDataLoaded"/>.
     /// </summary>
     [Parameter]
     public EventCallback OnLoad { get; set; }
+
+    /// <summary>
+    /// Fires each time the list has loaded a page of rows: the first load, and every later page, sort, filter and reload.
+    /// It gives all the rows of the page and the total number of rows. It does not fire when the load fails.
+    /// </summary>
+    [Parameter]
+    public EventCallback<GridData<T>> OnDataLoaded { get; set; }
 
     [Parameter]
     [Obsolete("Use OnSelectStateChanged instead")]
@@ -1216,10 +1224,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     /// </summary>
     /// <param name="field">The field by which the data should be sorted.</param>
     /// <param name="sortDirection">The direction of sorting (ascending or descending).</param>
+    /// <remarks>When the list is already sorted by this field, the new direction replaces the old one.</remarks>
     public void SetSort(string field, SortDirection sortDirection)
     {
-        var sort = new SortDefinition<T>(field, sortDirection == SortDirection.Descending, DataGrid?.SortDefinitions.Count ?? 0, default!);
-        DataGrid?.SortDefinitions.Add(field, sort);
+        if (DataGrid != null)
+        {
+            var index = DataGrid.SortDefinitions.TryGetValue(field, out var current) ? current.Index : DataGrid.SortDefinitions.Count;
+            DataGrid.SortDefinitions[field] = new SortDefinition<T>(field, sortDirection == SortDirection.Descending, index, default!);
+        }
         InvokeAsync(StateHasChanged);
     }
 
@@ -1332,6 +1344,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         List<T> boundItems = [];
 
         bool preventDefault = false;
+        bool loaded = false;
         ErrorMessage = null;
 
         try
@@ -1378,6 +1391,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             };
 
             SelectState.SetListTotal(gridData.TotalItems);
+            loaded = true;
 
             //await OnFetch.InvokeAsync(content.Value);
         }
@@ -1440,12 +1454,34 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                     _perfRenderTimer = System.Diagnostics.Stopwatch.StartNew();
 
                 StateHasChanged();
+
+                if (loaded)
+                    _ = RaiseDataLoaded(new GridData<T> { Items = boundItems, TotalItems = PageTotalItems });
             }
 
 
         }
 
         return gridData;
+    }
+
+    private async Task RaiseDataLoaded(GridData<T> data)
+    {
+        if (!OnDataLoaded.HasDelegate)
+            return;
+
+        // Let the grid take the rows first, so the app can read or reload the list from its event.
+        await Task.Yield();
+
+        try
+        {
+            await InvokeAsync(() => OnDataLoaded.InvokeAsync(data));
+        }
+        catch (Exception e)
+        {
+            // Nobody awaits this method, so without this line an error in the app's code would disappear.
+            await DispatchExceptionAsync(e);
+        }
     }
 
     private DataServiceQuery<T> BuildSort(GridState<T> state, DataServiceQuery<T> builder)
