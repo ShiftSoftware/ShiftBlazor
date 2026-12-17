@@ -375,12 +375,12 @@
                                         Filterable="false" Editable="false" StickyLeft Title="@Loc["SelectColumnHeaderText"]">
                             <HeaderTemplate>
                                 <MudTooltip Text="@Loc["SelectAllButtonTitle"]">
-                                    <MudCheckBox T="bool" Size="@IconSize" Value="@SelectState.All" ValueChanged="SelectAll" />
+                                    <MudCheckBox T="bool?" Size="@IconSize" Value="@SelectAllValue" ValueChanged="@(() => SelectAll(SelectAllValue != true))" />
                                 </MudTooltip>
                             </HeaderTemplate>
                             <CellTemplate>
                                 @{
-                                    var isSelected = SelectState.All || SelectState.Contains(context.Item);
+                                    var isSelected = SelectState.IsSelected(context.Item);
                                     Func<bool, Task> changeHandler = (x) => SelectRow(context.Item);
                                 }
                                 <MudCheckBox T="bool" Size="@IconSize" Value="@isSelected" ValueChanged="@changeHandler" />
@@ -455,8 +455,8 @@
                 <PagerContent>
                     @if (EnableSelection && SelectState.Count > 0)
                     {
-                        <MudText Style="padding-inline: 20px 2px;" Typo="Typo.body2">@Loc["SelectedItemsCounterLabel", SelectState.Count, SelectState.Total]</MudText>
-                        <MudIconButton OnClick="@SelectState.Clear" Size="Size.Small" Icon="@Icons.Material.Filled.Close" />
+                        <MudText Style="padding-inline: 20px 2px;" Typo="Typo.body2">@Loc["SelectedItemsCounterLabel", SelectState.Count, SelectState.ListTotal]</MudText>
+                        <MudIconButton Class="shift-list-clear-selection" OnClick="ClearSelection" Size="Size.Small" Icon="@Icons.Material.Filled.Close" />
                     }
 
                     @* EnableVirtualization is render-only (virtualizes the current page's rows), so it no longer hides the pager. *@

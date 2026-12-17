@@ -788,7 +788,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     {
         var builder = new CssBuilder()
             .AddClass("is-deleted", item.IsDeleted)
-            .AddClass("is-selected", SelectState.All || SelectState.Contains(item));
+            .AddClass("is-selected", SelectState.IsSelected(item));
 
         if (GetAttentionSeverity is not null)
         {
@@ -915,7 +915,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
         if (Values != null)
         {
-            SelectState.Total = Values.Count;
+            SelectState.SetListTotal(Values.Count);
         }
 
         // Per-list preference first (keyed by GetIdentifier(), falling back internally to the
@@ -1327,6 +1327,12 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             if (string.IsNullOrWhiteSpace(url))
                 throw new Exception(Loc["DataReadUrlError"]);
 
+            if (_selectionClearedByFilter)
+            {
+                _selectionClearedByFilter = false;
+                await OnSelectStateChanged.InvokeAsync(SelectState);
+            }
+
             CurrentUri = new Uri(url!);
             var content = await IODataRequestComponent<T>.GetFromJsonAsync(this, CurrentUri, cts.Token);
 
@@ -1351,7 +1357,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 TotalItems = PageTotalItems,
             };
 
-            SelectState.Total = gridData.TotalItems;
+            SelectState.SetListTotal(gridData.TotalItems);
 
             //await OnFetch.InvokeAsync(content.Value);
         }
@@ -1473,11 +1479,11 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             {
                 var filterQueryString = $"({string.Join(") and (", filterList)})";
                 builder = builder.AddQueryOption("$filter", filterQueryString);
-                SelectState.Filter = filterQueryString;
+                _selectionClearedByFilter |= SelectState.SetListFilter(filterQueryString);
             }
             else
             {
-                SelectState.Filter = null;
+                _selectionClearedByFilter |= SelectState.SetListFilter(null);
             }
         }
         catch (Exception e)
@@ -1992,24 +1998,44 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     #endregion
 
+    private bool _selectionClearedByFilter;
+
     internal async Task SelectRow(T item)
     {
-        // Toggle membership — but a toggle while "select all" is active means "deselect all, keep
-        // just this interaction's semantics" (the item was visually selected via All, so the click
-        // deselects it and drops the all-flag), matching the previous behavior.
-        if (SelectState.All)
-            SelectState.ClearItems();
-        else
+        if (!SelectState.All)
+        {
             SelectState.Toggle(item);
+        }
+        else if (ServerData == null)
+        {
+            // Every row is in the browser, so the other rows can simply be listed.
+            SelectState.All = false;
+            SelectState.ClearItems();
 
-        SelectState.All = false;
+            foreach (var other in (Values ?? []).Where(x => x.ID != item.ID))
+                SelectState.Toggle(other);
+        }
+        else
+        {
+            SelectState.ToggleExcluded(item);
+        }
+
         await OnSelectStateChanged.InvokeAsync(SelectState);
     }
+
+    /// <summary>The header checkbox: true for every row, null for some rows, false for none.</summary>
+    private bool? SelectAllValue => SelectState.IsEverythingSelected ? true : SelectState.Count > 0 ? null : false;
 
     internal async Task SelectAll(bool selectAll)
     {
         SelectState.All = selectAll;
         SelectState.ClearItems();
+        await OnSelectStateChanged.InvokeAsync(SelectState);
+    }
+
+    private async Task ClearSelection()
+    {
+        SelectState.Clear();
         await OnSelectStateChanged.InvokeAsync(SelectState);
     }
 
