@@ -63,9 +63,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public List<T>? Values { get; set; }
 
     /// <summary>
-    /// An event triggered when the state of Values has changed.
+    /// Does nothing: the list never changes <see cref="Values"/>.
     /// </summary>
     [Parameter]
+    [Obsolete("The list never changes Values, so this event never fires. Use OnDataLoaded to know when rows are loaded")]
     public EventCallback<List<T>> ValuesChanged { get; set; }
 
     /// <summary>
@@ -300,10 +301,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public bool DisableDeleteFilter { get; set; }
 
     /// <summary>
-    /// When true, the Column Chooser will not be rendered.
+    /// Does nothing. Use <see cref="DisableGridEditor"/> to hide the column editor.
     /// </summary>
     [Parameter]
-    [Obsolete("ColumnChooser is replaced with GridEditor")]
+    [Obsolete("ColumnChooser is replaced with GridEditor. Use DisableGridEditor instead")]
     public bool DisableColumnChooser { get; set; }
 
     /// <summary>
@@ -350,8 +351,11 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     [Parameter]
     public EventCallback<GridData<T>> OnDataLoaded { get; set; }
 
+    /// <summary>
+    /// Does nothing. Use <see cref="OnSelectStateChanged"/>.
+    /// </summary>
     [Parameter]
-    [Obsolete("Use OnSelectStateChanged instead")]
+    [Obsolete("This event never fires. Use OnSelectStateChanged instead")]
     public EventCallback<HashSet<T>> OnSelectedItemsChanged { get; set; }
     
     [Parameter]
