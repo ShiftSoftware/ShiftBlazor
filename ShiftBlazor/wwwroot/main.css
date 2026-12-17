@@ -1026,6 +1026,57 @@ tr:has(> td .attention-row--info) > td {
     }
 }
 
+/* The editor never gets wider than the screen: 32px is the padding of its popover, the rest a margin. */
+.shift-column-editor {
+    width: min(500px, calc(100vw - 64px));
+}
+
+.shift-column-editor-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 4px;
+    border-bottom: 1px solid var(--mud-palette-table-lines);
+}
+
+.shift-column-editor-head {
+    font-weight: 500;
+}
+
+.shift-column-editor-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shift-column-editor-switch {
+    flex: 0 0 64px;
+    display: flex;
+    justify-content: center;
+    margin: 0;
+}
+
+.shift-column-editor-move {
+    flex: 0 0 92px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+/* Dragging needs a mouse. The up and down buttons work everywhere. */
+@media (hover: none) {
+    .shift-column-editor-move {
+        flex-basis: 64px;
+    }
+
+    .shift-column-editor-move .drag-icon-options {
+        display: none;
+    }
+}
+
 /* Capped, not flexible: the box should stay the same width whatever else lands on this row. */
 .shift-list-find {
     flex: 0 1 260px;

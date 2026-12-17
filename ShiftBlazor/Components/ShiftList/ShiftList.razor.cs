@@ -995,6 +995,8 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 foreach (var column in DataGrid?.RenderedColumns ?? [])
                     GetColumnKey(column);
 
+                _defaultColumns = DataGrid?.RenderedColumns.Select(x => (x, x.Hidden, x.StickyLeft, x.StickyRight)).ToList() ?? [];
+
                 var columnStates = GetSavedColumnStates();
                 HideDisabledColumns(columnStates);
                 MakeColumnsSticky(columnStates);
@@ -1265,7 +1267,15 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         switch (key)
         {
             case KeyboardKeys.Escape:
-                CloseDialog();
+                if (IsGridEditorOpen)
+                {
+                    CloseGridEditor();
+                    StateHasChanged();
+                }
+                else
+                {
+                    CloseDialog();
+                }
                 break;
             case KeyboardKeys.KeyA:
                 if (RenderAddButton)
@@ -1840,17 +1850,43 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     private async Task ColumnOrderUpdated(MudItemDropInfo<Column<T>> dropItem)
     {
-        if (DataGrid != null)
-        {
-            DataGrid.RenderedColumns.Remove(dropItem.Item);
-            DataGrid.RenderedColumns.Insert(dropItem.IndexInZone, dropItem.Item);
+        if (dropItem.Item != null)
+            await MoveColumn(dropItem.Item, dropItem.IndexInZone);
+    }
 
-            DropContainerHasChanged();
+    /// <summary>Moves a column to a position in the column editor, which does not hold the select column.</summary>
+    internal async Task MoveColumn(Column<T> column, int index)
+    {
+        if (DataGrid == null)
+            return;
 
-            await SaveColumnState();
-        }
+        DataGrid.RenderedColumns.Remove(column);
+        DataGrid.RenderedColumns.Insert(EnableSelection ? index + 1 : index, column);
 
-        return;
+        DropContainerHasChanged();
+
+        await SaveColumnState();
+    }
+
+    private bool CanMove(Column<T> column, int step)
+    {
+        var columns = DraggableColumns;
+        var index = columns.IndexOf(column) + step;
+        return index >= 0 && index < columns.Count;
+    }
+
+    private async Task MoveColumnByButton(Column<T> column, int step)
+    {
+        if (!CanMove(column, step))
+            return;
+
+        await MoveColumn(column, DraggableColumns.IndexOf(column) + step);
+
+        // The row is in a new place now. Keep the focus on it, so the next key press moves the same column.
+        await Task.Yield();
+        var button = _moveButtons.GetValueOrDefault((column, CanMove(column, step) ? step : -step));
+        if (button != null)
+            await button.FocusAsync();
     }
 
     private ValueTask SaveColumnState()
@@ -1888,11 +1924,38 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         IsGridEditorOpen = false;
     }
 
-    private void ResetColumnSettings()
+    // The columns as the page declares them, before the saved layout of the user is applied.
+    private List<(Column<T> Column, bool Hidden, bool StickyLeft, bool StickyRight)> _defaultColumns = [];
+
+    #pragma warning disable BL0005 // The list owns these columns and changes them on purpose.
+    internal async Task ResetColumnSettings()
     {
+        foreach (var (column, hidden, stickyLeft, stickyRight) in _defaultColumns)
+        {
+            column.StickyLeft = stickyLeft;
+            column.StickyRight = stickyRight;
+
+            if (column.PropertyName == nameof(ShiftEntityDTOBase.IsDeleted))
+                IsDeleteColumnHidden = hidden;
+
+            if (column.Hidden != hidden)
+                await (hidden ? column.HideAsync() : column.ShowAsync());
+        }
+
+        if (DataGrid != null)
+        {
+            var defaults = _defaultColumns.Select(x => x.Column).Where(DataGrid.RenderedColumns.Contains).ToList();
+            var added = DataGrid.RenderedColumns.Except(defaults).ToList();
+            DataGrid.RenderedColumns.Clear();
+            DataGrid.RenderedColumns.AddRange([.. defaults, .. added]);
+        }
+
+        // Last, because showing a column also saves the layout.
         SettingManager.SetColumnState(GetColumnLayoutIdentifier(), []);
-        NavigationManager.Refresh(true);
+        _stickyStylesDirty = true;
+        DropContainerHasChanged();
     }
+    #pragma warning restore BL0005
 
     #endregion
 

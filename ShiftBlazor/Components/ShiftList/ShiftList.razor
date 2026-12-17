@@ -203,87 +203,39 @@
 
                 <MudOverlay Visible="IsGridEditorOpen" LockScroll="false" OnClick="@CloseGridEditor" />
                 <MudPopover Open="IsGridEditorOpen" Fixed AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Paper Elevation="8" Class="pa-4">
-                    <MudPaper>
+                    <div class="shift-column-editor" role="dialog" aria-label="@Loc["ColumnChooserTitle"]">
                         @if (DataGrid != null)
                         {
-
-                            <MudDropContainer @ref="_columnsPanelDropContainer" T="Column<T>" Items="@DraggableColumns" ItemsSelector="(item, dropzone) => true"
-                                              ItemDisabled="@((item) => false)" ItemDropped="ColumnOrderUpdated" Class="d-flex flex-wrap flex-grow-1">
-                                <ChildContent>
-                                    <MudStack Spacing="0">
-                                        <MudStack Row="true" Spacing="2" Style="border-bottom: 1px solid var(--mud-palette-table-lines); padding: 0 10px; min-width: 500px;">
-                                            <MudText Typo="Typo.h6">@Loc["ColumnEditorColumnHeader"]</MudText>
-                                            <MudSpacer />
-                                            <MudText Typo="Typo.h6" Style="width: 70px;">@Loc["ColumnEditorVisiblityToggleHeader"]</MudText>
-                                            <MudText Typo="Typo.h6" Style="width: 70px;">@Loc["ColumnEditorStickyToggleHeader"]</MudText>
-                                            <MudIconButton Ripple="false" Disabled Icon="@Icons.Material.Filled.DragIndicator" Size="@Size.Small" Class="drag-icon-options"></MudIconButton>
-                                        </MudStack>
+                            <MudFocusTrap DefaultFocus="DefaultFocus.FirstChild">
+                                <MudDropContainer @ref="_columnsPanelDropContainer" T="Column<T>" Items="@DraggableColumns" ItemsSelector="(item, dropzone) => true"
+                                                  ItemDisabled="@((item) => false)" ItemDropped="ColumnOrderUpdated" Class="d-flex flex-column">
+                                    <ChildContent>
+                                        <div class="shift-column-editor-row shift-column-editor-head">
+                                            <span class="shift-column-editor-name">@Loc["ColumnEditorColumnHeader"]</span>
+                                            <span class="shift-column-editor-switch">@Loc["ColumnEditorVisiblityToggleHeader"]</span>
+                                            <span class="shift-column-editor-switch">@Loc["ColumnEditorStickyToggleHeader"]</span>
+                                            <span class="shift-column-editor-move"></span>
+                                        </div>
 
                                         @if (EnableSelection)
                                         {
-                                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Style="border-bottom: 1px solid var(--mud-palette-table-lines); padding: 0 10px;">
-                                                @{
-                                                    var context = DataGrid.RenderedColumns.First();
-                                                }
-                                                <MudText Class="flex-grow-1">@context.Title</MudText>
-
-                                                <MudSpacer />
-
-                                                <MudSwitch T="bool"
-                                                           Ripple="false"
-                                                           Color="Color.Primary"
-                                                           Disabled="@(!(context.Hideable ?? DataGrid.Hideable))"
-                                                           Value="@(!context.Hidden)"
-                                                           ValueChanged="@context.ToggleAsync"
-                                                           Style="width: 70px;" />
-
-                                                <MudSwitch T="bool"
-                                                           Ripple="false"
-                                                           Color="Color.Primary"
-                                                           Style="width: 70px;"
-                                                           Value="@context.StickyLeft"
-                                                           ValueChanged="(x) => ToggleSticky(context, x)" />
-
-                                                <MudIconButton Ripple="false" Disabled Icon="@context.DataGrid.DragIndicatorIcon" Size="@Size.Small" Class="drag-icon-options"></MudIconButton>
-                                            </MudStack>
+                                            @ColumnEditorRow(DataGrid.RenderedColumns.First(), false)
                                         }
-                                        <MudDropZone T="Column<T>" Class="flex-grow-1" AllowReorder="true" Style="@($"overflow: auto;max-height: {GridEditorHeight};")" />
+
+                                        <MudDropZone T="Column<T>" AllowReorder="true" Style="@($"overflow: auto;max-height: {GridEditorHeight};")" />
 
                                         <MudButtonGroup>
                                             <MudButton OnClick="ResetColumnSettings" FullWidth>@Loc["ColumnEditorResetSettingsButton"]</MudButton>
                                             <MudButton OnClick="CloseGridEditor" FullWidth>@Loc["ColumnEditorCloseMenuButton"]</MudButton>
                                         </MudButtonGroup>
-                                    </MudStack>
-                                </ChildContent>
-                                <ItemRenderer>
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Style="border-bottom: 1px solid var(--mud-palette-table-lines); padding: 0 10px;">
-
-                                        <MudText Class="flex-grow-1">@context.Title</MudText>
-
-                                        <MudSpacer />
-
-                                        <MudSwitch T="bool"
-                                                   Ripple="false"
-                                                   Color="Color.Primary"
-                                                   Disabled="@(!(context.Hideable ?? DataGrid.Hideable))"
-                                                   Style="width: 70px;"
-                                                   Value="@(!context.Hidden)"
-                                                   ValueChanged="@context.ToggleAsync" />
-
-                                        <MudSwitch T="bool"
-                                                   Ripple="false"
-                                                   Color="Color.Primary"
-                                                   Style="width: 70px;"
-                                                   Value="@context.StickyLeft"
-                                                   ValueChanged="(x) => ToggleSticky(context, x)" />
-
-                                        <MudIconButton Ripple="false" Icon="@context.DataGrid.DragIndicatorIcon" Size="@Size.Small" Class="drag-icon-options"></MudIconButton>
-                                    </MudStack>
-                                </ItemRenderer>
-                            </MudDropContainer>
-
+                                    </ChildContent>
+                                    <ItemRenderer>
+                                        @ColumnEditorRow(context, true)
+                                    </ItemRenderer>
+                                </MudDropContainer>
+                            </MudFocusTrap>
                         }
-                    </MudPaper>
+                    </div>
                 </MudPopover>
             </header>
 
@@ -513,6 +465,49 @@ else if (!IsEmbed)
     }
 
     private MudDropContainer<Column<T>>? _columnsPanelDropContainer { get; set; }
+    private readonly Dictionary<(Column<T> Column, int Step), MudIconButton?> _moveButtons = [];
+
+    private RenderFragment ColumnEditorRow(Column<T> column, bool movable) =>
+        @<div class="shift-column-editor-row">
+            <span class="shift-column-editor-name" title="@column.Title">@column.Title</span>
+
+            <MudSwitch T="bool"
+                       Ripple="false"
+                       Color="Color.Primary"
+                       Class="shift-column-editor-switch"
+                       aria-label="@Loc["ColumnEditorShowColumn", column.Title ?? ""]"
+                       Disabled="@(!(column.Hideable ?? DataGrid!.Hideable))"
+                       Value="@(!column.Hidden)"
+                       ValueChanged="@column.ToggleAsync" />
+
+            <MudSwitch T="bool"
+                       Ripple="false"
+                       Color="Color.Primary"
+                       Class="shift-column-editor-switch"
+                       aria-label="@Loc["ColumnEditorPinColumn", column.Title ?? ""]"
+                       Value="@column.StickyLeft"
+                       ValueChanged="(x) => ToggleSticky(column, x)" />
+
+            <span class="shift-column-editor-move">
+                @if (movable)
+                {
+                    <MudIconButton @ref="_moveButtons[(column, -1)]"
+                                   Icon="@Icons.Material.Filled.KeyboardArrowUp"
+                                   Size="Size.Small"
+                                   aria-label="@Loc["ColumnEditorMoveUp", column.Title ?? ""]"
+                                   Disabled="@(!CanMove(column, -1))"
+                                   OnClick="() => MoveColumnByButton(column, -1)" />
+                    <MudIconButton @ref="_moveButtons[(column, 1)]"
+                                   Icon="@Icons.Material.Filled.KeyboardArrowDown"
+                                   Size="Size.Small"
+                                   aria-label="@Loc["ColumnEditorMoveDown", column.Title ?? ""]"
+                                   Disabled="@(!CanMove(column, 1))"
+                                   OnClick="() => MoveColumnByButton(column, 1)" />
+                    @* Only for the mouse: the two buttons above do the same for the keyboard and for touch. *@
+                    <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Class="drag-icon-options" aria-hidden="true" />
+                }
+            </span>
+        </div>;
 
     internal void DropContainerHasChanged()
     {
