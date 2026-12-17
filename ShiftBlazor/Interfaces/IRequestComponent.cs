@@ -149,10 +149,18 @@ public interface IODataRequestComponent<T> : IODataRequest, IRequestComponent
 
         if (!res.IsSuccessStatusCode)
         {
-            //Check if shift entity error
-            var shiftEntityException = await res.Content.ReadFromJsonAsync<ShiftEntityException>(SerializerOptions, token);
+            ShiftEntityException? shiftEntityException = null;
 
-            if (shiftEntityException != null)
+            //Check if shift entity error
+            try
+            {
+                shiftEntityException = await res.Content.ReadFromJsonAsync<ShiftEntityException>(SerializerOptions, token);
+            }
+            // Not every error comes from the app: a proxy, for example, answers with an HTML page.
+            catch (JsonException) { }
+
+            // Other JSON answers, such as ProblemDetails, can be read too, but they have no message for the user.
+            if (shiftEntityException?.Message != null)
                 throw shiftEntityException;
 
             throw new Exception(self.Loc["DataReadStatusError", (int)res.StatusCode]);

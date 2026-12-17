@@ -50,6 +50,17 @@ public class ShiftListStateTests : ShiftBlazorTestContext
         Assert.Empty(cut.FindAll("[role=alert]"));
     }
 
+    [Theory]
+    [InlineData("<html>Bad gateway</html>")]
+    [InlineData("""{"title":"An error occurred while processing your request.","status":502}""")]
+    public void AnErrorWithoutAMessageForTheUserGivesTheStatus(string body)
+    {
+        var cut = RenderList(() => new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent(body) });
+
+        cut.WaitForAssertion(() => Assert.Contains("502", cut.Instance.ErrorMessage));
+        Assert.Single(cut.FindAll("[role=alert]"));
+    }
+
     [Fact]
     public void AnEmptyListSaysSo()
     {
