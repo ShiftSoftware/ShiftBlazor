@@ -1308,7 +1308,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                     await ViewAddItem();
                 break;
             case KeyboardKeys.KeyE:
-                if (EnableExport)
+                if (RenderExport)
                     await ExportList();
                 break;
             case KeyboardKeys.KeyC:

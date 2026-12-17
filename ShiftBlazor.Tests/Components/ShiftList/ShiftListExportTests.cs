@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using RichardSzalay.MockHttp;
 using ShiftBlazor.Tests.Shared.DTOs;
+using ShiftSoftware.TypeAuth.Core;
 
 namespace ShiftSoftware.ShiftBlazor.Tests.Components.ShiftList;
 
@@ -70,6 +72,23 @@ public class ShiftListExportTests : ShiftBlazorTestContext
         Assert.Equal("Omar", Assert.Single(export.Values!).Name);
         Assert.Empty(export.UrlValue);
         Assert.NotNull(export.Description);
+    }
+
+    /// <summary>The test context registers TypeAuth without granting anything, so here nobody may export.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task TheShortcutExportsOnlyWithThePermission(bool mayExport, int exports)
+    {
+        // An app without TypeAuth has no export permission to check.
+        if (mayExport)
+            Services.RemoveAll<ITypeAuthService>();
+        JSInterop.SetupVoid("tableExport", _ => true).SetVoidResult();
+        var cut = List();
+
+        await cut.InvokeAsync(() => cut.Instance.HandleShortcut(ShiftSoftware.ShiftBlazor.Enums.KeyboardKeys.KeyE).AsTask());
+
+        Assert.Equal(exports, JSInterop.Invocations["tableExport"].Count);
     }
 
     [Fact]
