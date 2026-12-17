@@ -34,6 +34,9 @@ public class ShiftListColumnEditorTests : ShiftBlazorTestContext
     private static string[] Titles(IRenderedComponent<ShiftList<User>> list) =>
         [.. list.Instance.DataGrid!.RenderedColumns.Where(x => !x.Hidden).Select(x => x.Title ?? "")];
 
+    private string[] EditorTitles() =>
+        [.. popovers.FindAll(".mud-drop-item .shift-column-editor-name").Select(x => x.TextContent)];
+
     private AngleSharp.Dom.IElement Labelled(string label) => popovers.Find($"[aria-label=\"{label}\"]");
 
     [Fact]
@@ -45,6 +48,7 @@ public class ShiftListColumnEditorTests : ShiftBlazorTestContext
 
         await popovers.InvokeAsync(() => Labelled("Move column ID down").Click());
         Assert.Equal(["Select", "Name", "ID"], Titles(list));
+        popovers.WaitForAssertion(() => Assert.Equal(["Name", "ID"], EditorTitles()[..2]));
 
         // The select column is not part of the editor's order, so it must stay the first one.
         await popovers.InvokeAsync(() => Labelled("Move column ID up").Click());
@@ -84,6 +88,7 @@ public class ShiftListColumnEditorTests : ShiftBlazorTestContext
         await list.InvokeAsync(() => list.Instance.ResetColumnSettings());
 
         Assert.Equal(["Select", "ID", "Name"], Titles(list));
+        popovers.WaitForAssertion(() => Assert.Equal(["ID", "Name"], EditorTitles()[..2]));
         Assert.True(id.StickyLeft);
         Assert.Empty(Services.GetRequiredService<SettingManager>().GetColumnState(list.Instance.GetIdentifier()));
         Assert.Empty(address!.History);

@@ -208,7 +208,7 @@
                         @if (DataGrid != null)
                         {
                             <MudFocusTrap DefaultFocus="DefaultFocus.FirstChild">
-                                <MudDropContainer @ref="_columnsPanelDropContainer" T="Column<T>" Items="@DraggableColumns" ItemsSelector="(item, dropzone) => true"
+                                <MudDropContainer @ref="_columnsPanelDropContainer" T="Column<T>" Items="@_editorColumns" ItemsSelector="(item, dropzone) => true"
                                                   ItemDisabled="@((item) => false)" ItemDropped="ColumnOrderUpdated" Class="d-flex flex-column">
                                     <ChildContent>
                                         <div class="shift-column-editor-row shift-column-editor-head">
@@ -466,6 +466,7 @@ else if (!IsEmbed)
     }
 
     private MudDropContainer<Column<T>>? _columnsPanelDropContainer { get; set; }
+    private readonly List<Column<T>> _editorColumns = [];
     private readonly Dictionary<(Column<T> Column, int Step), MudIconButton?> _moveButtons = [];
 
     private RenderFragment ColumnEditorRow(Column<T> column, bool movable) =>
@@ -512,6 +513,9 @@ else if (!IsEmbed)
 
     internal void DropContainerHasChanged()
     {
+        // Changed in place: the editor draws itself again at once, before it gets new parameters.
+        _editorColumns.Clear();
+        _editorColumns.AddRange(DraggableColumns);
         _columnsPanelDropContainer?.Refresh();
     }
 

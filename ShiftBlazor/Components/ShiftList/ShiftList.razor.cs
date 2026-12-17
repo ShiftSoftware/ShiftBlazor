@@ -1916,6 +1916,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     private void OpenGridEditor()
     {
+        DropContainerHasChanged();
         IsGridEditorOpen = true;
     }
 
