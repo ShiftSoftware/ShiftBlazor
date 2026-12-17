@@ -1,4 +1,5 @@
 ﻿@namespace ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Enums
 @using ShiftSoftware.ShiftBlazor.Events
 @using ShiftSoftware.ShiftBlazor.Filters
 @using ShiftSoftware.ShiftEntity.Core.Flags
@@ -333,7 +334,10 @@
                 <NoRecordsContent>
                     @if (!string.IsNullOrWhiteSpace(ErrorMessage))
                     {
-                        <MudAlert Severity="Severity.Error">@ErrorMessage</MudAlert>
+                        <ShiftDataState State="DataState.Error"
+                                        Text="@ErrorMessage"
+                                        OnRetry="@(() => DataGrid!.ReloadServerData())"
+                                        OnShowDetail="ShowErrorDetail" />
                     }
                     else if (IsFindActive && FindTotalCount > 0)
                     {
@@ -358,12 +362,12 @@
                     }
                     else
                     {
-                        <MudText>@Loc["NoItemsFound"]</MudText>
+                        <ShiftDataState State="DataState.Empty" />
                     }
                 </NoRecordsContent>
 
                 <LoadingContent>
-                    <MudText>@Loc["GridItemsLoadingText"]</MudText>
+                    <ShiftDataState State="DataState.Loading" />
                 </LoadingContent>
 
                 <Columns>
@@ -468,6 +472,21 @@
                 </PagerContent>
             </MudDataGrid>
         </CascadingValue>
+    </MudPaper>
+}
+else if (!IsEmbed)
+{
+    @* Inside a form the list is one part of a page that does work for this user, so there it stays
+       hidden. On its own, an empty page would look broken. *@
+    <MudPaper Elevation="25" Outlined="Outlined">
+        @if (!DisableHeaderToolbar)
+        {
+            <MudToolBar Style="@ToolbarStyle" Dense="@Dense" Class="light-toolbar shift-toolbar-header">
+                <MudIcon Size="@IconSize" Icon="@IconSvg"></MudIcon>
+                <MudText Class="px-4" Style="margin:0;">@(Title ?? Loc["ListDefaultTitle"])</MudText>
+            </MudToolBar>
+        }
+        <ShiftDataState State="DataState.NoAccess" />
     </MudPaper>
 }
 

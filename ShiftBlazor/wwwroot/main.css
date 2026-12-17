@@ -1093,3 +1093,51 @@ tr:has(> td .attention-row--info) > td {
     max-height: 60vh;
     overflow-y: auto;
 }
+
+/* What a component shows in place of its data: loading, empty, failed or not allowed. */
+.shift-data-state {
+    padding: 16px;
+}
+
+.shift-data-state-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.shift-data-state-empty,
+.shift-data-state-noaccess {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.shift-data-state .mud-alert-message {
+    flex: 1 1 auto;
+}
+
+.shift-data-state-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    overflow-wrap: anywhere;
+}
+
+.shift-data-state-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.shift-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

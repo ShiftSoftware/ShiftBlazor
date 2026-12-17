@@ -499,6 +499,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     internal int[] PageSizes = [ 5, 10, 50, 100, 250, 500, 1000 ];
     internal bool? deleteFilter = false;
     internal string? ErrorMessage;
+    private string? ErrorDetail;
     private ITypeAuthService? TypeAuthService;
     private string ToolbarStyle = string.Empty;
     internal SortMode SortMode = SortMode.Multiple;
@@ -1388,7 +1389,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             }
 
             ErrorMessage = Loc["DataParseError"];
-            MessageService.Error(Loc["DataReadError"], e.InnerException?.Message, e.Message, buttonText: Loc["DropdownViewButtonText"]);
+            ErrorDetail = e.Message;
         }
         catch (ShiftEntityException e)
         {
@@ -1397,7 +1398,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 return gridData;
             }
             ErrorMessage = $"{e.Message.Title}: {e.Message.Body}";
-            MessageService.Error(e.Message.Title, e.Message.Title, e.Message.Body, buttonText: Loc["DropdownViewButtonText"]);
+            ErrorDetail = e.Message.Body;
         }
         catch (Exception e)
         {
@@ -1407,7 +1408,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             }
 
             ErrorMessage = e.Message;
-            MessageService.Error(e.Message, e.Message, e.ToString(), buttonText: Loc["DropdownViewButtonText"]);
+            ErrorDetail = e.ToString();
         }
         finally
         {
@@ -2052,6 +2053,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         private static partial Regex CleanExportUrlRegex();
 
     #endregion
+
+    private void ShowErrorDetail() =>
+        MessageService.ShowDialog(ErrorMessage!, ErrorDetail ?? ErrorMessage!, Color.Error, Icons.Material.Filled.Error);
 
     private bool _selectionClearedByFilter;
 
