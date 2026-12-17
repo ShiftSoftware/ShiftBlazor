@@ -297,6 +297,14 @@ function responsiveFix() {
     resizeMenuItems();
 }
 
+// The links of a list open a form on the same page. With Ctrl, Shift or Cmd the user asks the browser
+// for a new tab or window. Blazor cannot decide that per click, so the click is kept away from it here,
+// and the browser follows the link by itself.
+window.addEventListener("click", e => {
+    if (!e.ctrlKey && !e.shiftKey && !e.metaKey) return;
+    if (e.target.closest?.("a.shift-form-link")?.getAttribute("href")) e.stopPropagation();
+}, true);
+
 window.addEventListener("keydown", handleKeydown);
 window.addEventListener("keyup", releaseAltKey);
 window.addEventListener("blur", releaseAltKey);
