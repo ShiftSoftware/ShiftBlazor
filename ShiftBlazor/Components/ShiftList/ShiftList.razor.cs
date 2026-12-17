@@ -959,11 +959,6 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             PageSizes = PageSizes.Append(PageSize.Value).Order().ToArray();
         }
 
-        if (Values != null)
-        {
-            SelectState.SetListTotal(Values.Count);
-        }
-
         // Per-list preference first (keyed by GetIdentifier(), falling back internally to the
         // app-wide setting), then the developer-set parameter, then the framework default.
         SelectedPageSize = SettingManager.GetListPageSize(GetIdentifier()) ?? PageSize ?? DefaultAppSetting.ListPageSize;
@@ -1150,6 +1145,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             _previousValues = Values;
             _stickyStylesDirty = true;
+            UpdateSelectionOfValues();
         }
 
         if (Filter != null)
@@ -1404,12 +1400,6 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             if (string.IsNullOrWhiteSpace(url))
                 throw new Exception(Loc["DataReadUrlError"]);
 
-            if (_selectionClearedByFilter)
-            {
-                _selectionClearedByFilter = false;
-                await OnSelectStateChanged.InvokeAsync(SelectState);
-            }
-
             CurrentUri = new Uri(url!);
             var content = await IODataRequestComponent<T>.GetFromJsonAsync(this, CurrentUri, cts.Token);
 
@@ -1487,6 +1477,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 IndefiniteReloadTask = new();
                 IsLoading = false;
 
+                // Nobody knows how many rows a failed filter has, so "select all" must not show an old number.
+                if (!loaded && !preventDefault)
+                    SelectState.SetListTotal(0);
+
                 if (!preventDefault)
                 {
                     ShiftBlazorEvents.TriggerOnBeforeGridDataBound(new KeyValuePair<Guid, List<object>>(Id, boundItems.ToList<object>()));
@@ -1500,8 +1494,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
                 StateHasChanged();
 
+                if (_selectionClearedByFilter)
+                {
+                    _selectionClearedByFilter = false;
+                    _ = RaiseAfterLoad(() => OnSelectStateChanged.InvokeAsync(SelectState));
+                }
+
                 if (loaded)
-                    _ = RaiseDataLoaded(new GridData<T> { Items = boundItems, TotalItems = PageTotalItems });
+                    _ = RaiseAfterLoad(() => OnDataLoaded.InvokeAsync(new GridData<T> { Items = boundItems, TotalItems = PageTotalItems }));
             }
 
 
@@ -1510,17 +1510,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         return gridData;
     }
 
-    private async Task RaiseDataLoaded(GridData<T> data)
+    private async Task RaiseAfterLoad(Func<Task> raise)
     {
-        if (!OnDataLoaded.HasDelegate)
-            return;
-
         // Let the grid take the rows first, so the app can read or reload the list from its event.
         await Task.Yield();
 
         try
         {
-            await InvokeAsync(() => OnDataLoaded.InvokeAsync(data));
+            await InvokeAsync(raise);
         }
         catch (Exception e)
         {
@@ -2306,11 +2303,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         else if (ServerData == null)
         {
             // Every row is in the browser, so the other rows can simply be listed.
-            SelectState.All = false;
-            SelectState.ClearItems();
-
-            foreach (var other in (Values ?? []).Where(x => x.ID != item.ID))
-                SelectState.Toggle(other);
+            SelectState.SelectItems((Values ?? []).Where(x => x.ID != item.ID));
         }
         else
         {
@@ -2320,13 +2313,49 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         await OnSelectStateChanged.InvokeAsync(SelectState);
     }
 
+    // A selected row that is no longer in the list cannot be seen or unticked, so it leaves the selection.
+    private void UpdateSelectionOfValues()
+    {
+        if (Values == null)
+            return;
+
+        SelectState.SetListTotal(Values.Count);
+
+        var selected = SelectState.Count;
+        if (selected == 0)
+            return;
+
+        SelectState.SelectItems(Values.Where(SelectState.IsSelected).ToList());
+
+        if (SelectState.Count != selected)
+            _ = RaiseAfterLoad(() => OnSelectStateChanged.InvokeAsync(SelectState));
+    }
+
     /// <summary>The header checkbox: true for every row, null for some rows, false for none.</summary>
-    private bool? SelectAllValue => SelectState.IsEverythingSelected ? true : SelectState.Count > 0 ? null : false;
+    private bool? SelectAllValue
+    {
+        get
+        {
+            if (SelectState.Count == 0)
+                return false;
+
+            return SelectState.IsEverythingSelected || (!SelectState.All && RowsToSelect is { Count: > 0 } rows && rows.All(SelectState.IsSelected))
+                ? true
+                : null;
+        }
+    }
+
+    // The rows that the header checkbox stands for, or null for "everything the server has". While the
+    // find box hides rows, only the rows on the screen count. A local list has no query on the server,
+    // so "all" would reach the whole table there. Its rows are always listed one by one.
+    private List<T>? RowsToSelect => EffectiveValues ?? (IsFindActive ? ApplyFind(PageItems) : null);
 
     internal async Task SelectAll(bool selectAll)
     {
-        SelectState.All = selectAll;
-        SelectState.ClearItems();
+        var rows = selectAll ? RowsToSelect : [];
+
+        SelectState.SelectItems(rows ?? []);
+        SelectState.All = rows == null;
         await OnSelectStateChanged.InvokeAsync(SelectState);
     }
 

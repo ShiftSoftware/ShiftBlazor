@@ -34,7 +34,7 @@ public class ShiftListSelectionTests : ShiftBlazorTestContext
         var cut = Render<ShiftListTestSelection>(p => p
             .Add(x => x.Values, values)
             .Add(x => x.OnSelectStateChanged, x => onChanged?.Invoke(x)));
-        cut.WaitForAssertion(() => Assert.Equal(5, Boxes(cut).Count));
+        cut.WaitForAssertion(() => Assert.Equal(Math.Min(5, values?.Count ?? 5), Boxes(cut).Count));
         return cut;
     }
 
@@ -161,7 +161,16 @@ public class ShiftListSelectionTests : ShiftBlazorTestContext
 
         cut.WaitForAssertion(() => Assert.Equal(0, State(cut).Count));
         Assert.False(State(cut).All);
-        cut.WaitForAssertion(() => Assert.NotNull(reported));
+        await Until(() => reported != null);
+    }
+
+    // The event comes after the last render, so cut.WaitForAssertion would not look again.
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++)
+            await Task.Delay(20);
+
+        Assert.True(condition());
     }
 
     [Fact]
@@ -229,5 +238,79 @@ public class ShiftListSelectionTests : ShiftBlazorTestContext
 
         await Click(cut, 0);
         Assert.Equal("(IsDeleted eq false)", Sent(State(cut)).Filter);
+    }
+
+    [Fact]
+    public async Task SelectAllInAListWithItsOwnValuesNamesTheRows()
+    {
+        // "All" without a filter means every row of the table to the server, not the rows of this list.
+        var cut = RenderList(Users.Take(2).ToList());
+        await Click(cut, 0);
+
+        var sent = Sent(State(cut));
+        Assert.False(sent.All);
+        Assert.Equal(["1", "2"], sent.Items.Select(x => x.ID));
+        Assert.Equal([true, true], Ticked(cut));
+
+        await Click(cut, 0);
+        Assert.Equal(0, State(cut).Count);
+    }
+
+    [Fact]
+    public async Task ARowThatLeavesTheValuesAlsoLeavesTheSelection()
+    {
+        SelectState<User>? reported = null;
+        var cut = RenderList(Users.Take(3).ToList(), onChanged: x => reported = x);
+        await Click(cut, 0);
+        reported = null;
+
+        cut.Render(p => p.Add(x => x.Values, Users.Take(2).ToList()));
+
+        Assert.Equal(["1", "2"], State(cut).Items.Select(x => x.ID));
+        await Until(() => reported != null);
+    }
+
+    [Fact]
+    public async Task SelectAllWhileFindHidesRowsSelectsOnlyTheRowsOnTheScreen()
+    {
+        var cut = RenderList();
+        await cut.InvokeAsync(() => cut.Find(".shift-list-find input").Input("User 5"));
+        await Until(() => Ticked(cut).Length == 1);
+
+        await Click(cut, 0);
+
+        var sent = Sent(State(cut));
+        Assert.False(sent.All);
+        Assert.Equal("5", Assert.Single(sent.Items).ID);
+    }
+
+    [Fact]
+    public async Task AnotherFilterEndsSelectAll()
+    {
+        var cut = RenderList();
+        await Click(cut, 0);
+        Assert.Equal(12, State(cut).Count);
+
+        await cut.InvokeAsync(() => cut.FindComponent<ShiftList<User>>().Instance.FilterDeleted(true));
+
+        cut.WaitForAssertion(() => Assert.Equal("(IsDeleted eq true)", State(cut).Filter));
+        Assert.Equal(0, State(cut).Count);
+        Assert.False(State(cut).All);
+    }
+
+    [Fact]
+    public async Task UntickingEveryRowOfAServerListLeavesNothingSelected()
+    {
+        var cut = RenderList();
+        var list = cut.FindComponent<ShiftList<User>>().Instance;
+        await Click(cut, 0);
+        await cut.InvokeAsync(async () =>
+        {
+            foreach (var user in Users)
+                await list.SelectRow(user);
+        });
+
+        Assert.Equal(0, State(cut).Count);
+        Assert.False(State(cut).All);
     }
 }

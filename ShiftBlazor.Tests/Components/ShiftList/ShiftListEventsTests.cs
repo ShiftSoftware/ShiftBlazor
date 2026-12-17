@@ -49,7 +49,7 @@ public class ShiftListEventsTests : ShiftBlazorTestContext
     }
 
     [Fact]
-    public void OnDataLoadedDoesNotFireWhenTheLoadFails()
+    public async Task OnDataLoadedDoesNotFireWhenTheLoadFails()
     {
         Answer(HttpStatusCode.InternalServerError);
         var loads = 0;
@@ -57,7 +57,30 @@ public class ShiftListEventsTests : ShiftBlazorTestContext
 
         cut.WaitForAssertion(() => Assert.NotNull(cut.Instance.ErrorMessage));
 
+        // The event comes a moment after the load, so give a wrong one the time to arrive.
+        await Task.Delay(200);
         Assert.Equal(0, loads);
+    }
+
+    [Fact]
+    public async Task ASlowSelectionHandlerDoesNotBreakTheLoad()
+    {
+        Answer();
+        var reloads = 0;
+        IRenderedComponent<ShiftList<User>> cut = default!;
+        cut = List(p => p.Add(x => x.EnableSelection, true).Add(x => x.OnSelectStateChanged, async (SelectState<User> s) =>
+        {
+            // The app loads the list again from its own event, after the filter cleared the selection.
+            if (s.Count == 0 && reloads++ == 0)
+                await cut.Instance.DataGrid!.ReloadServerData();
+        }));
+        await Until(() => cut.Instance.PageItems.Count == 1);
+        await cut.InvokeAsync(() => cut.Instance.SelectAll(true));
+
+        await cut.InvokeAsync(() => cut.Instance.FilterDeleted(true));
+
+        await Until(() => reloads == 1 && !cut.Instance.IsLoading);
+        Assert.Null(cut.Instance.ErrorMessage);
     }
 
     [Fact]

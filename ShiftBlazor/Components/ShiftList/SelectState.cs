@@ -44,12 +44,12 @@ public class SelectState<T> : SelectStateDTO<T> where T : ShiftEntityDTOBase
     }
 
     /// <summary>
-    /// Stores the filter of the list. Returns true when that cleared the selection: an unticked row
-    /// may not be part of the new result, so "all except these" would no longer be certain.
+    /// Stores the filter of the list. Returns true when that cleared the selection: "all" was said about
+    /// the rows of the old filter, and a bulk action must not reach rows that the user never chose.
     /// </summary>
     internal bool SetListFilter(string? filter)
     {
-        var clear = excludedIds.Count > 0 && filter != listFilter;
+        var clear = All && filter != listFilter;
 
         listFilter = filter;
 
@@ -108,6 +108,19 @@ public class SelectState<T> : SelectStateDTO<T> where T : ShiftEntityDTOBase
         Items.Add(item);
         ids.Add(item.ID);
         return true;
+    }
+
+    /// <summary>Selects exactly these rows.</summary>
+    internal void SelectItems(IEnumerable<T> items)
+    {
+        All = false;
+        ClearItems();
+
+        foreach (var item in items)
+        {
+            Items.Add(item);
+            ids.Add(item.ID);
+        }
     }
 
     /// <summary>Replaces the selected items with the newly loaded ones, so a selected row never keeps its old values.</summary>
