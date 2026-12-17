@@ -110,6 +110,21 @@ public class SelectState<T> : SelectStateDTO<T> where T : ShiftEntityDTOBase
         return true;
     }
 
+    /// <summary>Replaces the selected items with the newly loaded ones, so a selected row never keeps its old values.</summary>
+    internal void UpdateItems(IEnumerable<T> loaded)
+    {
+        if (Items.Count == 0)
+            return;
+
+        var newItems = loaded.Where(x => ids.Contains(x.ID)).DistinctBy(x => x.ID).ToDictionary(x => x.ID ?? "");
+
+        for (var i = 0; i < Items.Count; i++)
+        {
+            if (newItems.TryGetValue(Items[i].ID ?? "", out var item))
+                Items[i] = item;
+        }
+    }
+
     /// <summary>Clears the selection. The filter of the list stays, because the next "select all" still needs it.</summary>
     public void Clear()
     {

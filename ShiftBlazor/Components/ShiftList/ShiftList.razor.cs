@@ -547,7 +547,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     // The page exactly as the server returned it. Find narrows a copy, so clearing the box restores
     // the page without another request.
-    private List<T> PageItems = [];
+    internal List<T> PageItems = [];
     private int PageTotalItems;
 
     // Set just before ReloadServerData so ServerReload knows to answer from PageItems instead of
@@ -1384,6 +1384,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             PageItems = content.Value ?? [];
             PageTotalItems = (int?)content.Count ?? PageItems.Count;
             boundItems = PageItems;
+            SelectState.UpdateItems(PageItems);
 
             var visibleItems = ApplyFind(PageItems);
             FindMatchCount = visibleItems.Count;
@@ -1909,6 +1910,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             return result;
         }
 
+        // Says which rows the running export takes. Null when it takes the whole list.
+        private string? ExportDescription;
+
         internal async Task ExportList()
         {
             if (ExportIsInProgress)
@@ -1919,9 +1923,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 this.ExportIsInProgress = true;
 
                 var payload = BuildExportPayload();
+                ExportDescription = payload.Description;
 
                 Snackbar.RemoveByKey($"export_table_{payload.Name}");
-                MessageService.Show($"📦 '{payload.Name}' export started", severity: Severity.Info, modalColor: Color.Info, icon: Icons.Material.TwoTone.FileCopy, key: $"export_table_{payload.Name}");
+                MessageService.Show($"📦 '{payload.Name}' export started. {payload.Description}".TrimEnd(), severity: Severity.Info, modalColor: Color.Info, icon: Icons.Material.TwoTone.FileCopy, key: $"export_table_{payload.Name}");
 
                 await JsRuntime.InvokeVoidAsync("tableExport", payload, dotNetRef);
             }
@@ -1932,20 +1937,65 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             }
         }
 
-        internal ExportPayload BuildExportPayload()
+        private static string WithFilter(string url, string filter)
         {
-            var name = Title != null && ExportTitleRegex().IsMatch(Title)
-                ? Title
-                : EntitySet ?? typeof(T).Name;
+            url = ExportUrlFilterRegex().Replace(url, "").TrimEnd('&', '?');
+            return $"{url}{(url.Contains('?') ? '&' : '?')}$filter={Uri.EscapeDataString(filter)}";
+        }
 
-            name = ExportTitleRegex().Replace(name, "");
-            var date = DateTime.Now.ToString("yyyy-MM-dd");
-            var fileName = string.IsNullOrWhiteSpace(name) ? $"file_{date}.csv" : $"{name}.csv";
+        // Removes only what a file name cannot hold, so a title in any language stays readable.
+        private static string CleanFileName(string? name)
+        {
+            return SpacesRegex().Replace(InvalidFileNameRegex().Replace(name ?? "", " "), " ").Trim(' ', '.');
+        }
 
-            var urlValue = Values == null && CurrentUri != null
+        /// <summary>
+        /// The rows to export: the selected rows, or else the rows that the find box shows, or else the whole list.
+        /// Rows that this browser does not hold are described by a URL instead.
+        /// </summary>
+        private (IReadOnlyList<T> Rows, string Url, string? Description) GetExportRows()
+        {
+            var url = Values == null && CurrentUri != null
                 ? CleanExportUrlRegex().Replace(CurrentUri.AbsoluteUri, "")
                 : string.Empty;
-            var values = Values ?? [];
+
+            if (EnableSelection && SelectState.Count > 0)
+            {
+                var description = Loc["ExportSelectedRows", SelectState.Count];
+
+                if (!SelectState.All)
+                    return (SelectState.Items, string.Empty, description);
+
+                if (Values != null)
+                    return (Values.Where(SelectState.IsSelected).ToList(), string.Empty, description);
+
+                if (SelectState.ExcludedIds.Count > 0)
+                    url = WithFilter(url, SelectState.Filter!);
+
+                return ([], url, description);
+            }
+
+            if (IsFindActive)
+            {
+                // The find box only searches the rows of this page, and so does this export.
+                var found = EffectiveValues ?? ApplyFind(PageItems);
+                return (found, string.Empty, Loc["ExportFoundRows", found.Count]);
+            }
+
+            return (Values ?? [], url, null);
+        }
+
+        internal ExportPayload BuildExportPayload()
+        {
+            var name = CleanFileName(Title);
+
+            if (name.Length == 0)
+                name = CleanFileName(EntitySet ?? typeof(T).Name);
+
+            var date = DateTime.Now.ToString("yyyy-MM-dd");
+            var fileName = name.Length == 0 ? $"file_{date}.csv" : $"{name}.csv";
+
+            var (values, urlValue, description) = GetExportRows();
 
             var foreignColumns = DataGrid!
                     .RenderedColumns
@@ -2041,11 +2091,20 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 columns,
                 foreignColumns,
                 fileName,
-                lang
+                lang,
+                description
             );
         }
 
-        public sealed record ExportPayload(string Name, string UrlValue, IReadOnlyList<T>? Values, IEnumerable<ExportColumn> Columns, IEnumerable<IForeignColumn> ForeignColumns, string FileName, string Language);
+        public sealed record ExportPayload(string Name, string UrlValue, [property: JsonIgnore] IReadOnlyList<T>? Values, IEnumerable<ExportColumn> Columns, IEnumerable<IForeignColumn> ForeignColumns, string FileName, string Language, string? Description = null)
+        {
+            // Blazor gives JavaScript camelCase names ("name"), but the export script looks for the
+            // names that the server uses ("Name"). With the wrong names every cell would be empty.
+            [JsonPropertyName("values")]
+            public JsonElement Rows => JsonSerializer.SerializeToElement(Values, ExportRowOptions);
+
+            private static readonly JsonSerializerOptions ExportRowOptions = new();
+        }
         public sealed record ExportColumn(string Key, string? type, string? Format, IReadOnlyDictionary<string, string>? EnumValues, ExportCustomColumn? CustomColumn, string Title, bool Hidden, string? ValueMember = null);
         public sealed record ExportCustomColumn(string Format, string[] Args, IReadOnlyDictionary<string, string>? ArgValueMembers = null);
 
@@ -2090,15 +2149,19 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             Snackbar.RemoveByKey($"export_table_{name}");
 
             if (isSuccess)
-                MessageService.Show($"'{name}' export completed successfully!", severity: Severity.Success, modalColor: Color.Success, icon: Icons.Material.TwoTone.CheckCircle, key: $"export_table_{name}");
+                MessageService.Show($"'{name}' export completed successfully! {ExportDescription}".TrimEnd(), severity: Severity.Success, modalColor: Color.Success, icon: Icons.Material.TwoTone.CheckCircle, key: $"export_table_{name}");
             else
                 MessageService.Show(alertTitle ?? Loc["Export failed"], alertTitle ?? Loc["Export failed"], message, severity: Severity.Error, buttonText: Loc["DropdownViewButtonText"], modalColor: Color.Error, key: $"export_table_{name}");
             
             StateHasChanged();
         }
 
-        [GeneratedRegex("[^a-zA-Z]")]
-        private static partial Regex ExportTitleRegex();
+        [GeneratedRegex("""[<>:"/\\|?*\p{Cc}]""")]
+        private static partial Regex InvalidFileNameRegex();
+        [GeneratedRegex("\\s+")]
+        private static partial Regex SpacesRegex();
+        [GeneratedRegex("\\$filter=[^&]*&?")]
+        private static partial Regex ExportUrlFilterRegex();
         [GeneratedRegex("\\$skip=[0-9]+&?|\\$top=[0-9]+&?")]
         private static partial Regex CleanExportUrlRegex();
 
