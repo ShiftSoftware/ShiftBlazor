@@ -1226,11 +1226,16 @@ tr:has(> td .attention-row--info) > td {
     flex: 1 1 auto;
 }
 
+/* A table can be wider than the screen. The message and its buttons stay together at the start, in view, also
+   when the user scrolls the table sideways. */
 .shift-data-state-message {
+    position: sticky;
+    inset-inline-start: 16px;
+    width: fit-content;
+    max-width: min(100%, 75vw);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 8px 16px;
     overflow-wrap: anywhere;
 }
