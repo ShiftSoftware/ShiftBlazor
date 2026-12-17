@@ -506,7 +506,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public ODataFilterGenerator ODataFilters { get; private set; } = new ODataFilterGenerator(true);
     private string PreviousFilters = string.Empty;
     private bool ReadyToRender = false;
-    private bool IsModalOpen = false;
+    internal bool IsModalOpen { get; private set; }
     private bool IsGridEditorOpen = false;
     private bool IsDeleteColumnHidden = true;
     private DotNetObjectReference<ShiftList<T>>? dotNetRef;
@@ -1181,13 +1181,21 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public async Task<DialogResult?> OpenDialog(Type ComponentType, object? key = null, ModalOpenMode openMode = ModalOpenMode.Popup, Dictionary<string, object>? parameters = null)
     {
         IsModalOpen = true;
-        var result = await ShiftModal.Open(ComponentType, key, openMode, parameters);
-        if (result != null && result.Canceled != true)
+        try
         {
-            await DataGrid!.ReloadServerData();
+            var result = await ShiftModal.Open(ComponentType, key, openMode, parameters);
+            if (result != null && result.Canceled != true)
+            {
+                await DataGrid!.ReloadServerData();
+            }
+            return result;
         }
-        IsModalOpen = false;
-        return result;
+        finally
+        {
+            // Also when the dialog failed to open. Otherwise the list would never reload
+            // again when a form above it closes (see ShiftBlazorEvents_OnModalClosed).
+            IsModalOpen = false;
+        }
     }
 
     /// <summary>
