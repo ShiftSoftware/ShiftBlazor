@@ -149,12 +149,18 @@
     opacity: 1 !important;
 }
 
+/* Mixed with the surface colour of the theme, so the row fits a dark theme too. It must not be
+   see-through: the other columns scroll below a pinned cell. */
 .is-deleted {
-    background-color: #ffc7c7;
+    background-color: color-mix(in srgb, var(--mud-palette-error) 25%, var(--mud-palette-surface));
 }
 
 .is-deleted:hover {
-    background-color: #ffaeae !important;
+    background-color: color-mix(in srgb, var(--mud-palette-error) 35%, var(--mud-palette-surface)) !important;
+}
+
+.mud-data-grid .mud-table-row.is-deleted:not(.is-selected) .mud-table-cell:is(.sticky-left, .sticky-right) {
+    background-color: inherit;
 }
 
 .mud-data-grid .mud-table-row.is-selected .mud-table-cell {
