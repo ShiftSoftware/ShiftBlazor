@@ -103,6 +103,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public Dictionary<string, object>? AddDialogParameters { get; set; }
 
     /// <summary>
+    /// Gives this list its own column layout. Without it, all lists of the same entity share one.
+    /// Set it when two lists of one entity need different columns. Use a fixed text, because the
+    /// layout is saved under it. Until the user changes this list, it starts from the shared layout.
+    /// </summary>
+    [Parameter]
+    public string? ListId { get; set; }
+
+    /// <summary>
     /// Enable row selection.
     /// </summary>
     [Parameter]
@@ -971,7 +979,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             if (!DisableGridEditor)
             {
-                var columnStates = SettingManager.GetColumnState(GetIdentifier());
+                foreach (var column in DataGrid?.RenderedColumns ?? [])
+                    GetColumnKey(column);
+
+                var columnStates = GetSavedColumnStates();
                 HideDisabledColumns(columnStates);
                 MakeColumnsSticky(columnStates);
                 ReorderColumns(columnStates);
@@ -1612,12 +1623,54 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     #region Columns
 
-    #pragma warning disable BL0005 // Component parameter should not be set outside of its component.
-    private async Task ColumnHiddenStateChanged(string name, bool hidden)
+    // Separate from GetIdentifier(), which is also the key of the saved filters and the page size.
+    private string GetColumnLayoutIdentifier() =>
+        string.IsNullOrWhiteSpace(ListId) ? GetIdentifier() : $"{GetIdentifier()}_{ListId}";
+
+    private List<ColumnState> GetSavedColumnStates()
     {
-        var col = DataGrid?.RenderedColumns.FirstOrDefault(x => (x.Hideable ?? DataGrid?.Hideable) == true && x.Title == name);
-        if (col != null)
-            col.Hidden = hidden;
+        var identifier = GetColumnLayoutIdentifier();
+
+        // An empty layout counts as saved: it is what "reset" leaves behind.
+        if (SettingManager.Settings.ColumnStates?.ContainsKey(identifier) != true)
+            identifier = GetIdentifier();
+
+        return SettingManager.GetColumnState(identifier);
+    }
+
+    // Two columns can show the same property. The number that tells them apart follows the order in
+    // which the page declares them, so it is given once, before the user's own order is applied.
+    private readonly Dictionary<Column<T>, string> _columnKeys = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A name for the column that is the same in every language, or null when it has none.</summary>
+    private string? GetColumnKey(Column<T> column)
+    {
+        if (_columnKeys.TryGetValue(column, out var key))
+            return key;
+
+        // A column without a property gets a new Guid as its property name on every page load.
+        var name = !string.IsNullOrWhiteSpace(column.PropertyName) && !Guid.TryParse(column.PropertyName, out _)
+            ? column.PropertyName
+            : column.Tag as string;
+
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+
+        key = name;
+        for (var i = 2; _columnKeys.ContainsValue(key); i++)
+            key = $"{name}#{i}";
+
+        return _columnKeys[column] = key;
+    }
+
+    private Column<T>? FindColumn(IEnumerable<Column<T>> columns, ColumnState state) => state.Key == null
+        ? columns.FirstOrDefault(x => x.Title == state.Title)
+        : columns.FirstOrDefault(x => GetColumnKey(x) == state.Key);
+
+    #pragma warning disable BL0005 // Component parameter should not be set outside of its component.
+    private async Task ColumnHiddenStateChanged(Column<T> column, bool hidden)
+    {
+        column.Hidden = hidden;
         await SaveColumnState();
     }
 
@@ -1633,7 +1686,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             foreach (var item in columnStates)
             {
-                var column = columns.FirstOrDefault(x => x.Title == item.Title);
+                var column = FindColumn(columns, item);
 
                 if (column?.Title == @Loc["IsDeletedColumnHeaderText"])
                 {
@@ -1650,7 +1703,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
             foreach (var item in columns)
             {
-                item.HiddenChanged = new EventCallback<bool>(this, async delegate(bool value) { await ColumnHiddenStateChanged(item.Title, value); });
+                item.HiddenChanged = new EventCallback<bool>(this, async delegate(bool value) { await ColumnHiddenStateChanged(item, value); });
             }
         }
         catch (Exception e)
@@ -1668,7 +1721,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
         foreach (var item in columnStates)
         {
-            var column = DataGrid.RenderedColumns.FirstOrDefault(x => x.Title == item.Title);
+            var column = FindColumn(DataGrid.RenderedColumns, item);
             if (column != null)
             {
                 column.StickyLeft = column.StickyRight = item.Sticky;
@@ -1693,14 +1746,15 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         }
 
         // reorder the columns
-        var columnOrderByNames = columnStates.Select(x => x.Title).ToList();
-        var reorderedColumns = columnOrderByNames
-            .Select(x => DraggableColumns.FirstOrDefault(y => y.Title == x))
-            .Where(x => x != null)
+        var draggableColumns = DraggableColumns.ToList();
+        var reorderedColumns = columnStates
+            .Select(x => FindColumn(draggableColumns, x))
+            .OfType<Column<T>>()
+            .Distinct()
             .ToList();
 
         // add any missing columns in columnState
-        reorderedColumns.AddRange(DraggableColumns.Where(col => !columnStates.Any(state => state.Title == col.Title)));
+        reorderedColumns.AddRange(draggableColumns.Except(reorderedColumns).ToList());
 
         // add select column at the beginning after reordering
         if (EnableSelection)
@@ -1737,6 +1791,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
         var columnStates = columns.Select(x => new ColumnState
         {
+            Key = GetColumnKey(x),
             Title = x.Title,
             Visible = !x.Hidden,
             Sticky = x.StickyLeft,
@@ -1747,7 +1802,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         // unconditionally — unpinning the last sticky column also needs a pass to clear stale CSS.
         _stickyStylesDirty = true;
 
-        SettingManager.SetColumnState(GetIdentifier(), columnStates);
+        SettingManager.SetColumnState(GetColumnLayoutIdentifier(), columnStates);
         return ValueTask.CompletedTask;
     }
 
@@ -1763,7 +1818,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     private void ResetColumnSettings()
     {
-        SettingManager.SetColumnState(GetIdentifier(), []);
+        SettingManager.SetColumnState(GetColumnLayoutIdentifier(), []);
         NavigationManager.Refresh(true);
     }
 

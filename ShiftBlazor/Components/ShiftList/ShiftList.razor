@@ -399,7 +399,7 @@
 
                     @if (_autoAttention)
                     {
-                        <TemplateColumn T="T" Title="" Sortable="false" Filterable="false" HeaderStyle="width: 0;">
+                        <TemplateColumn T="T" Tag="@("attention-column")" Title="" Sortable="false" Filterable="false" HeaderStyle="width: 0;">
                             <CellTemplate>
                                 @{ var attnSeverity = GetAttentionSeverity?.Invoke(context.Item); }
                                 <AttentionInlineIndicator Severity="@attnSeverity" />
@@ -418,7 +418,7 @@
                     {
                         var color = PrintConfig?.Color ?? Color.Default;
                         var icon = PrintConfig?.Icon ?? Icons.Material.Filled.Print;
-                        <TemplateColumn HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="Print">
+                        <TemplateColumn Tag="@("print-column")" HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="Print">
                             <CellTemplate>
                                 <div>
                                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="@color" StartIcon="@icon" OnClick="() => PrintItem(context.Item.ID!)">Print</MudButton>
@@ -429,7 +429,7 @@
 
                     @if (!DisableActionColumn && ComponentType != null)
                     {
-                        <TemplateColumn HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="@Loc["ActionsColumnHeaderText"]">
+                        <TemplateColumn Tag="@("actions-column")" HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="@Loc["ActionsColumnHeaderText"]">
                             
                             <CellTemplate>
                                 @if (ActionsTemplate == null)
