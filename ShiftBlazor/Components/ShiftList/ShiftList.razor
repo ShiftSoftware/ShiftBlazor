@@ -479,7 +479,7 @@ else if (!IsEmbed)
                        Class="shift-column-editor-switch"
                        aria-label="@Loc["ColumnEditorShowColumn", column.Title ?? ""]"
                        Disabled="@(!(column.Hideable ?? DataGrid!.Hideable))"
-                       Value="@(!column.Hidden)"
+                       Value="@(!IsHidden(column))"
                        ValueChanged="@column.ToggleAsync" />
 
             <MudSwitch T="bool"

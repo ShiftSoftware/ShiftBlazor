@@ -1768,12 +1768,21 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         if (string.IsNullOrWhiteSpace(name))
             return null;
 
+        // A column that the page removed gives its name back, so the same column gets it when it returns.
+        foreach (var removed in _columnKeys.Keys.Where(x => DataGrid?.RenderedColumns.Contains(x) != true).ToList())
+            _columnKeys.Remove(removed);
+
         key = name;
         for (var i = 2; _columnKeys.ContainsValue(key); i++)
             key = $"{name}#{i}";
 
         return _columnKeys[column] = key;
     }
+
+    // After a render, Hidden holds what the page declares again, not what the user chose.
+    private readonly Dictionary<Column<T>, bool> _hiddenByUser = new(ReferenceEqualityComparer.Instance);
+
+    private bool IsHidden(Column<T> column) => _hiddenByUser.TryGetValue(column, out var hidden) ? hidden : column.Hidden;
 
     private Column<T>? FindColumn(IEnumerable<Column<T>> columns, ColumnState state) => state.Key == null
         ? columns.FirstOrDefault(x => x.Title == state.Title)
@@ -1783,6 +1792,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     private async Task ColumnHiddenStateChanged(Column<T> column, bool hidden)
     {
         column.Hidden = hidden;
+        _hiddenByUser[column] = hidden;
         await SaveColumnState();
     }
 
@@ -1807,6 +1817,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 else if (column != null)
                 {
                     column.Hidden = !item.Visible;
+                    _hiddenByUser[column] = !item.Visible;
                     _ = item.Visible == true
                         ? column?.ShowAsync()
                         : column?.HideAsync();
@@ -1931,7 +1942,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             Key = GetColumnKey(x),
             Title = x.Title,
-            Visible = !x.Hidden,
+            Visible = !IsHidden(x),
             Sticky = x.StickyLeft,
         }).ToList();
 
@@ -1969,8 +1980,8 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             if (column.PropertyName == nameof(ShiftEntityDTOBase.IsDeleted))
                 IsDeleteColumnHidden = hidden;
 
-            if (column.Hidden != hidden)
-                await (hidden ? column.HideAsync() : column.ShowAsync());
+            await (hidden ? column.HideAsync() : column.ShowAsync());
+            _hiddenByUser.Remove(column);
         }
 
         if (DataGrid != null)
@@ -2167,7 +2178,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                         : null;
 
                     // don't export column if the column is hidden or is readonly with no CustomColumnExport attr
-                    var isHidden = x.Hidden || attr?.Hidden == true || (property?.CanWrite == false && customColumn == null);
+                    var isHidden = IsHidden(x) || attr?.Hidden == true || (property?.CanWrite == false && customColumn == null);
 
                     if (
                         x.GetType().GetProperty(nameof(PropertyColumnExtended<T, object>.ForceExportIfHidden)) is PropertyInfo propertyInfo &&

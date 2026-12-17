@@ -93,4 +93,32 @@ public class ShiftListColumnEditorTests : ShiftBlazorTestContext
         Assert.Empty(Services.GetRequiredService<SettingManager>().GetColumnState(list.Instance.GetIdentifier()));
         Assert.Empty(address!.History);
     }
+
+    [Fact]
+    public async Task ResetHidesAColumnThatThePageDeclaresHidden()
+    {
+        var list = await OpenEditor();
+        var deleted = list.Instance.DataGrid!.RenderedColumns.Single(x => x.PropertyName == nameof(User.IsDeleted));
+        await list.InvokeAsync(() => deleted.ShowAsync());
+        await list.InvokeAsync(() => list.Instance.DataGrid!.ReloadServerData());
+        list.WaitForAssertion(() => Assert.Contains("Is Deleted", list.Find(".mud-table-head").TextContent));
+
+        await list.InvokeAsync(() => list.Instance.ResetColumnSettings());
+
+        list.WaitForAssertion(() => Assert.DoesNotContain("Is Deleted", list.Find(".mud-table-head").TextContent));
+    }
+
+    [Fact]
+    public async Task AShownColumnIsStillSavedAsShownAfterAReload()
+    {
+        var list = await OpenEditor();
+        var columns = list.Instance.DataGrid!.RenderedColumns;
+        await list.InvokeAsync(() => columns.Single(x => x.PropertyName == nameof(User.IsDeleted)).ShowAsync());
+        await list.InvokeAsync(() => list.Instance.DataGrid!.ReloadServerData());
+
+        await list.InvokeAsync(() => list.Instance.MoveColumn(columns.Single(x => x.Title == "Name"), 0));
+
+        var saved = Services.GetRequiredService<SettingManager>().GetColumnState(list.Instance.GetIdentifier());
+        Assert.True(saved.Single(x => x.Key == nameof(User.IsDeleted)).Visible);
+    }
 }

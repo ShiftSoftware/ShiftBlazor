@@ -45,6 +45,19 @@ public class ShiftListColumnLayoutTests : ShiftBlazorTestContext
     }
 
     [Fact]
+    public async Task AColumnThatThePageRemovesAndAddsKeepsItsLayout()
+    {
+        var cut = RenderList();
+        cut.Render(p => p.Add(x => x.RemoveEmail, true));
+        cut.Render(p => p.Add(x => x.RemoveEmail, false));
+        var list = cut.FindComponent<ShiftList<User>>().Instance;
+
+        await cut.InvokeAsync(() => list.MoveColumn(Column(cut, "Email"), 0));
+
+        Assert.Equal("Email", Settings.GetColumnState(list.GetIdentifier())[0].Key);
+    }
+
+    [Fact]
     public async Task ATemplateColumnWithATagStaysHiddenInAnotherLanguage()
     {
         var english = RenderList();
