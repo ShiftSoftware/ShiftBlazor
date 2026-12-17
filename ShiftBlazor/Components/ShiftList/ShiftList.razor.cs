@@ -1539,7 +1539,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             {
                 var filterQueryString = $"({string.Join(") and (", filterList)})";
                 builder = builder.AddQueryOption("$filter", filterQueryString);
-                _selectionClearedByFilter |= SelectState.SetListFilter(filterQueryString);
+                // The values in this text are escaped for a URL ('&' is "%26"). A bulk action sends the
+                // filter in the request body, where nothing turns them back, so "a&b" would find no row.
+                _selectionClearedByFilter |= SelectState.SetListFilter(Uri.UnescapeDataString(filterQueryString));
             }
             else
             {

@@ -109,6 +109,24 @@ public class ShiftListSelectionTests : ShiftBlazorTestContext
         Assert.Equal(12, State(cut).Count);
     }
 
+    [Theory]
+    [InlineData("a&b")]
+    [InlineData("50% + 1/2 #3?")]
+    public async Task TheServerGetsTheFilterAsTheUserWroteIt(string text)
+    {
+        var cut = RenderList();
+        var list = cut.FindComponent<ShiftList<User>>().Instance;
+        await cut.InvokeAsync(() =>
+        {
+            list.AddFilter(Guid.NewGuid(), nameof(User.Name), ShiftSoftware.ShiftBlazor.Enums.ODataOperator.NotContains, text);
+            return list.DataGrid!.ReloadServerData();
+        });
+
+        // The filter goes in the request body. Escaped for a URL, "does not contain a&b" would reach every row.
+        Assert.Contains($"'{text}'", Sent(State(cut)).Filter);
+        Assert.DoesNotContain(text, list.CurrentUri!.AbsoluteUri);
+    }
+
     [Fact]
     public async Task AnUntickedRowStaysUntickedOnAnotherPageAndAfterAReload()
     {
