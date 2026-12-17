@@ -9,7 +9,6 @@ using ShiftBlazor.Tests.Viewer.Components.ShiftList;
 using ShiftBlazor.Tests.Shared.DTOs;
 using ShiftSoftware.ShiftEntity.Model;
 using ShiftSoftware.TypeAuth.Core;
-using System.Linq.Expressions;
 
 namespace ShiftSoftware.ShiftBlazor.Tests.Components.ShiftList;
 
@@ -305,34 +304,29 @@ public class ShiftListTests : ShiftBlazorTestContext
         Assert.False(grid.Filterable);
     }
 
-    //[Fact]
-    //public void ShouldDisableDataGridSelection()
-    //{
-    //    var comp = Render<ShiftList<SampleDTO>>(parameters => parameters
-    //        .Add(p => p.Action, "/Product")
-    //        .Add(p => p.ComponentType, typeof(DummyComponent))
-    //        .Add(p => p.DisablePagination, DisablePaging)
-    //    );
-    //    var grid = comp.FindComponent<SfGrid<SampleDTO>>().Instance;
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShouldOnlySelectRowsWhenSelectionIsEnabled(bool enabled)
+    {
+        var comp = Render<ShiftList<User>>(parameters => parameters
+            .Add(p => p.Values, User.GenerateData(3, 3, false))
+            .Add(p => p.EnableSelection, enabled)
+        );
 
-    //    Assert.False(grid.AllowSelection);
-    //}
+        Assert.Equal(enabled, comp.FindComponent<MudDataGrid<User>>().Instance.MultiSelection);
+        Assert.Equal(enabled, comp.FindAll("input[type=checkbox]").Count > 0);
+    }
 
-    //[Fact]
-    //public void ShouldAddColumnsToDataGrid()
-    //{
-    //    var headerText = "This is a header";
-    //    var comp = Render<ShiftList<SampleDTO>>(parameters => parameters
-    //        .Add(p => p.EntitySet, "/Product")
-    //        .Add(p => p.ComponentType, typeof(DummyComponent))
-    //        .Add<GridColumn>(p => p.ColumnTemplate, _params => _params.Add(x => x.HeaderText, headerText))
-    //        .Add(p => p.DisablePagination, DisablePaging)
-    //    );
+    [Fact]
+    public void ShouldAddColumnsToDataGrid()
+    {
+        var comp = Render<ShiftListTestCustomColumns>();
 
-    //    var grid = comp.FindComponent<SfGrid<SampleDTO>>().Instance;
-    //    var customColumn = grid.Columns.FirstOrDefault(x => x.HeaderText.Equals(headerText));
-    //    Assert.NotNull(customColumn);
-    //}
+        var titles = comp.FindComponent<MudDataGrid<User>>().Instance.RenderedColumns.Select(x => x.Title);
+
+        Assert.Contains("Email Providor", titles);
+    }
 
     [Fact]
     public void ShouldAddElementsToToolbar()
@@ -348,18 +342,16 @@ public class ShiftListTests : ShiftBlazorTestContext
         Assert.Contains($"<span>{text}</span>", toolbar.ToHtml());
     }
 
-    //[Fact]
-    //public void ShouldAddWhereToFilter()
-    //{
-    //    Expression<Func<User, bool>> WhereFilter = (x) => x.Name.Contains("Be");
-    //    var comp = Render<ShiftListTestFilteredResult>(parameters => parameters
-    //        .Add(p => p.Where, WhereFilter)
-    //    );
-    //    var grid = comp.FindComponent<ShiftList<User>>().Instance;
-    //    // $filter=contains(Name,'Be')
-    //    Assert.Equal(WhereFilter, grid.Where);
-    //    Assert.Contains("$filter=contains(Name,'Be')", grid.CurrentUri?.Query);
-    //}
+    [Fact]
+    public void ShouldAddTheFilterOfThePageToTheRequest()
+    {
+        var comp = Render<ShiftListTestFilteredResult>();
+        var list = comp.FindComponent<ShiftList<User>>().Instance;
+
+        comp.WaitForAssertion(() => Assert.Contains("contains(Email,'yahoo.com')", Filter(list)));
+    }
+
+    private static string Filter(ShiftList<User> list) => Uri.UnescapeDataString(list.CurrentUri?.Query ?? "");
 
     [Fact]
     public void ShouldSetDataGridHeight()
@@ -392,111 +384,80 @@ public class ShiftListTests : ShiftBlazorTestContext
         comp.WaitForAssertion(() => Assert.True(comp.FindComponent<ShiftList<User>>().Instance.IsEmbed));
     }
 
-    //[Fact]
-    //public void ShouldCreateCorrectDeleteQuery()
-    //{
-    //    var comp = Render<ShiftList<SampleDTO>>(parameters => parameters
-    //        .Add(p => p.Action, "/Product")
-    //        .Add(p => p.DisablePagination, DisablePaging)
-    //    );
+    private async Task<ShiftList<User>> FilterDeleted(params bool?[] choices)
+    {
+        var comp = Render<ShiftListTestFilteredResult>();
+        var list = comp.FindComponent<ShiftList<User>>();
+        list.WaitForState(() => list.Instance.CurrentUri != null);
 
-    //    var shiftList = comp.Instance;
+        foreach (var choice in choices)
+            await list.InvokeAsync(() => list.Instance.FilterDeleted(choice));
 
-    //    // Show only items that are not deleted
-    //    var active = shiftList.CreateDeleteQuery(ShiftList<SampleDTO>.DeleteFilter.Active);
-    //    Assert.Single(active.Queries.Where);
-    //    var activeWhere = active.Queries.Where.First();
-    //    Assert.Equal(nameof(ShiftEntityDTOBase.IsDeleted), activeWhere.Field);
-    //    Assert.Equal("equal", activeWhere.Operator);
-    //    Assert.False((bool)activeWhere.value);
-    //    Assert.False(activeWhere.IsComplex);
-    //    Assert.Null(activeWhere.predicates);
-    //    Assert.Null(activeWhere.Condition);
+        return list.Instance;
+    }
 
-    //    // Show only items that are deleted
-    //    var deleted = shiftList.CreateDeleteQuery(ShiftList<SampleDTO>.DeleteFilter.Deleted);
-    //    Assert.Single(deleted.Queries.Where);
-    //    var deletedWhere = deleted.Queries.Where.First();
-    //    Assert.Equal(nameof(ShiftEntityDTOBase.IsDeleted), deletedWhere.Field);
-    //    Assert.Equal("equal", deletedWhere.Operator);
-    //    Assert.True((bool)deletedWhere.value);
-    //    Assert.False(activeWhere.IsComplex);
-    //    Assert.Null(deletedWhere.predicates);
-    //    Assert.Null(deletedWhere.Condition);
+    [Theory]
+    [InlineData(false, "IsDeleted eq false")]
+    [InlineData(true, "IsDeleted eq true")]
+    [InlineData(null, "IsDeleted eq true or IsDeleted eq false")]
+    public async Task ShouldCreateCorrectDeleteQuery(bool? deleted, string filter)
+    {
+        var list = await FilterDeleted(deleted);
 
-    //    // Show all items
-    //    var all = shiftList.CreateDeleteQuery(ShiftList<SampleDTO>.DeleteFilter.All);
-    //    Assert.Single(all.Queries.Where);
-    //    var allWhereGrouping = all.Queries.Where.First();
-    //    Assert.Null(allWhereGrouping.Field);
-    //    Assert.Null(allWhereGrouping.Operator);
-    //    Assert.Null(allWhereGrouping.value);
-    //    Assert.True(allWhereGrouping.IsComplex);
-    //    Assert.Equal("and", allWhereGrouping.Condition);
-    //    Assert.Equal(2, allWhereGrouping.predicates.Count);
+        Assert.Contains($"({filter})", Filter(list));
+    }
 
-    //    // we have an extra always true filter to force syncfusion to create a correct grouped sql (1 or 1)
-    //    var allExtraPredicate = allWhereGrouping.predicates.First();
-    //    Assert.Equal("1", allExtraPredicate.Field);
-    //    Assert.Equal("equal", allExtraPredicate.Operator);
-    //    Assert.Equal(1, (int)allExtraPredicate.value);
+    // Only the last choice counts, however many times the user changes it.
+    [Fact]
+    public async Task ShouldNotStackDeleteFilters()
+    {
+        var list = await FilterDeleted(false, true, true, null, false);
 
-    //    var allWheres = allWhereGrouping.predicates.ElementAt(1);
-    //    Assert.Equal("or", allWheres.Condition);
-    //    Assert.Null(allWheres.value);
-    //    Assert.Equal(2, allWheres.predicates.Count);
+        Assert.Equal(2, Filter(list).Split("IsDeleted").Length);
+        Assert.Contains("IsDeleted eq false", Filter(list));
+    }
 
-    //    var allActive = allWheres.predicates.First();
-    //    var allDeleted = allWheres.predicates.ElementAt(1);
-    //    Assert.Equal(nameof(ShiftEntityDTOBase.IsDeleted), allActive.Field);
-    //    Assert.Equal("equal", allActive.Operator);
-    //    Assert.False((bool)allActive.value);
-    //    Assert.Equal(nameof(ShiftEntityDTOBase.IsDeleted), allDeleted.Field);
-    //    Assert.Equal("equal", allDeleted.Operator);
-    //    Assert.True((bool)allDeleted.value);
-    //}
+    [Fact]
+    public async Task ShouldCombineDeleteFiltersButKeepOriginal()
+    {
+        var list = await FilterDeleted(true);
 
-    //// when filtering multiple times, it should add all of them to the query, only the current selected one
-    //[Fact]
-    //public void ShouldNotStackDeleteFilters()
-    //{
-    //    var comp = Render<ShiftList<SampleDTO>>(parameters => parameters
-    //        .Add(p => p.Action, "/Product")
-    //        .Add(p => p.DisablePagination, DisablePaging)
-    //    );
+        Assert.Contains("contains(Email,'yahoo.com')", Filter(list));
+        Assert.Contains(" and ", Filter(list));
+        Assert.Contains("IsDeleted eq true", Filter(list));
+    }
 
-    //    var shiftList = comp.Instance;
+    [Fact]
+    public void ShouldOfferThePageSizesOfTheApp()
+    {
+        IRenderedComponent<ShiftList<User>> List(int? pageSize, params int[] sizes) => Render<ShiftList<User>>(parameters => parameters
+            .Add(p => p.Values, User.GenerateData(3, 3, false))
+            .Add(p => p.PageSizeOptions, sizes)
+            .Add(p => p.PageSize, pageSize)
+        );
 
-    //    _ = shiftList.FilterDeleted(ShiftList<SampleDTO>.DeleteFilter.Active);
-    //    _ = shiftList.FilterDeleted(ShiftList<SampleDTO>.DeleteFilter.Deleted);
-    //    _ = shiftList.FilterDeleted(ShiftList<SampleDTO>.DeleteFilter.Deleted);
-    //    _ = shiftList.FilterDeleted(ShiftList<SampleDTO>.DeleteFilter.All);
-    //    _ = shiftList.FilterDeleted(ShiftList<SampleDTO>.DeleteFilter.Active);
+        Assert.Equal([20, 40], List(null, 40, 20).Instance.PageSizes);
+        Assert.Equal(20, List(null, 40, 20).Instance.SelectedPageSize);
+        Assert.Equal([20, 25, 40], List(25, 40, 20).Instance.PageSizes);
+        Assert.Equal(25, List(25, 40, 20).Instance.SelectedPageSize);
+        Assert.Equal([5, 10, 50, 100, 250, 500, 1000], List(null).Instance.PageSizes);
+    }
 
-    //    Assert.Single(shiftList.GridQuery!.Queries.Where);
-    //}
+    [Fact]
+    public void ShouldKeepTheAppsOwnColumnWithTheTitleActions()
+    {
+        var comp = Render<ShiftList<User>>(parameters => parameters
+            .Add(p => p.Values, User.GenerateData(3, 3, false))
+            .Add(p => p.DisableActionColumn, true)
+            .Add(p => p.ChildContent, _ => builder =>
+            {
+                builder.OpenComponent<TemplateColumn<User>>(0);
+                builder.AddAttribute(1, nameof(TemplateColumn<User>.Title), "Actions");
+                builder.CloseComponent();
+            })
+        );
+        comp.Render(parameters => parameters.Add(p => p.DisableActionColumn, true));
 
-    //[Fact]
-    //public async Task ShouldCombineDeleteFiltersButKeepOriginal()
-    //{
-    //    var originalQuery = new Query().Where(nameof(SampleDTO.Name), "equal", "Sample 1");
-
-    //    var comp = Render<ShiftList<SampleDTO>>(parameters => parameters
-    //        .Add(p => p.Action, "/Product")
-    //        .Add(p => p.DisablePagination, DisablePaging)
-    //        .Add(p => p.Query, originalQuery)
-    //    );
-
-    //    var shiftList = comp.Instance;
-
-    //    await shiftList.FilterDeleted(ShiftList<SampleDTO>.DeleteFilter.Active);
-
-    //    Assert.Single(shiftList.Query!.Queries.Where);
-    //    var originalWhere = shiftList.Query!.Queries.Where.First();
-    //    Assert.Equal(nameof(SampleDTO.Name), originalWhere.Field);
-    //    Assert.Equal("equal", originalWhere.Operator);
-    //    Assert.Equal("Sample 1", (string)originalWhere.value);
-
-    //    Assert.Equal(2, shiftList.GridQuery!.Queries.Where.Count);
-    //}
+        Assert.Contains(comp.FindComponent<MudDataGrid<User>>().Instance.RenderedColumns, x => x.Title == "Actions");
+    }
 }
