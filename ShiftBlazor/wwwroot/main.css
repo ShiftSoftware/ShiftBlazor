@@ -539,6 +539,1161 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     margin-left: -14px !important;
 }
 
+/* =============== Filter operator picker =============== */
+/* A small icon at the start of a filter field. Quiet grey while the filter uses its default operator,
+   primary colour on a light tint once the user changes it. Hosts can override the variables. */
+
+.filter-operator-button {
+    --filter-operator-color: var(--mud-palette-text-secondary);
+    --filter-operator-changed-color: var(--mud-palette-primary);
+    --filter-operator-changed-background: rgba(var(--mud-palette-primary-rgb), .12);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-width: 30px;
+    height: 26px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--filter-operator-color);
+    cursor: pointer;
+}
+
+.filter-operator-button:hover:not(:disabled):not(.locked) {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+}
+
+.filter-operator-button:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.filter-operator-button.changed {
+    background: var(--filter-operator-changed-background);
+    color: var(--filter-operator-changed-color);
+}
+
+.filter-operator-button.locked {
+    cursor: help;
+}
+
+.filter-operator-button:disabled {
+    cursor: default;
+    opacity: .5;
+}
+
+/* "Does not start / end with": the start / end icon with a slash across it. */
+.filter-operator-glyph {
+    display: inline-grid;
+    place-items: center;
+    position: relative;
+}
+
+.filter-operator-glyph.not::after {
+    content: "";
+    position: absolute;
+    inset: 45% -2px auto -2px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: rotate(-35deg);
+}
+
+.filter-operator-title {
+    margin: 6px 16px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-operator-item .mud-menu-item-text {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.filter-operator-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    flex: none;
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-operator-name {
+    flex: 1;
+}
+
+.filter-operator-hint {
+    font-size: 12px;
+    color: var(--mud-palette-text-disabled);
+}
+
+.filter-operator-item.on,
+.filter-operator-item.on .filter-operator-icon,
+.filter-operator-check {
+    color: var(--mud-palette-primary);
+}
+
+/* "Is empty" / "Is not empty" in place of the value input: read-only, muted, same line as the input it replaces. */
+.filter-no-value {
+    flex: 1;
+    align-self: center;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mud-palette-text-secondary);
+    font-style: italic;
+    text-transform: lowercase;
+}
+
+/* =============== Filter operator picker End =============== */
+
+/* =============== Filter field (A compact) =============== */
+/* Each filter is one MudBlazor outlined field, 28 px high. The label sits inside the box while the field is empty
+   and moves into the top border once the box shows something ("filled", set in FilterUIBase) or has focus.
+   The numbers are the approved prototype's ("A compact"). The sizes are variables so they can follow the app's
+   density setting later. Many selectors repeat a class on purpose: this file loads before MudBlazor's, so a rule
+   here wins only when it is more specific than the MudBlazor rule it replaces. */
+
+.filter-field {
+    --filter-field-height: 28px;
+    --filter-field-font-size: 11.5px;
+    --filter-field-label-size: 11px;
+    --filter-field-label-start: 34px;   /* inside: just after the operator icon */
+    --filter-field-end-size: 22px;      /* the clear button and the dropdown arrow */
+    --filter-field-icon-size: 15px;
+    --filter-field-background: var(--mud-palette-surface);
+    --filter-field-active-border: rgba(var(--mud-palette-primary-rgb), .55);
+}
+
+/* No margin around the box: the panel's grid sets the gaps (7 px between rows). */
+/* MudBlazor's rule is ".mud-input-control.mud-input-control-margin-dense.mud-input-outlined-with-label" (3 classes). */
+.filter-field.filter-field.mud-input-control.mud-input-control-margin-dense.mud-input-outlined-with-label,
+.filter-field .mud-input-control.mud-input-control.mud-input-control-margin-dense.mud-input-outlined-with-label,
+.filter-field.filter-field.mud-input-control.mud-input-control-margin-dense,
+.filter-field .mud-input-control.mud-input-control.mud-input-control-margin-dense {
+    margin: 0;
+}
+
+.filter-panel-grid.mud-grid {
+    margin-top: -7px;
+}
+
+.filter-panel-grid.mud-grid > .mud-grid-item {
+    padding-top: 7px;
+}
+
+/* Automatic rows, as in the prototype: as many boxes per row as fit, and the boxes in a row stretch to fill it, so
+   no row ends in a hole whatever widths a page gave its filters. Inside the filter panel the page's xs to xxl widths
+   are not used. A box is at least 200 px (with its 8 px gap). A date range shows two dates side by side and needs
+   about 270 px so that "2026-11-02 00:00" is not cut to "2026-11-", so a date box is at least 320 px. (A grid with
+   dates two columns wide left a hole at the end of a row whenever the next date did not fit.) The panel measures
+   its own width (not the screen's), so a list in a narrow place gets the same: two boxes per row, a date on its own. */
+.filter-panel {
+    container-type: inline-size;
+}
+
+.filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item {
+    flex: 1 1 200px;
+    width: auto;
+    max-width: none;
+}
+
+.filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item:has(.custom-date-range-picker) {
+    flex-basis: 320px;
+}
+
+@container (max-width: 400px) {
+    .filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item {
+        flex-basis: 40%;
+    }
+
+    .filter-panel-grid.filter-panel-grid.mud-grid > .mud-grid-item:has(.custom-date-range-picker) {
+        flex-basis: 100%;
+    }
+}
+
+.filter-field .mud-input.mud-input-outlined {
+    height: var(--filter-field-height);
+    font-size: var(--filter-field-font-size);
+    background: var(--filter-field-background);
+    border-radius: var(--mud-default-borderradius);
+}
+
+/* A filter that is in use gets a primary-tinted border (focus keeps MudBlazor's own). */
+.filter-field.active .mud-input.mud-input-outlined:not(:focus-within) > .mud-input-outlined-border {
+    border-color: var(--filter-field-active-border);
+}
+
+.filter-field.filter-field .mud-input.mud-input-outlined > .mud-input-slot.mud-input-root.mud-input-root-outlined {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0 1px;
+    font-size: inherit;
+}
+
+/* The row inside the box (operator, input, buttons) and the input take the whole width, so the clear button
+   and the arrow sit at the box's end. */
+.filter-field .mud-input-outlined > .mud-input-slot > .d-flex,
+.filter-field .mud-input-outlined .mud-input-input-control,
+.filter-field .mud-input-outlined .mud-select,
+.filter-field .mud-input-outlined .shift-autocomplete {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.filter-field .mud-input-outlined .mud-input-input-control,
+.filter-field .mud-input-outlined .mud-input-input-control .mud-input {
+    height: calc(var(--filter-field-height) - 2px);
+}
+
+.filter-field .mud-input-outlined input.mud-input-slot {
+    height: calc(var(--filter-field-height) - 2px);
+    padding: 0 6px;
+    font-size: var(--filter-field-font-size);
+    line-height: calc(var(--filter-field-height) - 2px);
+}
+
+/* Clear button, the dropdown arrow, the date's menu button: 22 px with a 15 px icon, 3 px from the end. */
+.filter-field .mud-input-outlined .mud-input-clear-button,
+.filter-field .mud-input-outlined .mud-input-adornment-end .mud-icon-button,
+.filter-field .mud-input-outlined > .mud-input-slot > .mud-icon-button {
+    width: var(--filter-field-end-size);
+    height: var(--filter-field-end-size);
+    margin: 0;
+    padding: 0;
+    flex: none;
+}
+
+.filter-field .mud-input-outlined .mud-input-adornment.mud-input-adornment-end {
+    display: grid;
+    place-items: center;
+    width: var(--filter-field-end-size);
+    height: var(--filter-field-end-size);
+    margin: 0;
+    flex: none;
+}
+
+.filter-field .mud-input-outlined .mud-input-clear-button .mud-icon-root,
+.filter-field .mud-input-outlined .mud-input-adornment-end .mud-icon-root,
+.filter-field .mud-input-outlined > .mud-input-slot > .mud-icon-button .mud-icon-root {
+    width: var(--filter-field-icon-size);
+    height: var(--filter-field-icon-size);
+    font-size: var(--filter-field-icon-size);
+}
+
+/* MudBlazor pads an outlined box 14 px on the side of its end button; here the button sits 3 px from the edge. */
+.filter-field.filter-field .mud-input.mud-input-outlined.mud-input-adorned-end {
+    padding-inline-end: 0;
+}
+
+/* An arrow or menu button that is the box's own (yes/no, date) sits outside the padded slot. */
+.filter-field .mud-input.mud-input-outlined > .mud-input-adornment.mud-input-adornment-end,
+.filter-field .mud-input.mud-input-outlined > .mud-input-clear-button.mud-input-clear-button:last-of-type {
+    margin-inline-end: 3px;
+}
+
+.filter-field .mud-input-outlined > .mud-input-slot > :is(.mud-icon-button, .mud-input-adornment-end):last-child,
+.filter-field .mud-input-outlined .mud-input > :is(.mud-input-clear-button, .mud-input-adornment-end):last-of-type {
+    margin-inline-end: 2px;
+}
+
+/* The date filter's menu button: the older ".custom-date-range-picker ... .mud-input-adornment" rule pulls it 14 px
+   to the left with !important (it made up for MudBlazor's padding, which this box does not have). Without this the
+   button sits on top of the clear button. */
+.custom-date-range-picker.filter-field > .mud-input-control-input-container > .mud-input > .mud-input-adornment:dir(ltr) {
+    margin-left: 0 !important;
+}
+
+/* Right to left the button's end side is the left, so the same 3 px as every other end button. */
+.custom-date-range-picker.filter-field > .mud-input-control-input-container > .mud-input > .mud-input-adornment:dir(rtl) {
+    margin-left: 3px !important;
+}
+
+/* Choice and yes/no fields that have a value show only the clear button, not the arrow as well. */
+.filter-field.active:is(.enumui-filter, .booleanui-filter) .mud-input-adornment-end,
+.enumui-filter .filter-field.active .mud-input-adornment-end {
+    display: none;
+}
+
+/* The operator: a little smaller than in a roomy field, and quieter until it is changed. */
+.filter-field .filter-operator-button {
+    --filter-operator-color: var(--mud-palette-text-disabled);
+    min-width: 24px;
+    height: 22px;
+    margin-inline-start: 2px;
+    padding: 0 2px;
+}
+
+.filter-field .filter-operator-button .mud-icon-root {
+    font-size: var(--filter-field-icon-size);
+}
+
+.filter-field .filter-no-value {
+    padding: 0 6px;
+    font-size: var(--filter-field-font-size);
+}
+
+/* The label, inside the box. MudBlazor moves it with a transform; here it moves with top/inset so it works the same
+   right to left. The border's notch (legend) is not used: the label covers the line with the box's background. */
+.filter-field.filter-field label.mud-input-label.mud-input-label-outlined {
+    top: 50%;
+    inset-inline-start: var(--filter-field-label-start);
+    inset-inline-end: auto;
+    /* !important: a MudBlazor rule sets 133% here, so a long name ran past the box (and under the ▾) instead of ending
+       in "...". Leave room for the end button. */
+    max-width: calc(100% - var(--filter-field-label-start) - var(--filter-field-end-size, 22px) - 6px) !important;
+    padding: 0;
+    /* !important: MudBlazor positions this label with transforms on long selectors (".mud-shrink ~ label..."). */
+    transform: translateY(-50%) !important;
+    font-size: var(--filter-field-label-size);
+    line-height: 14px;
+    color: var(--mud-palette-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transition: top .15s, inset-inline-start .15s, font-size .15s, color .15s;
+}
+
+.filter-field .mud-input-outlined-border legend {
+    display: none;
+}
+
+/* In the border: the top half shows the panel behind it, the bottom half hides the border line. */
+.filter-field.filter-field.filled label.mud-input-label.mud-input-label-outlined,
+.filter-field.filter-field:focus-within label.mud-input-label.mud-input-label-outlined {
+    top: 1px;
+    inset-inline-start: 6px;
+    max-width: calc(100% - 12px) !important;
+    padding: 0 3px;
+    font-size: 10.5px;
+    line-height: 12px;
+    background: linear-gradient(to bottom, transparent calc(50% - 2px), var(--filter-field-background) calc(50% - 2px));
+}
+
+.filter-field.filter-field:focus-within label.mud-input-label.mud-input-label-outlined {
+    color: var(--mud-palette-primary);
+}
+
+/* Yes / No has no operator: its value and its label start near the edge. */
+.booleanui-filter.filter-field.filter-field .mud-input.mud-input-outlined > .mud-input-slot.mud-input-root.mud-input-root-outlined {
+    padding-inline-start: 7px;
+}
+
+.booleanui-filter.filter-field label.mud-input-label.mud-input-label-outlined {
+    --filter-field-label-start: 7px;
+}
+
+/* Choice fields: the first picked value as a chip, then "+N", drawn over the select's own text. The select still
+   does all the work (clicks, keys, screen readers); the chips are a picture on top (pointer-events: none). */
+.filter-field .filter-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+}
+
+.filter-field .filter-choice > .mud-select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.filter-field .filter-choice:has(.filter-chips) input.mud-input-slot {
+    color: transparent;
+}
+
+.filter-chips {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 6px;
+    inset-inline-end: calc(var(--filter-field-end-size, 22px) + 6px);   /* room for the clear button */
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.filter-chip {
+    display: inline-block;   /* not flex, so a long value ends in "..." instead of being cut */
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 12px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-primary);
+    font-size: 10.5px;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-chip.more {
+    flex: none;
+    background: rgba(var(--mud-palette-primary-rgb), .12);
+    color: var(--mud-palette-primary);
+    font-weight: 500;
+}
+
+/* Lookup filters (Company, Branch...): the same chips, in line before the search box. A click on them opens the
+   lookup's list, as a click on a choice filter does. */
+.filter-chips.filter-chips-inline {
+    position: static;
+    flex: 0 1 auto;
+    max-width: 65%;
+    pointer-events: auto;
+    cursor: pointer;
+    min-width: 0;
+    margin-inline-end: 4px;
+}
+
+/* The chips and the search box share the one line (otherwise the box wraps under the chips). */
+.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-inline) {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+.filter-field .shift-autocomplete .flex-wrap:has(> .filter-chips-inline) > :not(.filter-chips-inline) {
+    flex: 1 1 0;
+    min-width: 24px;
+}
+
+/* The field name at the top of a choice or yes/no list. MudSelect also renders its items next to the field (to know
+   them before the list opens), so the title is shown only inside the open list. */
+.filter-menu-title {
+    display: none;
+}
+
+.mud-popover .filter-menu-title {
+    display: block;
+}
+
+/* Lookup lists: the title stays on top and only the list scrolls. MudBlazor gives the list the popup's whole height
+   (max-height: inherit), so with the title above it the popup scrolled too: two scrollbars. */
+.mud-popover.filter-lookup-menu {
+    display: flex;
+    flex-direction: column;
+    overflow-y: hidden !important;   /* the popup's own overflow-y-auto class is !important */
+}
+
+.mud-popover.filter-lookup-menu > .filter-menu-title {
+    flex: none;
+}
+
+.mud-popover.filter-lookup-menu > .mud-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+}
+
+/* "No access" (a protected field this user cannot search) reads as written, not lower-cased like "is empty". */
+.filter-field .filter-no-access {
+    text-transform: none;
+}
+
+/* While the list reloads, and for a field with no access, the box is faded (MudBlazor marks it disabled). */
+.filter-field .mud-input.mud-input-outlined.mud-disabled {
+    opacity: .55;
+}
+
+/* The remove button of a filter added from a column: 28 px, the height of the box next to it. */
+.filter-remove.mud-icon-button {
+    flex: none;
+    width: var(--filter-field-height, 28px);
+    height: var(--filter-field-height, 28px);
+    padding: 0;
+}
+
+.filter-remove.mud-icon-button .mud-icon-root {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+}
+
+/* A thin bar across the top of the panel while the list reloads. The panel's padding is 8 px (pa-2 in ShiftList). */
+.filter-panel {
+    position: relative;
+}
+
+/* MudBlazor gives the bar width: 100% and a 4 px height (".mud-progress-linear.horizontal.mud-progress-linear-small");
+   both are replaced so it spans the panel edge to edge at the prototype's 3 px. */
+.filter-panel > .filter-panel-progress.mud-progress-linear.horizontal {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    right: -8px;
+    width: auto;
+    height: 3px;
+    z-index: 2;
+}
+
+/* The last row (A compact): Save Filter and the saved filters at the start, Reset and Filter at the end, a line above
+   the row and a line between the two groups. They do different jobs, so they never share a spot: however many saved
+   filters there are, the row stays one line (filterPanel.js hides the chips that don't fit; "+N" lists them). */
+.filter-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px solid var(--mud-palette-table-lines);
+}
+
+.filter-panel-actions .mud-button-root {
+    flex: none;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+
+.filter-panel-actions .mud-button-root .mud-button-icon-start {
+    margin-inline-end: 4px;
+}
+
+.filter-panel-actions .mud-button-root .mud-icon-root {
+    font-size: 16px;
+}
+
+.filter-panel-actions-end {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid var(--mud-palette-table-lines);
+}
+
+/* 3 px of room around the chips so a focus ring isn't cut off by the row's overflow. */
+.filter-saved-row {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    padding: 3px;
+    margin: -3px;
+}
+
+/* A hidden chip (MudTooltip's root is inline-block, which would beat the hidden attribute). */
+.filter-saved-row > [hidden] {
+    display: none !important;
+}
+
+.filter-saved-row > .filter-saved-item {
+    flex: none;
+    max-width: 220px;
+}
+
+/* A pinned saved filter: tinted with its colour, a dot of the colour and its name. (Deleting is in the Saved menu.) */
+.filter-saved-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 220px;
+    height: 22px;
+    border-radius: 11px;
+    font-size: 11.5px;
+    color: var(--mud-palette-text-primary);
+    background: color-mix(in srgb, var(--c) 12%, var(--mud-palette-surface));
+    border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+
+.filter-saved-chip:hover {
+    border-color: var(--c);
+}
+
+.filter-saved-apply {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    padding-inline: 8px 10px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.filter-saved-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
+}
+
+.filter-saved-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The saved filter the list is filtered by right now: filled with its colour, a check instead of the dot. */
+.filter-saved-chip .filter-saved-check {
+    display: none;
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+    margin-inline: -2px -1px;
+}
+
+.filter-saved-chip.on {
+    background: var(--c);
+    border-color: var(--c);
+    color: #fff;
+}
+
+.filter-saved-chip.on .filter-saved-check {
+    display: inline-block;
+}
+
+.filter-saved-chip.on .filter-saved-dot {
+    display: none;
+}
+
+/* The one that is on is behind "+N". */
+.filter-saved-more-btn.on {
+    border-color: var(--mud-palette-primary);
+    background: rgba(var(--mud-palette-primary-rgb), .12);
+}
+
+.filter-saved-menu-check {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    color: var(--mud-palette-primary);
+}
+
+.filter-saved-apply:focus-visible,
+.filter-saved-more-btn:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.filter-saved-more {
+    flex: none;
+}
+
+.filter-saved-more-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-primary);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.filter-saved-more-btn:hover {
+    background: rgba(var(--mud-palette-primary-rgb), .08);
+}
+
+/* "+N": the pinned saved filters that didn't fit, one per line. */
+.filter-saved-menu-list {
+    padding: 4px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.filter-saved-menu-list > .filter-saved-heading {
+    margin-inline: 6px;
+}
+
+/* No pinned saved filter to show in the row. */
+.filter-saved-empty {
+    color: var(--mud-palette-text-disabled);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The Saved button: "Saved", how many there are, and the arrow of a menu. */
+.filter-panel-actions .filter-saved-btn.mud-button-root {
+    padding-inline: 8px 2px;
+}
+
+.filter-panel-actions .filter-saved-btn .mud-button-icon-end {
+    margin-inline-start: -1px;
+}
+
+.filter-saved-count {
+    min-width: 16px;
+    height: 16px;
+    margin-inline-start: 5px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: rgba(var(--mud-palette-primary-rgb), .14);
+    color: var(--mud-palette-primary);
+    font-size: 10.5px;
+    line-height: 16px;
+    text-align: center;
+    letter-spacing: 0;
+}
+
+/* The Saved menu: search, "Save current filters", then every saved filter (pinned first) with pin and delete. */
+.mud-popover.filter-saved-main-menu {
+    min-width: 320px;
+    max-width: min(340px, calc(100vw - 16px));
+    max-height: min(420px, calc(100vh - 16px));
+    overflow: auto;
+    padding: 4px 0;
+    font-size: 13px;
+}
+
+/* The menu takes the keyboard focus when an empty spot in it is clicked, so Escape still closes it; no ring for that. */
+.filter-saved-dialog:focus {
+    outline: 0;
+}
+
+.filter-saved-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 10px 6px;
+    padding: 0 8px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-saved-search .mud-icon-root {
+    font-size: 18px;
+}
+
+.filter-saved-search input,
+.filter-saved-new input {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+}
+
+.filter-saved-new {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+}
+
+.filter-saved-new input {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    font-size: 12.5px;
+}
+
+.filter-saved-new input:focus {
+    border-color: var(--mud-palette-primary);
+}
+
+.mud-popover.filter-saved-main-menu hr {
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--mud-palette-table-lines);
+}
+
+.filter-saved-heading {
+    margin: 4px 12px 2px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.filter-saved-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 5px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.filter-saved-menu-item:hover,
+.filter-saved-menu-item:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+    outline: 0;
+}
+
+.filter-saved-menu-item[disabled] {
+    opacity: .5;
+    cursor: default;
+}
+
+.filter-saved-menu-item[disabled]:hover {
+    background: transparent;
+}
+
+.filter-saved-menu-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-saved-menu-icon .mud-icon-root {
+    font-size: 16px;
+}
+
+.filter-saved-menu-label {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-saved-menu-hint {
+    flex: none;
+    color: var(--mud-palette-text-disabled);
+    font-size: 12px;
+}
+
+.filter-saved-menu-row {
+    display: flex;
+    align-items: center;
+}
+
+.filter-saved-menu-row .filter-saved-menu-apply {
+    flex: 1;
+}
+
+.filter-saved-menu-row .filter-saved-dot {
+    margin-inline: 2px 0;
+}
+
+/* Pin and delete: quiet round buttons at the end of each row. */
+.filter-saved-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mud-palette-text-disabled);
+    cursor: pointer;
+}
+
+.filter-saved-icon:last-child {
+    margin-inline-end: 6px;
+}
+
+.filter-saved-icon .mud-icon-root {
+    font-size: 17px;
+}
+
+.filter-saved-icon:hover,
+.filter-saved-icon:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+    outline: 0;
+}
+
+.filter-saved-icon.on {
+    color: var(--mud-palette-primary);
+}
+
+/* An unpinned pin leans over. */
+.filter-saved-pin:not(.on) .mud-icon-root {
+    transform: rotate(45deg);
+}
+
+/* "Default on page load": the column's name above the radios, the default's row tinted with "Default" under its name,
+   and its chip ringed in its colour. */
+.filter-saved-colhead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 12px 2px;
+}
+
+.filter-saved-colhead span:first-child {
+    color: var(--mud-palette-text-primary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.filter-saved-colhead span + span {
+    color: var(--mud-palette-text-secondary);
+    font-size: 11.5px;
+}
+
+.filter-saved-menu-row.default {
+    margin-inline: 4px;
+    border-radius: 6px;
+    background: rgba(var(--mud-palette-primary-rgb), .07);
+}
+
+.filter-saved-menu-row.default .filter-saved-icon:last-child {
+    margin-inline-end: 2px;
+}
+
+.filter-saved-menu-label {
+    display: flex;
+    flex-direction: column;
+}
+
+.filter-saved-menu-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-saved-menu-sub {
+    color: var(--mud-palette-text-secondary);
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.filter-saved-default .mud-icon-root {
+    font-size: 18px;
+}
+
+.filter-saved-chip.default:not(.on) {
+    box-shadow: inset 0 0 0 1px var(--c);
+}
+
+.filter-saved-nomatch {
+    padding: 8px 14px;
+    color: var(--mud-palette-text-disabled);
+    font-size: 13px;
+}
+
+/* Phones: the saved chips get a whole line; Save Filter goes under them at the start, Reset and Filter at the end.
+   Fingers get 32 px chips. "Phone" is below 600 px everywhere in the filter panel, MudBlazor's own line (its calendar
+   shows two months from 600 px): at exactly 600 px the rules used to overlap (phone rows with the compact calendar). */
+@media (max-width: 599.98px) {
+    .filter-panel-actions {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .filter-saved-row {
+        order: -1;
+        flex: 1 1 100%;
+    }
+
+    .filter-panel-actions-end {
+        margin-inline-start: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    .filter-panel-actions .mud-button-root {
+        height: 36px;
+    }
+
+    .filter-saved-chip,
+    .filter-saved-more-btn {
+        height: 32px;
+        border-radius: 16px;
+        font-size: 12.5px;
+    }
+
+    .filter-saved-apply {
+        border-radius: 16px;
+    }
+}
+
+/* Dense menus (the operator menu, the choice and yes/no dropdowns and the lookup lists, tagged "filter-menu").
+   Only on screens with a mouse and room, as in the prototype: phones and touch keep MudBlazor's roomy rows. */
+@media (min-width: 600px) and (hover: hover) and (pointer: fine) {
+    .mud-popover.filter-menu:has(.filter-operator-menu) {
+        min-width: 220px;
+    }
+
+    .mud-popover.filter-menu .mud-list {
+        padding: 4px 0;
+    }
+
+    .mud-popover.filter-menu .filter-operator-title {
+        margin: 4px 12px 2px;
+        font-size: 10.5px;
+    }
+
+    .mud-popover.filter-menu .mud-list-item,
+    .mud-popover.filter-menu .mud-menu-item {
+        min-height: 0;
+        padding: 5px 12px;
+        gap: 10px;
+    }
+
+    .mud-popover.filter-menu .mud-list-item-text,
+    .mud-popover.filter-menu .mud-menu-item-text,
+    .mud-popover.filter-menu .mud-list-item-text .mud-typography {
+        margin: 0;
+        font-size: 13px;
+        line-height: 19px;
+    }
+
+    .mud-popover.filter-menu .filter-operator-item .mud-menu-item-text {
+        gap: 10px;
+    }
+
+    .mud-popover.filter-menu .filter-operator-icon {
+        width: 22px;
+    }
+
+    .mud-popover.filter-menu .filter-operator-icon .mud-icon-root,
+    .mud-popover.filter-menu .filter-operator-check {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    /* The checkbox: MudBlazor's 24 px icon draws an 18 px box (the prototype's size); the -3 px margin keeps the row
+       29 px high. */
+    .mud-popover.filter-menu .mud-list-item-icon {
+        min-width: 0;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        display: grid;
+        place-items: center;
+    }
+
+    .mud-popover.filter-menu .mud-list-item-icon .mud-icon-root {
+        width: 24px;
+        height: 24px;
+        margin: -3px;
+    }
+
+    /* Lookup lists (Company, Branch...): ShiftAutocomplete draws its checkbox inside the item's text, with spacing
+       classes (mb-n1 mr-3, !important); line it up like the choice lists' 18 px checkbox. */
+    .mud-popover.filter-lookup-menu .mud-list-item-text .mud-typography {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mud-popover.filter-lookup-menu .mud-list-item-text .mud-icon-root {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        margin: -3px !important;
+    }
+}
+
+/* The date filter's calendar: the same two months, compact (28 px days, as the prototype's dense menus), so it is about
+   450 px wide instead of 630 and fits centered under a date box. Only the filter's own calendar ("filter-date-picker"). */
+/* Its own width, not squeezed when it reaches the screen's edge (it is moved back inside instead: filterPanel.js). */
+.mud-popover.filter-date-picker {
+    width: max-content;
+}
+
+/* Compact only where MudBlazor shows the two months side by side: from 600 px, its own phone breakpoint (below it,
+   MudBlazor stacks the months, 310 px wide, sized for its 36 px days; smaller days there fit nine to a row, so the days
+   slip from under the weekday names). Phones keep MudBlazor's calendar, which fits and has bigger days for fingers. */
+@media (min-width: 600px) {
+    .mud-popover.filter-date-picker .mud-picker-calendar-container {
+        width: auto;
+        min-width: 0;
+    }
+
+    .mud-popover.filter-date-picker .mud-day,
+    .mud-popover.filter-date-picker .mud-day-label {
+        width: 28px;
+        height: 28px;
+        margin: 0 1px;
+        font-size: 12px;
+    }
+
+    .mud-popover.filter-date-picker .mud-day-label {
+        height: 18px;
+        font-size: 11px;
+    }
+
+    /* After the first click MudBlazor shows the range: each day then fills its whole cell (no gap, so the highlight
+       between start and end joins up). Its own rule makes that 40 px, the old 36 px day plus its 2 px gaps; here the cell
+       is 30 px (28 + 1 + 1), so without this the days spread out and slip from under the weekday names. */
+    .mud-popover.filter-date-picker .mud-picker-calendar .mud-day.mud-range {
+        width: 30px;
+        margin: 0;
+    }
+
+    .mud-popover.filter-date-picker .mud-picker-calendar-header-switch {
+        padding: 6px 8px 2px;
+    }
+
+    .mud-popover.filter-date-picker .mud-picker-calendar-header-switch .mud-icon-button {
+        padding: 4px;
+    }
+
+    .mud-popover.filter-date-picker .mud-picker-calendar-header-transition {
+        font-size: 13px;
+    }
+
+    .mud-popover.filter-date-picker .mud-picker-calendar-header-day {
+        padding: 0 6px;
+    }
+
+    .mud-popover.filter-date-picker .mud-picker-calendar {
+        min-height: 0;
+        padding: 0 6px 6px;
+    }
+}
+
+/* Phones: 40 px fields, bigger buttons and text, as in the prototype. */
+@media (max-width: 599.98px) {
+    .filter-field {
+        --filter-field-height: 40px;
+        --filter-field-font-size: 13.5px;
+        --filter-field-label-size: 13px;
+        --filter-field-label-start: 35px;
+        --filter-field-end-size: 34px;
+    }
+}
+
+/* Touch screens: 16 px text in the box, so iPhones do not zoom the page when the box gets the cursor. */
+@media (hover: none) and (pointer: coarse) {
+    .filter-field .mud-input-outlined input.mud-input-slot {
+        font-size: 16px;
+    }
+}
+
+/* =============== Filter field (A compact) End =============== */
+
 .mud-divider-vertical.shift-vertical-divider {
     height: 60%;
     align-self: center;
@@ -1056,6 +2211,124 @@ tr:has(> td .attention-row--info) > td {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* While the filter panel is hidden: the filters the list is filtered by, on one line at the start of this row (as in the
+   prototype). It takes the room the box doesn't use, so the box stays where it is; Find's scope warning stays first. */
+.shift-list-find-bar > .filter-summary {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    margin-inline-end: auto;
+}
+
+/* When no filter fits and only "+N" is left, the row keeps at least the width of "+N", so the text Find adds next to it
+   ("1 match") never cuts it off. While a filter shows, the row still shrinks freely: fitSummaryRow measures that. */
+.shift-list-find-bar > .filter-summary:not(:has(> .filter-summary-item:not([hidden]))) {
+    min-width: min-content;
+}
+
+.filter-summary > [hidden] {
+    display: none !important;
+}
+
+.filter-summary-item,
+.filter-summary-more {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    border-radius: 13px;
+    font-size: 12.5px;
+    background: rgba(var(--mud-palette-primary-rgb), .08);
+    border: 1px solid rgba(var(--mud-palette-primary-rgb), .3);
+    color: var(--mud-palette-text-primary);
+}
+
+.filter-summary-item.squeeze {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+/* × first, then the words: the padding and the round corner are at the words' far end. */
+.filter-summary-x {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-inline-start: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.filter-summary-x .mud-icon-root {
+    width: 15px;
+    height: 15px;
+    font-size: 15px;
+}
+
+.filter-summary-x:hover,
+.filter-summary-x:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+    outline: 0;
+}
+
+.filter-summary-main {
+    display: block;
+    min-width: 0;
+    max-width: 280px;
+    height: 100%;
+    padding: 0;
+    padding-inline: 2px 10px;
+    border: 0;
+    border-radius: 0 13px 13px 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 24px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+[dir="rtl"] .filter-summary-main {
+    border-radius: 13px 0 0 13px;
+}
+
+.filter-summary-main b {
+    font-weight: 500;
+}
+
+.filter-summary-op {
+    color: var(--mud-palette-primary);
+}
+
+.filter-summary-main:hover,
+.filter-summary-main:focus-visible {
+    background: rgba(var(--mud-palette-primary-rgb), .08);
+    outline: 0;
+}
+
+.filter-summary-more {
+    padding: 0 10px;
+    color: var(--mud-palette-primary);
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.filter-summary-more:hover {
+    background: rgba(var(--mud-palette-primary-rgb), .14);
 }
 
 /* =============== List Find End =============== */

@@ -7,6 +7,11 @@ namespace ShiftSoftware.ShiftBlazor.Filters.Models;
 
 public class EnumFilterModel : FilterModelBase
 {
+    private static readonly ODataOperator[] Operators =
+        [ODataOperator.In, ODataOperator.NotIn, ODataOperator.IsNotEmpty, ODataOperator.IsEmpty];
+
+    public override IReadOnlyList<ODataOperator> AvailableOperators => Operators;
+
     public Type? EnumType { get; set; }
     public RenderFragment? ChildContent { get; set; }
 

@@ -287,6 +287,24 @@ public class SettingManager
         return Settings.SavedFilters?.GetValueOrDefault(id);
     }
 
+    /// <summary>Sets (or, with null, removes) the saved filter a list applies when it opens.</summary>
+    public void SetDefaultSavedFilter(string id, string? name)
+    {
+        Settings.DefaultSavedFilters ??= [];
+
+        if (name == null)
+            Settings.DefaultSavedFilters.Remove(id);
+        else
+            Settings.DefaultSavedFilters[id] = name;
+
+        SyncLocalStorage.SetItem(Key, Settings);
+    }
+
+    public string? GetDefaultSavedFilter(string id)
+    {
+        return Settings.DefaultSavedFilters?.GetValueOrDefault(id);
+    }
+
     private async Task<DeviceInfo> GetDeviceInfo()
     {
         return await JsRuntime!.InvokeAsync<DeviceInfo>("getWindowDimensions");

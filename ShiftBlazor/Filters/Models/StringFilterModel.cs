@@ -8,6 +8,31 @@ public class StringFilterModel : FilterModelBase
     public Type? DtoType { get; set; }
     public AutocompleteOptions? AutocompleteOptions { get; set; }
 
+    /// <summary>
+    /// Set by the filter UI when the field's DTO has ShiftEntityKeyAndName and the list has an entity set,
+    /// so the user can also pick values from a list (In / Not In) on top of typing text.
+    /// </summary>
+    internal bool CanPickFromList { get; set; }
+
+    private static readonly ODataOperator[] TextOperators =
+    [
+        ODataOperator.Equal, ODataOperator.NotEqual,
+        ODataOperator.StartsWith, ODataOperator.NotStartsWith,
+        ODataOperator.EndsWith, ODataOperator.NotEndsWith,
+        ODataOperator.Contains, ODataOperator.NotContains,
+        ODataOperator.IsNotEmpty, ODataOperator.IsEmpty,
+    ];
+
+    private static readonly ODataOperator[] PickOperators = [ODataOperator.In, ODataOperator.NotIn];
+
+    private static readonly ODataOperator[] TextAndPickOperators = [.. TextOperators, .. PickOperators];
+
+    // An autocomplete filter (ForeignFilter) only picks from a list; a plain text filter only types.
+    public override IReadOnlyList<ODataOperator> AvailableOperators =>
+        AutocompleteOptions != null ? PickOperators
+        : CanPickFromList ? TextAndPickOperators
+        : TextOperators;
+
     private bool IsMultiValueOperator => Operator is ODataOperator.In or ODataOperator.NotIn;
 
     public override bool HasValue()
