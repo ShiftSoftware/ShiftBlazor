@@ -1,0 +1,30 @@
+<ShiftList T="User"
+           EntitySet="Users"
+           ListId="@ListId">
+
+    <PropertyColumn Property="x => x.Name" Title="@NameTitle" />
+    @if (!RemoveEmail)
+    {
+        <PropertyColumn Property="x => x.Email" Title="@EmailTitle" />
+    }
+    <TemplateColumn T="User" Title="@NoteTitle" Tag="@("note")">
+        <CellTemplate Context="cell">Note</CellTemplate>
+    </TemplateColumn>
+</ShiftList>
+
+@code {
+    [Parameter]
+    public string? ListId { get; set; }
+
+    [Parameter]
+    public bool RemoveEmail { get; set; }
+
+    [Parameter]
+    public string NameTitle { get; set; } = "Name";
+
+    [Parameter]
+    public string EmailTitle { get; set; } = "Email";
+
+    [Parameter]
+    public string NoteTitle { get; set; } = "Note";
+}

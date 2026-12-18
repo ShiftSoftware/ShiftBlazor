@@ -1,4 +1,6 @@
-﻿namespace ShiftSoftware.ShiftBlazor.Utils;
+﻿using MudBlazor.Utilities;
+
+namespace ShiftSoftware.ShiftBlazor.Utils;
 
 public class ColorHelperClass
 {
@@ -52,6 +54,24 @@ public class ColorHelperClass
 
         return Contrast(rgb2, ConvertCssRgbToIntArray(color1));
     }
+
+    /// <summary>The style of a tag: its own colour, with black or white text, whichever is easy to read on it.</summary>
+    public static string GetTagStyles(string? color)
+    {
+        if (string.IsNullOrWhiteSpace(color))
+            return string.Empty;
+
+        // A colour in a form that cannot be read here ("var(--x)") keeps the white text that tags always had.
+        var text = MudColor.TryParse(color.Trim(), out var parsed) && parsed is not null
+            && Contrast([255, 255, 255], [parsed.R, parsed.G, parsed.B]) < MinimumTextContrast
+                ? "black"
+                : "white";
+
+        return $"background-color: {color}; color: {text};";
+    }
+
+    // What WCAG asks for text of a normal size.
+    private const double MinimumTextContrast = 4.5;
 
     public static string GetToolbarStyles(string? color, bool calculateContrast)
     {

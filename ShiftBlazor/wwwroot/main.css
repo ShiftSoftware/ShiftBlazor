@@ -149,12 +149,18 @@
     opacity: 1 !important;
 }
 
+/* Mixed with the surface colour of the theme, so the row fits a dark theme too. It must not be
+   see-through: the other columns scroll below a pinned cell. */
 .is-deleted {
-    background-color: #ffc7c7;
+    background-color: color-mix(in srgb, var(--mud-palette-error) 25%, var(--mud-palette-surface));
 }
 
 .is-deleted:hover {
-    background-color: #ffaeae !important;
+    background-color: color-mix(in srgb, var(--mud-palette-error) 35%, var(--mud-palette-surface)) !important;
+}
+
+.mud-data-grid .mud-table-row.is-deleted:not(.is-selected) .mud-table-cell:is(.sticky-left, .sticky-right) {
+    background-color: inherit;
 }
 
 .mud-data-grid .mud-table-row.is-selected .mud-table-cell {
@@ -975,6 +981,108 @@ tr:has(> td .attention-row--info) > td {
     border-top: 1px solid var(--mud-palette-table-lines);
 }
 
+/* At the start of the row, away from the find box. It gives way first when the row is narrow. */
+.shift-list-deleted-chip.mud-chip {
+    margin-inline: 0 auto;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+/* The text gets shorter, so the close button always stays in reach. */
+.shift-list-deleted-chip .mud-chip-content {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.shift-list-deleted-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shift-list-more {
+    position: relative;
+    display: inline-flex;
+}
+
+.shift-list-more > .shift-list-export-progress {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    pointer-events: none;
+}
+
+.shift-list-menu-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.shift-list-menu-text kbd {
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    font-size: var(--mud-typography-caption-size);
+}
+
+/* A touch screen has no Alt key. */
+@media (hover: none) {
+    .shift-list-menu-text kbd {
+        display: none;
+    }
+}
+
+/* The editor never gets wider than the screen: 32px is the padding of its popover, the rest a margin. */
+.shift-column-editor {
+    width: min(500px, calc(100vw - 64px));
+}
+
+.shift-column-editor-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 4px;
+    border-bottom: 1px solid var(--mud-palette-table-lines);
+}
+
+.shift-column-editor-head {
+    font-weight: 500;
+}
+
+.shift-column-editor-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shift-column-editor-switch {
+    flex: 0 0 64px;
+    display: flex;
+    justify-content: center;
+    margin: 0;
+}
+
+.shift-column-editor-move {
+    flex: 0 0 92px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+/* Dragging needs a mouse. The up and down buttons work everywhere. */
+@media (hover: none) {
+    .shift-column-editor-move {
+        flex-basis: 64px;
+    }
+
+    .shift-column-editor-move .drag-icon-options {
+        display: none;
+    }
+}
+
 /* Capped, not flexible: the box should stay the same width whatever else lands on this row. */
 .shift-list-find {
     flex: 0 1 260px;
@@ -1092,4 +1200,57 @@ tr:has(> td .attention-row--info) > td {
 .shift-revision-compare-fields {
     max-height: 60vh;
     overflow-y: auto;
+}
+
+/* What a component shows in place of its data: loading, empty, failed or not allowed. */
+.shift-data-state {
+    padding: 16px;
+}
+
+.shift-data-state-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.shift-data-state-empty,
+.shift-data-state-noaccess {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.shift-data-state .mud-alert-message {
+    flex: 1 1 auto;
+}
+
+/* A table can be wider than the screen. The message and its buttons stay together at the start, in view, also
+   when the user scrolls the table sideways. */
+.shift-data-state-message {
+    position: sticky;
+    inset-inline-start: 16px;
+    width: fit-content;
+    max-width: min(100%, 75vw);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    overflow-wrap: anywhere;
+}
+
+.shift-data-state-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.shift-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
