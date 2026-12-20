@@ -34,13 +34,17 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
     public bool DisableConfirm { get; set; }
 
     /// <summary>
-    /// By default the confirmation dialog asks the user to type the number of selected items in English
-    /// words (for example "three" for 3 items) and keeps the confirm button disabled until it matches.
-    /// Set this to true to show the dialog with only the confirm and cancel buttons.
+    /// When this many items or more are selected, the confirmation dialog also asks the user to type the
+    /// number of selected items in English words (for example "three" for 3 items) and keeps the confirm
+    /// button disabled until it matches. It guards against running an action on a large selection, or on
+    /// "select all", by mistake.
+    /// For example 2 asks for 2 items and more, but not for 1. 1 asks for every selection.
+    /// Null (the default) or 0 never asks: the dialog has only the confirm and cancel buttons.
+    /// With "select all" the count is the total number of rows the list's filter matches.
     /// Has no effect when <see cref="DisableConfirm"/> is true.
     /// </summary>
     [Parameter]
-    public bool DisableConfirmByTypingCount { get; set; }
+    public int? ConfirmByTypingCountFrom { get; set; }
 
     /// <summary>
     /// The type of the component to be opened on click.
@@ -359,6 +363,8 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
                     var cancelText = DialogCancelText ?? Loc["DialogDefaultCancel"];
                     var message = new Message(title, string.Format(text, selectCount));
 
+                    var askToTypeCount = ConfirmByTypingCountFrom > 0 && selectCount >= ConfirmByTypingCountFrom;
+
                     RenderFragment<Message>? messageTemplate = null;
 
                     if (DialogBodyTemplate != null && ShiftListGeneric != null)
@@ -375,7 +381,7 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
                         { "Icon", DialogIcon },
                         { "ConfirmText",  confirmText},
                         { "CancelText",  cancelText },
-                        { "TypeToConfirm", DisableConfirmByTypingCount ? null : NumberToWords.ToEnglish(selectCount) },
+                        { "TypeToConfirm", askToTypeCount ? NumberToWords.ToEnglish(selectCount) : null },
                     };
 
                     if (this.OnDefaultDialogOpen is not null && ShiftListGeneric is not null)

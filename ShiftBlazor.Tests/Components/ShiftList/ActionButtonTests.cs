@@ -11,8 +11,8 @@ namespace ShiftSoftware.ShiftBlazor.Tests.Components.ShiftList;
 
 public class ActionButtonTests : ShiftBlazorTestContext
 {
-    private async Task<IRenderedComponent<ShiftListTestActionButton>> RenderWithASelectedRow(
-        Action<ComponentParameterCollectionBuilder<ShiftListTestActionButton>> parameters)
+    private async Task<IRenderedComponent<ShiftListTestActionButtonRun>> RenderWithASelectedRow(
+        Action<ComponentParameterCollectionBuilder<ShiftListTestActionButtonRun>> parameters)
     {
         MockHttp.Clear();
         MockHttp.When(HttpMethod.Get, BaseUrl + "/Users").Respond(_ => new HttpResponseMessage(HttpStatusCode.OK)
@@ -28,7 +28,7 @@ public class ActionButtonTests : ShiftBlazorTestContext
         return cut;
     }
 
-    private static AngleSharp.Dom.IElement Button(IRenderedComponent<ShiftListTestActionButton> cut) => cut.Find("button.test-action");
+    private static AngleSharp.Dom.IElement Button(IRenderedComponent<ShiftListTestActionButtonRun> cut) => cut.Find("button.test-action");
 
     private List<Snackbar> Messages => Services.GetRequiredService<ISnackbar>().ShownSnackbars.ToList();
 
@@ -53,7 +53,7 @@ public class ActionButtonTests : ShiftBlazorTestContext
 
     public static TheoryData<string> Actions => ["items", "click", "endpoint"];
 
-    private static void Failing(ComponentParameterCollectionBuilder<ShiftListTestActionButton> p, string action)
+    private static void Failing(ComponentParameterCollectionBuilder<ShiftListTestActionButtonRun> p, string action)
     {
         if (action == "items") p.Add(x => x.OnClickGetItems, _ => throw new InvalidOperationException("boom"));
         if (action == "click") p.Add(x => x.OnClick, () => throw new InvalidOperationException("boom"));

@@ -1,0 +1,29 @@
+<ShiftList T="User"
+           EntitySet="Users"
+           PageSize="5"
+           EnableSelection>
+    <ToolbarEndTemplate>
+        <ActionButton T="User"
+                      Class="test-action"
+                      DisableConfirm="@(!Confirm)"
+                      OnClickGetItems="OnClickGetItems"
+                      OnClick="OnClick"
+                      Endpoint="@Endpoint"
+                      TaskFailMessage="@TaskFailMessage"
+                      OnError="OnError">
+            Do it
+        </ActionButton>
+    </ToolbarEndTemplate>
+    <ChildContent>
+        <PropertyColumn Property="x => x.Name" />
+    </ChildContent>
+</ShiftList>
+
+@code {
+    [Parameter] public bool Confirm { get; set; }
+    [Parameter] public Func<SelectState<User>, ValueTask<bool>>? OnClickGetItems { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    [Parameter] public string? Endpoint { get; set; }
+    [Parameter] public string? TaskFailMessage { get; set; }
+    [Parameter] public Func<Exception, ValueTask<bool>>? OnError { get; set; }
+}

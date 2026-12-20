@@ -1,30 +1,23 @@
 <ShiftList T="User"
-           EntitySet="Users"
-           PageSize="5"
-           EnableSelection>
-    <ToolbarEndTemplate>
-        <ActionButton T="User"
-                      Class="test-action"
-                      DisableConfirm="@(!Confirm)"
-                      DisableConfirmByTypingCount
-                      OnClickGetItems="OnClickGetItems"
-                      OnClick="OnClick"
-                      Endpoint="@Endpoint"
-                      TaskFailMessage="@TaskFailMessage"
-                      OnError="OnError">
-            Do it
-        </ActionButton>
-    </ToolbarEndTemplate>
+           Title="Action Button"
+           EnableSelection
+           @bind-Values="Users">
+
+    <ToolbarStartTemplate>
+        <ActionButton T="User" Class="action-button" @attributes="ButtonParameters">Run Action</ActionButton>
+    </ToolbarStartTemplate>
+
     <ChildContent>
         <PropertyColumn Property="x => x.Name" />
+        <PropertyColumn Property="x => x.Email" />
     </ChildContent>
 </ShiftList>
 
 @code {
-    [Parameter] public bool Confirm { get; set; }
-    [Parameter] public Func<SelectState<User>, ValueTask<bool>>? OnClickGetItems { get; set; }
-    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
-    [Parameter] public string? Endpoint { get; set; }
-    [Parameter] public string? TaskFailMessage { get; set; }
-    [Parameter] public Func<Exception, ValueTask<bool>>? OnError { get; set; }
+    [Parameter]
+    public List<User> Users { get; set; } = User.GenerateData(50, 50, false);
+
+    /// <summary>The parameters of the action button under test.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public Dictionary<string, object>? ButtonParameters { get; set; }
 }
