@@ -1,12 +1,15 @@
 ﻿using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using ShiftSoftware.ShiftBlazor.Interfaces;
 using ShiftSoftware.ShiftBlazor.Localization;
 using ShiftSoftware.ShiftBlazor.Services;
 using ShiftSoftware.ShiftBlazor.Utils;
+using ShiftSoftware.ShiftEntity.Core;
 using ShiftSoftware.ShiftEntity.Model;
 using ShiftSoftware.ShiftEntity.Model.Dtos;
+using ShiftSoftware.TypeAuth.Core;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -20,7 +23,7 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
     [Inject] MessageService MessageService { get; set; } = default!;
     [Inject] public SettingManager SettingManager { get; private set; } = default!;
     [Inject] public ShiftBlazorLocalizer Loc { get; private set; } = default!;
-
+    [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
 
     [CascadingParameter]
     public ShiftList<T>? ShiftListGeneric { get; set; }
@@ -310,10 +313,35 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
         return !result?.Canceled;
     }
 
+    // The action doesn't run when more rows are selected than the user can take in one action
+    // (GeneralActionTree.DataGridBulkActionLimit), and a warning shows the limit. There is no opt-out: the server
+    // enforces the same limit in every GetSelected… method, so this only saves the user a refused request.
+    // Apps without TypeAuth have no limit here.
+    private bool WarnWhenOverBulkActionLimit()
+    {
+        var limit = ServiceProvider.GetService<ITypeAuthService>()?.GetDataGridBulkActionLimit();
+        var selectCount = ShiftListGeneric?.SelectState.Count ?? 0;
+
+        if (limit is null || selectCount <= limit)
+            return false;
+
+        var text = Loc["BulkActionLimitWarning", selectCount, limit];
+
+        // Apps on a localization package without this key still get a readable warning.
+        MessageService.Warning(text.ResourceNotFound
+            ? $"{selectCount} items are selected. One action can take at most {limit}."
+            : text);
+
+        return true;
+    }
+
     private EventCallback<MouseEventArgs> CreateEvent(Func<ValueTask<bool?>> action)
     {
         var func = async delegate (MouseEventArgs args)
         {
+            if (WarnWhenOverBulkActionLimit())
+                return;
+
             // Inject loading icon into the button's ChildContent
             var originalChildContent = ChildContent;
             ChildContent = builder =>

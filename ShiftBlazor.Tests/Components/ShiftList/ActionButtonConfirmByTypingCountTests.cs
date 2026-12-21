@@ -1,11 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor;
 using RichardSzalay.MockHttp;
 using ShiftBlazor.Tests.Shared.DTOs;
 using ShiftBlazor.Tests.Viewer.Components.ShiftList;
 using ShiftSoftware.ShiftBlazor.Enums;
+using ShiftSoftware.ShiftEntity.Core;
 using ShiftSoftware.ShiftEntity.Model;
+using ShiftSoftware.TypeAuth.Core;
 
 namespace ShiftSoftware.ShiftBlazor.Tests.Components.ShiftList;
 
@@ -19,6 +23,14 @@ public class ActionButtonConfirmByTypingCountTests : ShiftBlazorTestContext
 
     public ActionButtonConfirmByTypingCountTests()
     {
+        // The default test user can take 5 rows in one action (GeneralActionTree.DataGridBulkActionLimit). These tests
+        // select up to the whole list of 50.
+        Services.RemoveAll<ITypeAuthService>();
+        Services.AddSingleton<ITypeAuthService>(new TypeAuthContextBuilder()
+            .AddActionTree<GeneralActionTree>()
+            .AddAccessTree("""{ "GeneralActionTree": { "DataGridBulkActionLimit": 50 } }""")
+            .Build());
+
         MockHttp.When(HttpMethod.Post, $"{BaseUrl}/Users/bulk").Respond(async request =>
         {
             requests.Add((await request.Content!.ReadFromJsonAsync<SelectStateDTO<User>>())!);
