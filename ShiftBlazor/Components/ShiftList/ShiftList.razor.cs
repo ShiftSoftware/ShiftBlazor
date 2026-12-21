@@ -226,6 +226,11 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     [Parameter]
     public string? Title { get; set; }
 
+    /// <summary>
+    /// The right that the user needs to see the list. For a normal action the user needs Read, and Write for the Add button.
+    /// For a <see cref="TypeAuth.Core.Actions.BooleanAction"/> (a yes/no right) the user needs "yes", checked with CanAccess, the same as the server.
+    /// A boolean action never shows the Add button.
+    /// </summary>
     [Parameter]
     public TypeAuth.Core.Actions.Action? TypeAuthAction { get; set; }
 
@@ -890,7 +895,8 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 .IncludeCount();
         }
 
-        RenderAddButton = !(DisableAdd || ComponentType == null || (TypeAuthAction != null && TypeAuthService?.Can(TypeAuthAction, Access.Write) != true));
+        // A boolean action is a yes/no right: "yes" means "may see", not "may add", so it never shows the Add button.
+        RenderAddButton = !(DisableAdd || ComponentType == null || TypeAuthAction is TypeAuth.Core.Actions.BooleanAction || (TypeAuthAction != null && TypeAuthService?.Can(TypeAuthAction, Access.Write) != true));
         IconSize = Dense ? Size.Medium : Size.Large;
         ToolbarStyle = $"{ColorHelperClass.GetToolbarStyles(NavColor, NavIconFlatColor)}border: 0;";
         ServerData = Values == null
