@@ -114,9 +114,19 @@ public class BooleanActionAccessTests : ShiftBlazorTestContext
     [Fact]
     public void The_add_button_stays_hidden_for_a_boolean_action()
     {
-        // Even with Write copied from the parent group, "yes" means "may see", not "may add".
+        // Even when the user also has Write on it, "yes" means "may see", not "may add".
         GiveUser("{\"BooleanAccessTestActions\":{\"Logs\":[\"m\",\"r\",\"w\",\"d\"]}}");
         Assert.False(RenderList(BooleanAccessTestActions.Logs).Instance.RenderAddButton);
+    }
+
+    [Fact]
+    public void A_group_with_a_boolean_and_a_normal_action_shows_for_the_yes_right_alone()
+    {
+        GiveUser(HasLogs);
+        var group = Render<AuthorizedMudNavGroup>(p => p
+            .Add(x => x.TypeAuthActions, [BooleanAccessTestActions.Cars, BooleanAccessTestActions.Logs])
+            .Add(x => x.Title, "GROUP"));
+        Assert.Contains("GROUP", group.Markup);
     }
 
     // ---- Normal actions: nothing changes ----
