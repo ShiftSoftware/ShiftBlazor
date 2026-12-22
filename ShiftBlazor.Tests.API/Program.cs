@@ -53,6 +53,13 @@ app.MapGet("/api/Users", ([FromQuery(Name = "$top")] int? top,
         value = value.Where(x => x.Email.EndsWith("yahoo.com"));
     }
 
+    // The search of ShiftAutocomplete
+    var nameSearch = SearchByName(filter);
+    if (nameSearch != null)
+    {
+        value = value.Where(x => x.Name.Contains(nameSearch, StringComparison.OrdinalIgnoreCase));
+    }
+
     itemCount = value.Count();
     if (skip != null) value = value.Skip(skip.Value);
     if (top != null) value = value.Take(top.Value);
@@ -106,5 +113,29 @@ app.MapGet("/odata/IdentityPublicUser", ([FromQuery(Name = "$filter")] string fi
     };
 });
 
+// A slow copy of /api/Users, to see ShiftAutocomplete on a slow connection
+app.MapGet("/api/SlowUsers", async ([FromQuery(Name = "$top")] int? top,
+                                    [FromQuery(Name = "$filter")] string? filter) =>
+{
+    await Task.Delay(3000);
+
+    var value = usersList.Where(x => x.IsDeleted == false);
+    var nameSearch = SearchByName(filter);
+    if (nameSearch != null)
+    {
+        value = value.Where(x => x.Name.Contains(nameSearch, StringComparison.OrdinalIgnoreCase));
+    }
+
+    var items = value.Take(top ?? 25).ToList();
+    return new ODataDTO<User> { Count = items.Count, Value = items };
+});
+
 app.UseCors(x => x.WithOrigins("*").AllowAnyMethod().AllowAnyHeader());
 app.Run();
+
+// Reads the text of contains(Name,'...') from an OData filter, or null
+static string? SearchByName(string? filter)
+{
+    var match = filter == null ? null : Regex.Match(filter, @"contains\(Name,'([^']*)'\)");
+    return match?.Success == true ? match.Groups[1].Value : null;
+}

@@ -517,6 +517,12 @@ th.mud-table-cell.sticky-left, th.mud-table-cell.sticky-right {
     color: var(--mud-palette-primary);
 }
 
+/* The required mark. MudBlazor's own rule needs the label as a direct child of
+   .mud-input-control-input-container, but here the label sits deeper, inside MudField. */
+.shift-input.mud-input-required .shift-label::after {
+    content: "*";
+}
+
 /* =============== Shift Input End =============== */
 
 .filter-input .percent-input {
