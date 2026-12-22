@@ -129,6 +129,12 @@
             if (redirectingToLogin) return;
             redirectingToLogin = true;
 
+            if (ShiftIdentityService is not null && await ShiftIdentityService.SignedInAsync())
+            {
+                redirectingToLogin = false;
+                return;
+            }
+
             var returnUrl = NavManager.ToBaseRelativePath(NavManager.Uri);
 
             if (IdentityHostingType == ShiftIdentityHostingTypes.Internal)
