@@ -134,7 +134,6 @@
                 if (!string.IsNullOrWhiteSpace(returnUrl))
                     queryStrings.Add("ReturnUrl", returnUrl);
 
-                // The host serves Login JS's sign-in page at this address, not the app.
                 var uri = NavManager.GetUriWithQueryParameters(url, queryStrings);
                 NavManager.NavigateTo(uri, forceLoad: true);
             }
