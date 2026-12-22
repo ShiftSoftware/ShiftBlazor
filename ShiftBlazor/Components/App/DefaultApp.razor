@@ -117,6 +117,8 @@
         base.OnInitialized();
     }
 
+    private bool redirectingToLogin;
+
     private async Task RedirectToLogin()
     {
         const string url = $"{ShiftIdentity.Core.Constants.IdentityRoutePreifix}/login";
@@ -124,6 +126,9 @@
 
         if (authenticationState?.User?.Identity is null || !authenticationState.User.Identity.IsAuthenticated)
         {
+            if (redirectingToLogin) return;
+            redirectingToLogin = true;
+
             var returnUrl = NavManager.ToBaseRelativePath(NavManager.Uri);
 
             if (IdentityHostingType == ShiftIdentityHostingTypes.Internal)
@@ -139,8 +144,16 @@
             }
             else
             {
-                if (ShiftIdentityService is not null)
-                    await ShiftIdentityService.LoginAsync(returnUrl);
+                try
+                {
+                    if (ShiftIdentityService is not null)
+                        await ShiftIdentityService.LoginAsync(returnUrl);
+                }
+                catch
+                {
+                    redirectingToLogin = false;
+                    throw;
+                }
             }
         }
     }
