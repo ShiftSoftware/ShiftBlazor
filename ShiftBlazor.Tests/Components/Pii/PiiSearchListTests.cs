@@ -78,7 +78,9 @@ public class PiiSearchListTests : ShiftBlazorTestContext
         var model = panel.Instance.Filter;
         Assert.Equal(partial ? ODataOperator.Contains : ODataOperator.Equal, model.Operator);
         Assert.Equal(partial ? 4 : 1, model.AllowedOperators!.Count);
-        Assert.Equal(!partial, panel.FindComponent<MudSelect<ODataOperator>>().Instance.Disabled);
+        // One allowed operator: the picker is a lock that can't be opened. Several: a button that opens the menu.
+        Assert.Equal(!partial, panel.FindAll(".filter-operator-button.locked").Any());
+        Assert.Equal(partial, panel.FindAll("button.filter-operator-button").Any());
         // Restored filters obey today's permission, too.
         model.Operator = ODataOperator.Contains;
         model.Value = "07500000088";

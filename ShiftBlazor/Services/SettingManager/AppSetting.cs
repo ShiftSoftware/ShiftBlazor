@@ -19,6 +19,8 @@ public class AppSetting
     public virtual bool? IsDrawerOpen { get; set; }
     public virtual bool? IsDataGridFilterPanelOpen { get; set; }
     public virtual Dictionary<string, List<SavedFilter>>? SavedFilters { get; set; }
+    /// <summary>Per list, the name of the saved filter applied when the list opens.</summary>
+    public virtual Dictionary<string, string>? DefaultSavedFilters { get; set; }
 }
 
 public static class DefaultAppSetting

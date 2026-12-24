@@ -1,0 +1,11 @@
+@namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters
+@using global::ShiftBlazor.Tests.Shared.DTOs
+@using ShiftSoftware.ShiftBlazor.Components
+
+@* A list that declares no filters of its own: its filter panel holds only the ID box the list adds by itself. *@
+<MudPopoverProvider />
+<ShiftList T="TestItem" EntitySet="TestItem" EnableFilterPanel FilterPanelDefaultOpen>
+    <ChildContent>
+        <PropertyColumn Property="x => x.StringType" />
+    </ChildContent>
+</ShiftList>

@@ -1,0 +1,18 @@
+@namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters
+@using global::ShiftBlazor.Tests.Shared.DTOs
+@using ShiftSoftware.ShiftBlazor.Components
+
+@* Two lookup filters (pick values from another entity set): one with the default grouping, and one whose page turned
+   grouping off to show every pick as its own chip, as VOLTS does for Company and Branch. *@
+<MudPopoverProvider />
+<ShiftList T="TestItem" EntitySet="TestItem" EnableFilterPanel FilterPanelDefaultOpen DisableIdFilter>
+    <ChildContent>
+        <ForeignFilter T="TestItem" TProperty="Guid" Property="x => x.GuidType" Label="Grouped"
+                       DTOType="typeof(FilterPanelFixture.KeyAndNameDTO)" EntitySet="LookupPeople" />
+        <ForeignFilter T="TestItem" TProperty="string" Property="x => x.StringType" Label="Every pick"
+                       DTOType="typeof(FilterPanelFixture.KeyAndNameDTO)" EntitySet="LookupPeople"
+                       AdditionalParameters="@(new() { [nameof(ShiftAutocomplete<FilterPanelFixture.KeyAndNameDTO>.GroupSelectedValues)] = false })" />
+
+        <PropertyColumn Property="x => x.StringType" />
+    </ChildContent>
+</ShiftList>
