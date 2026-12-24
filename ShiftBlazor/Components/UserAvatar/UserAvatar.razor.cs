@@ -1,15 +1,17 @@
 ﻿using ShiftSoftware.ShiftIdentity.Core.DTOs;
 using ShiftSoftware.ShiftIdentity.Core;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor;
 using ShiftSoftware.ShiftIdentity.Blazor;
 
 namespace ShiftSoftware.ShiftBlazor.Components;
 
-public partial class UserAvatar
+public partial class UserAvatar : IDisposable
 {
     [Inject] IDialogService Dialog { get; set; } = default!;
     [Inject] IdentitySession tokenStore { get; set; } = default!;
+    [Inject] AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
     [Inject] NavigationManager NavigationManager { get; set; } = default!;
 
     [Parameter]
@@ -33,8 +35,20 @@ public partial class UserAvatar
 
     protected override async Task OnInitializedAsync()
     {
-        userdata = (await tokenStore.GetTokenAsync())?.UserData;
+        AuthenticationStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
+        await LoadUserAsync();
     }
+
+    private async Task LoadUserAsync() => userdata = (await tokenStore.GetTokenAsync())?.UserData;
+
+    // The first read has no user when the session could not be renewed at that moment.
+    private void OnAuthenticationStateChanged(Task<AuthenticationState> state) => _ = InvokeAsync(async () =>
+    {
+        await LoadUserAsync();
+        StateHasChanged();
+    });
+
+    void IDisposable.Dispose() => AuthenticationStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
 
     internal async Task Logout()
     {
