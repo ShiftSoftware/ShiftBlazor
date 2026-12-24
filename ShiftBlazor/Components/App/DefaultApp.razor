@@ -25,7 +25,7 @@
             }
             else
             {
-                <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@(MainLayout ?? typeof(ShiftMainLayout))">
+                <PageAuthorizeView RouteData="@routeData" DefaultLayout="@(MainLayout ?? typeof(ShiftMainLayout))">
                     <NotAuthorized>
                         <MudText Align="Align.Center" Typo="Typo.h1">@Loc["DefaultAppNotAuthorized"]</MudText>
                         <MudText Align="Align.Center" Typo="Typo.body1">@Loc["DefaultAppRedirecting"]</MudText>
@@ -34,7 +34,7 @@
                             _ = RedirectToLogin();
                         }
                     </NotAuthorized>
-                </AuthorizeRouteView>
+                </PageAuthorizeView>
             }
 
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
