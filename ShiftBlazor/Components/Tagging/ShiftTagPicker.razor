@@ -52,7 +52,7 @@
             // Data is a TagDTO for loaded tags (view) but a TagListDTO for freshly-picked ones
             // (ShiftAutocomplete stashes the TEntitySet) — read Color from whichever it is.
             var color = ColorOf(ctx.Item.Data);
-            var style = string.IsNullOrWhiteSpace(color) ? null : $"background-color: {color}; color: white;";
+            var style = ColorHelperClass.GetTagStyles(color);
             var localCtx = ctx;
             var onClose = _effectivelyReadOnly
                 ? default

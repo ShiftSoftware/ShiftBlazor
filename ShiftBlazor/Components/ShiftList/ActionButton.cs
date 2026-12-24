@@ -153,6 +153,10 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
 
     internal Guid IdempotencyToken = Guid.NewGuid();
     internal bool HasOnClickDelegate;
+    // True from the click until the action ends, so a second click cannot start the action again.
+    private bool Running;
+    // True when the action stopped with an error and nobody has told the user why.
+    private bool FailedWithoutReason;
     public object? Key { get; }
 
     public override Task SetParametersAsync(ParameterView parameters)
@@ -169,7 +173,7 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
     {
         // Since this component is intended to be used with DataGrid,
         // disable the button when there are no items selected in the DataGrid.
-        Disabled = ShiftListGeneric?.SelectState.Count == 0;
+        UpdateDisabled();
 
         // Inject our own custom methods to the MudButton's OnClick method
         // to override the default behavior of the action.
@@ -179,17 +183,15 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
             // delegate needs to be async to catch exception.
             OnClick = CreateEvent(async () =>
             {
-                var success = true;
                 try
                 {
                     await originalClickMethod.InvokeAsync(null);
+                    return true;
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
-                    success = false;
+                    return await HandleError(e);
                 }
-
-                return success;
             });
         }
         else if (ComponentType != null)
@@ -206,6 +208,20 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
         }
 
         base.OnParametersSet();
+    }
+
+    private void UpdateDisabled()
+    {
+        Disabled = Running || ShiftListGeneric?.SelectState.Count == 0;
+    }
+
+    /// <summary>
+    /// Gives the error to the app first. When <see cref="OnError"/> returns false, the app has handled the error.
+    /// </summary>
+    private async ValueTask<bool?> HandleError(Exception e)
+    {
+        FailedWithoutReason = OnError == null || await OnError.Invoke(e);
+        return false;
     }
 
     private async ValueTask<bool?> SendRequest()
@@ -259,17 +275,14 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
                 });
             }
 
+            FailedWithoutReason = !response.IsSuccessStatusCode && result?.Message == null;
+
             return response.IsSuccessStatusCode;
         }
         catch (Exception e)
         {
-            if (OnError != null && !(await OnError.Invoke(e)))
-            {
-                return false;
-            }
+            return await HandleError(e);
         }
-
-        return false;
     }
 
     private async ValueTask<bool?> RunFuncOnClick()
@@ -280,9 +293,9 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
             {
                 return await OnClickGetItems.Invoke(ShiftListGeneric?.SelectState ?? new());
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                return false;
+                return await HandleError(e);
             }
         }
 
@@ -314,6 +327,13 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
     {
         var func = async delegate (MouseEventArgs args)
         {
+            if (Running)
+                return;
+
+            Running = true;
+            FailedWithoutReason = false;
+            UpdateDisabled();
+
             // Inject loading icon into the button's ChildContent
             var originalChildContent = ChildContent;
             ChildContent = builder =>
@@ -370,10 +390,6 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
 
                         if (!continueWithShowingTheDialog)
                         {
-                            ChildContent = originalChildContent;
-
-                            StateHasChanged();
-
                             return;
                         }
                     }
@@ -405,9 +421,12 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
                     {
                         MessageService.Success(string.Format(TaskSuccessMessage, selectCount));
                     }
-                    else if (!success.Value && TaskFailMessage != null && !userCanceled)
+                    else if (!success.Value && !userCanceled)
                     {
-                        MessageService.Error(string.Format(TaskFailMessage, selectCount));
+                        if (TaskFailMessage != null)
+                            MessageService.Error(string.Format(TaskFailMessage, selectCount));
+                        else if (FailedWithoutReason)
+                            MessageService.Error(Loc["ActionButtonFailed"]);
                     }
 
                     if (success.Value && ShiftListGeneric?.DataGrid != null)
@@ -422,10 +441,14 @@ public class ActionButton<T> : MudButtonExtended, IEntityRequestComponent<IList<
             {
                 MessageService.Error(Loc["ActionButtonCreateError"], e.Message, e.ToString());
             }
-
-            // Restore ChildConent to original state when task is finished
-            ChildContent = originalChildContent;
-            StateHasChanged();
+            finally
+            {
+                // Put the button back as it was, however the action ended.
+                Running = false;
+                ChildContent = originalChildContent;
+                UpdateDisabled();
+                StateHasChanged();
+            }
         };
 
         return new EventCallback<MouseEventArgs>(this, func);
