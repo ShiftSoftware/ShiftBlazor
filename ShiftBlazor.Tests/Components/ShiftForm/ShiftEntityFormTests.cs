@@ -317,45 +317,94 @@ public class ShiftEntityFormTests : ShiftBlazorTestContext
 
     }
 
-    //[Fact]
-    //public void ShouldDeleteItemAfterConfirming()
-    //{
-    //    var deleteTaskStarted = false;
-    //    var deleteTaskFinished = false;
+    /// <summary>The copy is made before anybody can change the value, so Cancel never restores a changed one.</summary>
+    [Fact]
+    public async Task ShouldCopyTheOriginalValueBeforeItCanChange()
+    {
+        var comp = Render<ShiftEntityForm<SampleDTO>>(p => p.Add(x => x.Endpoint, path).Add(x => x.Key, "1"));
+        var value = new SampleDTO { ID = "1", Name = "before" };
 
-    //    var comp = Render<IncludeMudProviders>(_params => _params.AddChildContent<ShiftEntityForm<SampleDTO>>(
-    //        parameters => parameters
-    //            .Add(p => p.Key, "1")
-    //            .Add(p => p.Endpoint, path)
-    //            .Add(p => p.OnTaskStart, (task) => deleteTaskStarted = task.Data == FormTasks.Delete)
-    //            .Add(p => p.OnTaskFinished, (task) => deleteTaskFinished = task == FormTasks.Delete)
-    //    ));
+        await comp.InvokeAsync(async () =>
+        {
+            await comp.Instance.SetValue(value);
+            value.Name = "after";
+        });
 
-    //    var entityForm = comp.FindComponent<ShiftEntityForm<SampleDTO>>();
-    //    Assert.False(entityForm.Instance.Value.IsDeleted, "Item should not be deleted");
+        Assert.Contains("before", comp.Instance.OriginalValue);
+        Assert.DoesNotContain("after", comp.Instance.OriginalValue);
+    }
 
-    //    var deleteButton = comp.FindComponent<MudToolBar>()
-    //        .FindComponents<MudTooltip>()
-    //        .First(x => x.Instance.Text == "Delete");
+    /// <summary>Opens record 1 and clicks Delete. The list gets every task that starts or finishes after that.</summary>
+    private (IRenderedComponent<IncludeMudProviders> Page, IRenderedComponent<ShiftEntityForm<SampleDTO>> Form, List<string> Tasks) ClickDelete()
+    {
+        var tasks = new List<string>();
 
-    //    deleteButton.InvokeAsync(() => deleteButton.Find("button").Click());
+        var page = Render<IncludeMudProviders>(_params => _params.AddChildContent<ShiftEntityForm<SampleDTO>>(
+            parameters => parameters
+                .Add(p => p.Key, "1")
+                .Add(p => p.Endpoint, path)
+                .Add(p => p.OnTaskStart, (ShiftEvent<FormTasks> task) => tasks.Add("start " + task.Data))
+                .Add(p => p.OnTaskFinished, (FormTasks task) => tasks.Add("finish " + task))
+        ));
 
-    //    comp.WaitForAssertion(() => Assert.True(deleteTaskStarted, "deleteTaskStarted failed"));
+        var form = page.FindComponent<ShiftEntityForm<SampleDTO>>();
+        page.WaitForAssertion(() => Assert.Contains("finish Fetch", tasks));
+        tasks.Clear();
 
+        page.WaitForElement("button[aria-label=Delete]:not([disabled])").Click();
+        page.WaitForAssertion(() => Assert.Single(page.FindComponents<PopupMessage>()));
 
-    //    var msgBox = comp.FindComponent<PopupMessage>();
+        return (page, form, tasks);
+    }
 
-    //    Assert.Equal("Delete", msgBox.Instance.ConfirmText);
+    private static Task AnswerDelete(IRenderedComponent<IncludeMudProviders> page, string button) =>
+        page.InvokeAsync(() => page.FindComponent<PopupMessage>().FindAll("button").First(x => x.TextContent.Contains(button)).Click());
 
+    [Fact]
+    public async Task ShouldDeleteItemAfterConfirming()
+    {
+        var (page, form, tasks) = ClickDelete();
 
-    //    comp.WaitForAssertion(() => Assert.False(deleteTaskFinished, "delete task finished before confirming"));
+        // While the question is open nothing runs yet, so the form must not look busy.
+        Assert.Equal(FormTasks.None, form.Instance.TaskInProgress);
+        Assert.Empty(tasks);
+        Assert.False(form.Instance.Value.IsDeleted);
 
-    //    msgBox.InvokeAsync(() => msgBox.FindAll("button").First(x => x.TextContent.Contains("Delete")).Click());
+        await AnswerDelete(page, "Delete");
 
-    //    comp.WaitForAssertion(() => Assert.True(deleteTaskFinished, "delete task did not finish after confirm"));
+        page.WaitForAssertion(() => Assert.Equal(["start Delete", "finish Delete"], tasks));
+        Assert.True(form.Instance.Value.IsDeleted);
+        Assert.Equal(FormTasks.None, form.Instance.TaskInProgress);
+    }
 
-    //    Assert.True(entityForm.Instance.Value.IsDeleted, "Item should be deleted");
-    //}
+    [Fact]
+    public async Task ShouldNotDeleteItemAfterDeclining()
+    {
+        var (page, form, tasks) = ClickDelete();
+
+        await AnswerDelete(page, "Cancel");
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindComponents<PopupMessage>()));
+        Assert.Empty(tasks);
+        Assert.False(form.Instance.Value.IsDeleted);
+    }
+
+    [Fact]
+    public async Task ShouldAskOnceBeforeDeleting()
+    {
+        var (page, form, tasks) = ClickDelete();
+
+        await form.InvokeAsync(() => form.Instance.DeleteItem());
+
+        Assert.Single(page.FindComponents<PopupMessage>());
+
+        // After an answer the question can be asked again.
+        await AnswerDelete(page, "Cancel");
+        _ = form.InvokeAsync(() => form.Instance.DeleteItem());
+
+        page.WaitForAssertion(() => Assert.Single(page.FindComponents<PopupMessage>()));
+        Assert.Empty(tasks);
+    }
 
     //[Fact]
     //public void ShouldChangeToEditMode()
@@ -433,32 +482,24 @@ public class ShiftEntityFormTests : ShiftBlazorTestContext
         Assert.EndsWith($"{title} ({comp.Instance.Value.ID})", comp.Instance.DocumentTitle);
     }
 
-    //[Fact]
-    //public void ShouldReziseForm()
-    //{
-    //    var comp = Render<MudDialogInstance>(DialogParameters => DialogParameters
-    //        .Add(p => p.Id, Guid.NewGuid())
-    //        .Add(p => p.Title, "Dialog Title")
-    //        .Add(p => p.Options, new DialogOptions { FullScreen = false })
-    //        .Add<ShiftEntityForm<SampleDTO>>(p => p.Content, z => z
-    //            .Add(p => p.Endpoint, path)
-    //            .Add(p => p.Key, "1")
-    //        )
-    //    );
+    [Fact]
+    public async Task ShouldResizeFormInDialog()
+    {
+        var providers = Render<IncludeMudProviders>();
+        var dialogs = Services.GetRequiredService<IDialogService>();
+        await providers.InvokeAsync(() => dialogs.ShowAsync<ShiftEntityForm<SampleDTO>>("", new DialogParameters { { "Endpoint", path }, { "Key", "1" } }));
+        var form = providers.FindComponent<ShiftEntityForm<SampleDTO>>();
 
-    //    var entityForm = comp.FindComponent<ShiftEntityForm<SampleDTO>>().Instance;
+        await form.Find("button[aria-label=Maximize]").ClickAsync(new());
 
-    //    Assert.False(entityForm.MudDialog!.Options.FullScreen);
+        Assert.True(form.Instance.MudDialog!.Options.FullScreen);
+        Assert.NotEmpty(providers.FindAll(".mud-dialog-fullscreen"));
 
-    //    var maxButton = comp
-    //        .FindComponent<MudToolBar>()
-    //        .FindComponents<MudTooltip>()
-    //        .First(x => x.Instance.Text == "Maximize");
+        await form.Find("button[aria-label=Minimize]").ClickAsync(new());
 
-    //    comp.InvokeAsync(() => maxButton.Find("button").Click());
-
-    //    comp.WaitForAssertion(() => Assert.True(entityForm.MudDialog!.Options.FullScreen));
-    //}
+        Assert.False(form.Instance.MudDialog!.Options.FullScreen);
+        Assert.Empty(providers.FindAll(".mud-dialog-fullscreen"));
+    }
 
 
     [Fact]

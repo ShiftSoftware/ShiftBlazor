@@ -1,0 +1,13 @@
+@* A form whose fields the tests can type in, with and without For. *@
+@using ShiftSoftware.ShiftBlazor.Utils
+<ShiftFormBasic T="SampleDTO" @bind-Value="Value" OnValidSubmit="OnValidSubmit" DisableUnsavedChangesWarning="DisableWarning">
+    <MudTextFieldExtended Label="Name" @bind-Value="context.Item.Name" For="() => context.Item.Name" />
+    <MudTextFieldExtended Label="LastName" @bind-Value="context.Item.LastName" For="() => context.Item.LastName" />
+    <MudTextFieldExtended Label="City" @bind-Value="context.Item.City" />
+</ShiftFormBasic>
+
+@code {
+    [Parameter] public EventCallback<ShiftEvent<EditContext>> OnValidSubmit { get; set; }
+    [Parameter] public bool DisableWarning { get; set; }
+    public SampleDTO Value { get; set; } = new();
+}

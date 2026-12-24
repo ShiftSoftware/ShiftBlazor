@@ -1,5 +1,6 @@
 ﻿@using ShiftSoftware.ShiftBlazor.Enums
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
 @using ShiftSoftware.TypeAuth.Core
 @typeparam T where T : class, new()
 @namespace ShiftSoftware.ShiftBlazor.Components
@@ -8,59 +9,16 @@
 
 <CascadingValue Value="this" Name="ShiftForm">
 <article style="height: 100%;" id="@($"Form-{Id}")">
+    @if (WarnsAboutUnsavedChanges)
+    {
+        <NavigationLock ConfirmExternalNavigation="true" OnBeforeInternalNavigation="ConfirmLeaving" />
+    }
+
     <MudFocusTrap Disabled="MudDialog == null" DefaultFocus="DefaultFocus.Element">
         
         <MudPaper Elevation="25" Class="shift-form-paper" Style="height: 100%;">
 
-            <header>
-                @if (!DisableHeaderToolbar)
-                {
-                    <MudToolBar Dense="true" Class="light-toolbar shift-toolbar-header" Style="@ColorHelperClass.GetToolbarStyles(NavColor, NavIconFlatColor)">
-                        <MudIcon Icon="@IconSvg"></MudIcon>
-                        <MudText Class="px-4" Style="margin:0;">@(Title ?? Loc["FormDefaultTitle"])</MudText>
-
-                        @ToolbarStartTemplate
-
-                        <MudSpacer></MudSpacer>
-
-                        @if (ToolbarCenterTemplate != null)
-                        {
-                            @ToolbarCenterTemplate
-                            <MudSpacer></MudSpacer>
-                        }
-
-                        @ToolbarEndTemplate
-
-                        @if (ToolbarEndTemplate != null && MudDialog != null)
-                        {
-                                <MudDivider Vertical="true" Class="shift-vertical-divider"></MudDivider>
-                        }
-
-                        @if (MudDialog != null)
-                        {
-                            @ToolbarControlsTemplate
-
-                            <MudTooltip Text="@Loc["ModalClose"]">
-                                <MudButton Style="min-width:40px;"
-                                            Variant="Variant.Text"
-                                            Size="Size.Medium"
-                                            Color="NavIconFlatColor ? Color.Inherit : Color.Default"
-                                            aria-label="@Loc["ModalClose"]"
-                                            OnClick="() => Cancel()">
-                                    <MudIcon Size="Size.Medium" Icon="@Icons.Material.Filled.Close" />
-                                </MudButton>
-                            </MudTooltip>
-                        }
-                    </MudToolBar>
-                }
-
-                @HeaderTemplate
-
-                @if (AlertEnabled)
-                {
-                    <MudAlert Severity="@AlertSeverity">@AlertMessage</MudAlert>
-                }
-            </header>
+            <ShiftFormHeader Form="this" Actions="ToolbarEndTemplate" HasActions="ToolbarEndTemplate != null" />
 
             @* Bind the form's own EditContext (not Model="Value"): with Model, EditForm creates a
                second context that the inputs and ShiftValidator attach to, while SubmitHandler,
@@ -74,7 +32,9 @@
 
                 <ShiftValidator @ref="shiftValidator" DisableValidationOnFieldChange="OnlyValidateOnSubmit" EnableFluentValidation Validator="Validator" />
 
-                <div @ref="ContentContainerRef" class="@ContentCssClass">
+                <div @ref="ContentContainerRef" class="@ContentCssClass"
+                     @onkeydown="_userStarts.Run" @onpointerdown="_userStarts.Run"
+                     @onchange="_userChanges.Run" @onfocusout="_userChanges.Run">
                     <div class="pa-6">
                         <CascadingValue Value="Mode < FormModes.Edit" Name="@FormHelper.ParentReadOnlyName">
                         <CascadingValue Value="TaskInProgress != FormTasks.None" Name="@FormHelper.ParentDisabledName">
@@ -92,7 +52,7 @@
                             else
                             {
                                 <MudAlert Severity="Severity.Error">
-                                    @(Mode >= FormModes.Edit ? Loc["WriteAccessDenied", Title!] : Loc["ReadAccessDenied", Title!])
+                                    @(Mode >= FormModes.Edit ? Loc["WriteAccessDenied", NameInText] : Loc["ReadAccessDenied", NameInText])
                                 </MudAlert>
                             }
                         </CascadingValue>
@@ -102,43 +62,7 @@
                 </div>
             
 
-                <footer>
-                    @FooterTemplate
-
-                    @if (!(DisableFooterToolbar || IsFooterToolbarEmpty))
-                    {
-                        <MudToolBar>
-
-                            @FooterToolbarStartTemplate
-
-                            <MudSpacer></MudSpacer>
-
-                            @if (FooterToolbarCenterTemplate != null)
-                            {
-                                @FooterToolbarCenterTemplate
-                                <MudSpacer></MudSpacer>
-                            }
-
-                            @FooterToolbarEndTemplate
-
-                            @if (_RenderSubmitButton)
-                            {
-                                    <MudButtonExtended KeyboardKey="KeyboardKeys.KeyS" Color="Color.Primary" ButtonType="ButtonType.Button" OnClick="async () => await Form!.OnSubmit.InvokeAsync(Form.EditContext)" Disabled="@DisableSubmit">
-                                    @if (TaskInProgress == FormTasks.Save)
-                                    {
-                                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                                    }
-                                    else
-                                    {
-                                        <MudIcon Icon="@Icons.Material.Filled.Save" />
-                                    }
-
-                                    <MudText Style="padding:0 10px;">@_SubmitText</MudText>
-                                </MudButtonExtended>
-                            }
-                        </MudToolBar>
-                    }
-                </footer>
+                <ShiftFormFooter Form="this" />
             </EditForm>
         </MudPaper>
     </MudFocusTrap>
