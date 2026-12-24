@@ -1,19 +1,46 @@
-﻿<ShiftAutocomplete T="ShiftEntitySelectDTO"
-                   TEntitySet="User"
-                   EntitySet="Users"
-                   DataValueField="@nameof(User.ID)"
-                   DataTextField="@nameof(User.Name)"
-                   Label="Autocomplete"
-                   For="() => TheItem.Select"
-                   Where="x => (user) => x != null"
-                   >
+﻿@* Checks for ShiftAutocomplete. The test API (ShiftBlazor.Tests.API) must run on http://localhost:5272. *@
+@using Microsoft.AspNetCore.Components.Forms
 
-</ShiftAutocomplete>
+<EditForm Model="Model" Context="form">
+    <DataAnnotationsValidator />
 
-<br />
-SelectedItem Text: @TheItem.Select?.Text
+    <MudText Typo="Typo.h6">1. Required field in a form</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">
+        The label shows the required mark. Pick a user, then type other text and leave the field without a pick:
+        the old name comes back. Press the clear button: the "required" message shows at once.
+    </MudText>
+    <ShiftAutocomplete TEntitySet="UserSelectItem"
+                       Endpoint="api"
+                       EntitySet="Users"
+                       Label="User"
+                       Clearable="true"
+                       @bind-Value="Model.Property"
+                       For="() => Model.Property" />
+    <MudText Typo="Typo.body2" Class="mt-2">Message of the form (ValidationMessage): <ValidationMessage For="() => Model.Property" /></MudText>
+    <MudText Typo="Typo.body2" Class="mt-2">Value that the form will save: <b>@(Model.Property?.Text ?? "(empty)")</b></MudText>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="mt-2" OnClick="() => FormIsValid = form.Validate()">Check the form (like Save)</MudButton>
+    <MudText Typo="Typo.body2" Class="mt-1">Form is valid: <b>@(FormIsValid?.ToString() ?? "(not checked)")</b></MudText>
+</EditForm>
+
+<MudText Typo="Typo.h6" Class="mt-8">2. Server error</MudText>
+<MudText Typo="Typo.body2" Class="mb-2">The server answers 404. The list shows an error line with a Retry button, and the spinner stops.</MudText>
+<ShiftAutocomplete TEntitySet="UserSelectItem"
+                   Endpoint="api"
+                   EntitySet="404"
+                   Label="User (server error)"
+                   @bind-Value="ErrorValue" />
+
+<MudText Typo="Typo.h6" Class="mt-8">3. Slow answer</MudText>
+<MudText Typo="Typo.body2" Class="mb-2">The server answers after 3 seconds. Click the field and press Tab at once: the list does not open later.</MudText>
+<ShiftAutocomplete TEntitySet="UserSelectItem"
+                   Endpoint="api"
+                   EntitySet="SlowUsers"
+                   Label="User (slow server)"
+                   @bind-Value="SlowValue" />
 
 @code {
-    User TheItem = new();
-
+    RequiredPropertyDTO<ShiftEntitySelectDTO> Model = new();
+    ShiftEntitySelectDTO? ErrorValue;
+    ShiftEntitySelectDTO? SlowValue;
+    bool? FormIsValid;
 }

@@ -1,12 +1,16 @@
-﻿@using ShiftBlazor.Tests.Viewer.Components.ShiftEntityForm;
+﻿@* ShiftAutocomplete with a Quick Add button. The test API (ShiftBlazor.Tests.API) must run on http://localhost:5272. *@
+@using ShiftBlazor.Tests.Viewer.Components.ShiftEntityForm
 
-<ShiftAutocompleteWithQuickAdd T="ShiftEntitySelectDTO"
-                               TEntitySet="User"
-                               EntitySet="Users"
-                               DataValueField="@nameof(User.ID)"
-                               DataTextField="@nameof(User.Name)"
-                               Label="Autocomplete"
-                               QuickAddComponentType="typeof(ShiftEntityFormTest1)"
-                               TQuickAdd="User">
+<ShiftAutocomplete TEntitySet="UserSelectItem"
+                   Endpoint="api"
+                   EntitySet="Users"
+                   Label="User"
+                   QuickAddComponentType="typeof(ShiftEntityFormTest1)"
+                   @bind-Value="Value" />
 
-</ShiftAutocompleteWithQuickAdd>
+<br />
+Selected user: @(Value?.Text ?? "(empty)")
+
+@code {
+    ShiftEntitySelectDTO? Value;
+}
