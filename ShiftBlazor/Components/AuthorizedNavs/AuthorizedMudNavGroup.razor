@@ -2,6 +2,6 @@
 @namespace ShiftSoftware.ShiftBlazor.Components
 
 @{
-    if (TypeAuthActions is null || TypeAuthActions.Any(x => TypeAuthService.Can(x, TypeAuth.Core.Access.Read) || TypeAuthService.Can(x, TypeAuth.Core.Access.Write) || TypeAuthService.Can(x, TypeAuth.Core.Access.Delete)))
+    if (TypeAuthActions is null || TypeAuthActions.Any(x => TypeAuthService.CanSee(x, TypeAuth.Core.Access.Read, TypeAuth.Core.Access.Write, TypeAuth.Core.Access.Delete)))
         base.BuildRenderTree(__builder);
 }
