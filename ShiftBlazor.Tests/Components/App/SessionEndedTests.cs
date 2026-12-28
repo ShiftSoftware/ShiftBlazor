@@ -171,6 +171,7 @@ public class SessionEndedTests : ShiftBlazorTestContext
         Assert.Equal(2, sent);
         Assert.Equal(1, Errors);
         Assert.Empty(form.FindAll(Banner));
+        Assert.False(form.FindAll("footer button").Last().HasAttribute("disabled")); // The user can correct it and save again.
     }
 
     [Fact]
@@ -196,6 +197,46 @@ public class SessionEndedTests : ShiftBlazorTestContext
 
         Assert.Empty(form.FindAll(Banner));
     }
+
+    [Fact]
+    public async Task APageThatStopsTheEditingByItselfHasNoBanner()
+    {
+        await SaveInAnEndedSession(new SessionEndedException("The session has ended."));
+        Session.SessionChanged(new("signedIn", "1"));
+        form.WaitForElement(Banner);
+
+        form.Render(parameters => parameters.Add(p => p.Mode, FormModes.View));
+
+        Assert.Empty(form.FindAll(Banner));
+    }
+
+    [Fact]
+    public async Task TwoSavesAtOnceDoNotKeepAFormThatIsGone()
+    {
+        Open();
+        var gate = new TaskCompletionSource();
+        MockHttp.When(HttpMethod.Post, BaseUrl.AddUrlPath("Late")).Respond(_ =>
+        {
+            sent++;
+            End();
+            throw new SessionEndedException("The session has ended.");
+        });
+        form = Render<ShiftEntityForm<SampleDTO>>(parameters => parameters
+            .Add(p => p.Endpoint, "Late").Add(p => p.Value, new SampleDTO { Name = "Typed", LastName = "Typed" })
+            .Add(p => p.OnTaskStart, async (ShiftSoftware.ShiftBlazor.Utils.ShiftEvent<FormTasks> _) => await gate.Task));
+        var listeners = Listeners;
+        var saves = new[] { Save(), Save() };
+        gate.SetResult();
+        await Task.WhenAll(saves);
+        Assert.Equal(2, sent);
+
+        await form.InvokeAsync(() => form.Instance.Dispose());
+
+        Assert.Equal(listeners, Listeners);
+    }
+
+    private int Listeners => ((Delegate?)typeof(IdentitySession)
+        .GetField("EndedChanged", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(Session))?.GetInvocationList().Length ?? 0;
 
     // The save button would change the record that the user wanted to copy.
     [Fact]
