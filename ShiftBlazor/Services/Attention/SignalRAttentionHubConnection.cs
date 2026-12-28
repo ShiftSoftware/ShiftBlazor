@@ -15,21 +15,38 @@ namespace ShiftSoftware.ShiftBlazor.Services;
 internal sealed class SignalRAttentionHubConnection : IAttentionHubConnection
 {
     private readonly HubConnection connection;
+    private readonly IdentitySession? identityStore;
+    private Func<Task>? reconnected;
+    private bool started;
 
     public SignalRAttentionHubConnection(string hubUrl, IServiceProvider services)
     {
+        // IdentitySession may be absent in hosts without ShiftIdentity wired — the hub
+        // then connects unauthenticated and the server's [Authorize] rejects it, which
+        // is the correct outcome (no token → no real-time, same as any secured call).
+        identityStore = services.GetService<IdentitySession>();
         connection = new HubConnectionBuilder()
             .WithUrl(hubUrl, options =>
             {
-                // IdentitySession may be absent in hosts without ShiftIdentity wired — the hub
-                // then connects unauthenticated and the server's [Authorize] rejects it, which
-                // is the correct outcome (no token → no real-time, same as any secured call).
-                var identityStore = services.GetService<IdentitySession>();
                 if (identityStore is not null)
                     options.AccessTokenProvider = async () => (await identityStore.GetTokenAsync())?.Token;
             })
             .WithAutomaticReconnect()
             .Build();
+        if (identityStore is not null) identityStore.Changed += OnSessionChanged;
+    }
+
+    // Automatic reconnect stops after four tries, and the hub refuses each of them while the session is ended.
+    private async void OnSessionChanged()
+    {
+        if (!started || connection.State != HubConnectionState.Disconnected) return;
+        try
+        {
+            if (await identityStore!.GetTokenAsync() is null) return;
+            await connection.StartAsync();
+            if (reconnected is not null) await reconnected();
+        }
+        catch (Exception) { } // Best effort, like the updates themselves.
     }
 
     public string? ConnectionId => connection.ConnectionId;
@@ -37,17 +54,28 @@ internal sealed class SignalRAttentionHubConnection : IAttentionHubConnection
     public void OnAttentionRaised(Func<AttentionRealtimePayload, Task> handler) =>
         connection.On(AttentionRealtime.MessageName, handler);
 
-    public void OnReconnected(Func<Task> handler) =>
+    public void OnReconnected(Func<Task> handler)
+    {
+        reconnected = handler;
         connection.Reconnected += _ => handler();
+    }
 
-    public Task StartAsync() => connection.StartAsync();
+    public Task StartAsync()
+    {
+        started = true;
+        return connection.StartAsync();
+    }
 
     public Task SendAsync(string method, string entityType) => connection.SendAsync(method, entityType);
 
     public Task SendAsync(string method, string entityType, string entityId, string? scope) =>
         connection.SendAsync(method, entityType, entityId, scope);
 
-    public ValueTask DisposeAsync() => connection.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        if (identityStore is not null) identityStore.Changed -= OnSessionChanged;
+        return connection.DisposeAsync();
+    }
 }
 
 /// <summary>Builds <see cref="SignalRAttentionHubConnection"/>s; the default registration in <c>AddShiftBlazor</c>.</summary>

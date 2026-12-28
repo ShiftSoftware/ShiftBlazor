@@ -41,6 +41,7 @@
         </Found>
     </Router>
 </CascadingValue>
+<SessionEnded OwnSignInPage="@(IdentityHostingType == ShiftIdentityHostingTypes.Internal)" />
 
 @code {
     [Inject] IServiceProvider ServiceProvider { get; set; } = default!;

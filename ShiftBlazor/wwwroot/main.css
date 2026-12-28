@@ -49,6 +49,26 @@
     max-height: calc(100vh - 175px);
 }
 
+/* Above the footer, so it never covers the save button. While the footer of a long form is out of view, it stays at the
+   bottom of the screen. */
+.shift-save-again {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-shrink: 0;
+}
+
+/* A light green that covers what is behind it, with dark green text. The mix also fits a dark theme. */
+.mud-alert.shift-save-again,
+.mud-alert.shift-save-again .mud-alert-icon {
+    color: color-mix(in srgb, var(--mud-palette-success) 35%, var(--mud-palette-text-primary));
+}
+
+.mud-alert.shift-save-again {
+    background-color: color-mix(in srgb, var(--mud-palette-success) 14%, var(--mud-palette-surface));
+    font-weight: 700;
+}
+
 .shift-toolbar-header > :last-child {
     margin-inline-end: -12px;
 }
