@@ -1,0 +1,13 @@
+@namespace ShiftSoftware.ShiftBlazor.Tests.Components.Filters
+@using global::ShiftBlazor.Tests.Shared.DTOs
+@using ShiftSoftware.ShiftBlazor.Components
+
+@* The same list shown in a pop-up (DialogService.ShowAsync), like a picker of the page's rows. The pop-up's providers
+   come from the test's host (IncludeMudProviders). *@
+<ShiftList T="TestItem" EntitySet="TestItem" EnableFilterPanel FilterPanelDefaultOpen DisableIdFilter>
+    <ChildContent>
+        <StringFilter T="TestItem" TProperty="string" Property="x => x.StringType" Label="Text" />
+
+        <PropertyColumn Property="x => x.StringType" />
+    </ChildContent>
+</ShiftList>

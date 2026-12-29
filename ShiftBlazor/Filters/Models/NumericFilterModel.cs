@@ -6,6 +6,19 @@ namespace ShiftSoftware.ShiftBlazor.Filters.Models;
 
 public class NumericFilterModel : FilterModelBase
 {
+    // Numbers have no "Not starts with" / "Not ends with".
+    private static readonly ODataOperator[] Operators =
+    [
+        ODataOperator.Equal, ODataOperator.NotEqual,
+        ODataOperator.GreaterThan, ODataOperator.GreaterThanOrEqual,
+        ODataOperator.LessThan, ODataOperator.LessThanOrEqual,
+        ODataOperator.StartsWith, ODataOperator.EndsWith,
+        ODataOperator.Contains, ODataOperator.NotContains,
+        ODataOperator.IsNotEmpty, ODataOperator.IsEmpty,
+    ];
+
+    public override IReadOnlyList<ODataOperator> AvailableOperators => Operators;
+
     public override bool HasValue()
     {
         return Value != null;

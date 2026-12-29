@@ -1,10 +1,17 @@
 ﻿@inherits FilterUIBase
 
-<MudSelectExtended T="bool?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Clearable AnchorOrigin="Origin.BottomCenter">
-	<MudSelectItem T="bool?" Value="true">True</MudSelectItem>
-	<MudSelectItem T="bool?" Value="false">False</MudSelectItem>
+@* Yes / No, as in the approved prototype; clearing it (the ✕) means "any".
+   The list opens under the box from its start edge (it used to start at the middle and run off the screen). *@
+<MudSelectExtended T="bool?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Clearable AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" PopoverClass="filter-menu"
+                   ToStringFunc="ToText" Class="@($"{ClassName} {FieldClass}")">
+	<div class="filter-operator-title filter-menu-title">@Label</div>
+	<MudSelectItem T="bool?" Value="true">@ToText(true)</MudSelectItem>
+	<MudSelectItem T="bool?" Value="false">@ToText(false)</MudSelectItem>
 </MudSelectExtended>
 
 @code {
 	private bool? Value => Filter.Value as bool?;
+
+	private static string? ToText(bool? value) => value switch { true => "Yes", false => "No", null => null };
 }

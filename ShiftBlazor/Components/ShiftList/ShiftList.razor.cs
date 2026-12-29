@@ -28,7 +28,7 @@ using System.Text.RegularExpressions;
 namespace ShiftSoftware.ShiftBlazor.Components;
 
 [CascadingTypeParameter(nameof(T))]
-public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponent, ISortableComponent, IFilterableComponent, IShiftList where T : ShiftEntityDTOBase, new()
+public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponent, ISortableComponent, IFilterableComponent, IShiftList, IHeldFirstLoad where T : ShiftEntityDTOBase, new()
 {
     [Inject] ISnackbar Snackbar { get; set; } = default!;
     [Inject] ODataQuery OData { get; set; } = default!;
@@ -505,6 +505,44 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public Dictionary<Guid, FilterModelBase> Filters { get; set; } = [];
     private Debouncer Debouncer { get; set; } = new Debouncer();
     private bool IsFilterPanelOpen { get; set; }
+
+    // The filters the list was last loaded with (see BuildFilter), shown in the find row while the panel is hidden.
+    private List<FilterModelBase> AppliedFilters { get; set; } = [];
+
+    // Operator and value of every visible filter as the list was last loaded with them (see BuildFilter), so the find
+    // row's × can put back what was loaded before it removes a filter.
+    private Dictionary<Guid, (ODataOperator Operator, object? Value)> LoadedFilterState { get; set; } = [];
+
+    private void OpenFilterPanel()
+    {
+        if (!IsFilterPanelOpen)
+            ToggleFilterPanel();
+    }
+
+    // The × of a filter in the find row: the filter goes back to empty (its starting operator, no value) and the list
+    // reloads. Empty, not the page's starting value: a filter the page filled in would otherwise come straight back.
+    // The row shows what the list was loaded with, and the reload sends what the panel's boxes hold, so first every
+    // other filter goes back to how the list was loaded: a change made in the panel without pressing Filter, then
+    // hidden with the panel, is dropped rather than sent by a click on another filter's ×.
+    private void RemoveAppliedFilter(Guid id)
+    {
+        if (!Filters.TryGetValue(id, out var filter) || filter.IsHidden)
+            return;
+
+        foreach (var (key, loaded) in LoadedFilterState)
+        {
+            if (Filters.TryGetValue(key, out var other) && !other.IsHidden)
+            {
+                // Operator before value, as when a saved filter is put back.
+                other.Operator = loaded.Operator;
+                other.Value = loaded.Value;
+            }
+        }
+
+        filter.Value = null;
+        filter.Operator = filter.OriginalState.Operator;
+        Reload();
+    }
     public HashSet<Guid> ActiveOperations { get; set; } = [];
     private CancellationTokenSource? ReloadBlockTokenSource;
     public bool IsLoading { get; set; }
@@ -929,7 +967,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     // Fixed rather than generated so the automatic filter is recognisable later, when a filter the
     // host app declared on ID has to take precedence over it. Each list holds its own Filters
     // dictionary, so sharing the value across lists costs nothing.
-    private static readonly Guid DefaultIdFilterId = new("6bd4e4b6-2a1c-4c05-8e3f-1f0f2f6a51d2");
+    private static readonly Guid DefaultIdFilterId = FilterModelBase.ListIdFilterId;
 
     /// <summary>
     /// Gives the filter panel an ID filter unless the list opted out or declared its own. Filters
@@ -1455,9 +1493,22 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             DataGrid!.FilterDefinitions.Remove(emptyFields[i]);
         }
 
+        FiltersReadByALoad = true;
+
         try
         {
             var filterPanel = Filters.Select(x => x.Value.ToODataFilter().ToString()).Where(x => !string.IsNullOrWhiteSpace(x));
+
+            // What this load is filtered by, for the row shown while the filter panel is hidden (the user's filters
+            // only: a hidden filter is the page's own limit, never shown).
+            AppliedFilters = Filters.Values
+                .Where(x => !x.IsHidden && !string.IsNullOrWhiteSpace(x.ToODataFilter().ToString()))
+                .OrderBy(x => x.UIOptions.Order)
+                .Select(x => x.SummaryCopy())
+                .ToList();
+            LoadedFilterState = Filters
+                .Where(x => !x.Value.IsHidden)
+                .ToDictionary(x => x.Key, x => (x.Value.Operator, x.Value.Value));
 
             // Convert MudBlazor's FilterDefinitions to OData query
             var userFilters = state.FilterDefinitions.ToODataFilter().Select(x => string.Join(" or ", x));
@@ -2044,6 +2095,15 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             Debouncer.Debounce(100, DataGrid!.ReloadServerData);
         }
+    }
+
+    // Set once a load has read the filters (BuildFilter).
+    private bool FiltersReadByALoad;
+
+    void IHeldFirstLoad.ReleaseFirstLoad()
+    {
+        if (ReloadBlockTokenSource?.IsCancellationRequested == false || FiltersReadByALoad)
+            Reload();
     }
 
     private async Task PrintItem(string id)

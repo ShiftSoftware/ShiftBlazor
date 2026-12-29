@@ -8,6 +8,11 @@ namespace ShiftSoftware.ShiftBlazor.Filters.Models;
 
 public class DateFilterModel : FilterModelBase
 {
+    private static readonly ODataOperator[] Operators =
+        [ODataOperator.Equal, ODataOperator.NotEqual, ODataOperator.IsNotEmpty, ODataOperator.IsEmpty];
+
+    public override IReadOnlyList<ODataOperator> AvailableOperators => Operators;
+
     private DefaultConverter<DateTime?> _converter = new DefaultConverter<DateTime?>
     {
         Culture = () => CultureInfo.CurrentCulture,

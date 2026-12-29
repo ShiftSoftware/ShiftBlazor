@@ -1,0 +1,12 @@
+@namespace ShiftSoftware.ShiftBlazor.Tests.Components.Pii
+@using ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Enums
+@using ShiftSoftware.ShiftEntity.Model.Dtos
+
+@* A filter on a protected field that can never be searched (not revealable), so the user has no access to it. *@
+<ShiftList T="PiiSearchList.ContactDTO" EntitySet="protected-contacts" EnableFilterPanel FilterPanelDefaultOpen>
+    <ChildContent>
+        <PropertyColumnExtended Property="x => x.Label" Title="Label" />
+        <StringFilter T="PiiSearchList.ContactDTO" TProperty="string" Property="x => x.Secret!.Display" Label="Secret" />
+    </ChildContent>
+</ShiftList>
