@@ -54,15 +54,10 @@
                 <ChipTemplate Context="tag">
                     @* Native title (browser tooltip) rather than MudTooltip: a Blazor component per chip
                        per row is a heavy cost on large lists. *@
-                    <MudChip @key="tag" T="string" Size="@Size" Style="@ChipStyle(tag.Color)" Value="@tag.Name" title="@(string.IsNullOrWhiteSpace(tag.Description) ? null : tag.Description)" />
+                    <MudChip @key="tag" T="string" Size="@Size" Style="@ColorHelperClass.GetTagStyles(tag.Color)" Value="@tag.Name" title="@(string.IsNullOrWhiteSpace(tag.Description) ? null : tag.Description)" />
                 </ChipTemplate>
             </ShiftChipDisplay>;
 
         base.OnParametersSet();
     }
-
-    private static string ChipStyle(string? color)
-        => string.IsNullOrWhiteSpace(color)
-            ? string.Empty
-            : $"background-color: {color}; color: white;";
 }

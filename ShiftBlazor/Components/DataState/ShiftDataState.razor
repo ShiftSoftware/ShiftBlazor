@@ -1,0 +1,81 @@
+@namespace ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Localization
+@inject ShiftBlazorLocalizer Loc
+
+@*
+    What a component shows in place of its data: loading, empty, failed or not allowed.
+    One component, so that every list and panel says these four things in the same way.
+*@
+
+@switch (State)
+{
+    case DataState.Loading:
+        <div class="shift-data-state shift-data-state-loading" role="status">
+            <span class="shift-visually-hidden">@(Text ?? Loc["GridItemsLoadingText"])</span>
+            @for (var i = 0; i < PlaceholderRows; i++)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="100%" Height="20px" aria-hidden="true" />
+            }
+        </div>
+        break;
+
+    case DataState.Error:
+        <div class="shift-data-state shift-data-state-error" role="alert">
+            <MudAlert Severity="Severity.Error">
+                <div class="shift-data-state-message">
+                    <span>@Text</span>
+                    <div class="shift-data-state-buttons">
+                        @if (OnShowDetail.HasDelegate)
+                        {
+                            <MudButton Size="Size.Small" OnClick="OnShowDetail">@Loc["DropdownViewButtonText"]</MudButton>
+                        }
+                        @if (OnRetry.HasDelegate)
+                        {
+                            <MudButton Class="shift-data-state-retry"
+                                       Size="Size.Small"
+                                       Variant="Variant.Outlined"
+                                       StartIcon="@Icons.Material.Outlined.Refresh"
+                                       OnClick="OnRetry">
+                                @Loc["ListTryAgainButton"]
+                            </MudButton>
+                        }
+                    </div>
+                </div>
+            </MudAlert>
+        </div>
+        break;
+
+    case DataState.NoAccess:
+        <div class="shift-data-state shift-data-state-noaccess" role="status">
+            <MudIcon Icon="@Icons.Material.Outlined.Lock" aria-hidden="true" />
+            <MudText>@(Text ?? Loc["ListNoAccess"])</MudText>
+        </div>
+        break;
+
+    default:
+        <div class="shift-data-state shift-data-state-empty" role="status">
+            <MudText>@(Text ?? Loc["NoItemsFound"])</MudText>
+        </div>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public DataState State { get; set; }
+
+    /// <summary>The message. Every state except <see cref="DataState.Error"/> has a default one.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>Shows a "Try again" button next to an error.</summary>
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+
+    /// <summary>Shows a button next to an error that opens its details.</summary>
+    [Parameter]
+    public EventCallback OnShowDetail { get; set; }
+
+    /// <summary>The number of grey lines while loading.</summary>
+    [Parameter]
+    public int PlaceholderRows { get; set; } = 5;
+}

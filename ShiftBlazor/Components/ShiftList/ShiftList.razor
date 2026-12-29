@@ -1,4 +1,5 @@
 ﻿@namespace ShiftSoftware.ShiftBlazor.Components
+@using ShiftSoftware.ShiftBlazor.Enums
 @using ShiftSoftware.ShiftBlazor.Events
 @using ShiftSoftware.ShiftBlazor.Filters
 @using ShiftSoftware.ShiftEntity.Core.Flags
@@ -19,6 +20,11 @@
 
                         @ToolbarStartTemplate
 
+                        @if (DisableFind)
+                        {
+                            @DeletedRowsChip
+                        }
+
                         <MudSpacer></MudSpacer>
 
                         <ToolbarMenuItems>
@@ -27,8 +33,9 @@
 
                             @if (!DisableReloadButton)
                             {
-                                <MudTooltip Text="Refresh">
+                                <MudTooltip Text="@Loc["Refresh"]">
                                     <MudIconButtonExtended Size="@IconSize"
+                                                           aria-label="@Loc["Refresh"]"
                                                            Icon="@Icons.Material.Outlined.Refresh"
                                                            Color="NavIconFlatColor ? Color.Inherit : Color.Default"
                                                            Disabled="IsLoading"
@@ -47,54 +54,43 @@
                                 </MudTooltip>
                             }
 
-                            @if (!DisableGridEditor)
+                            @if (HasMoreActions)
                             {
-                                <MudTooltip Text="@Loc["ColumnChooserTitle"]">
-                                    <MudIconButtonExtended Size="@IconSize"
-                                                           KeyboardKey="KeyboardKeys.KeyC"
-                                                           Icon="@Icons.Material.Filled.ViewColumn"
-                                                           Color="NavIconFlatColor ? Color.Inherit : Color.Default"
-                                                           aria-label="@Loc["ColumnChooserTitle"]"
-                                                           OnClick="OpenGridEditor" />
-                                </MudTooltip>
-                            }
+                                <div class="shift-list-more" aria-busy="@(ExportIsInProgress ? "true" : "false")">
+                                    <MudTooltip Text="@Loc["ListMoreActions"]">
+                                        <MudMenu Size="@IconSize"
+                                                 Icon="@Icons.Material.Filled.MoreHoriz"
+                                                 aria-label="@Loc["ListMoreActions"]"
+                                                 Color="NavIconFlatColor ? Color.Inherit : Color.Default"
+                                                 AnchorOrigin="Origin.BottomLeft"
+                                                 Style="display: flex; flex-direction: column;">
+                                            @if (!DisableGridEditor)
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.ViewColumn" OnClick="OpenGridEditor">@MenuText(Loc["ColumnChooserTitle"], KeyboardKeys.KeyC)</MudMenuItem>
+                                            }
+                                            @if (RenderExport)
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.FileDownload" Disabled="ExportIsInProgress" OnClick="ExportList">@MenuText(Loc["ExportButtonTitle"], KeyboardKeys.KeyE)</MudMenuItem>
+                                            }
+                                            @if (RenderDeleteFilter)
+                                            {
+                                                @if (!DisableGridEditor || RenderExport)
+                                                {
+                                                    <MudDivider />
+                                                }
+                                                @DeleteFilterOption(Loc["ShowActiveOnlyOption"], false)
+                                                @DeleteFilterOption(Loc["ShowDeletedOnlyOption"], true)
+                                                @DeleteFilterOption(Loc["ShowBothDeletedAndActiveOption"], null)
+                                            }
+                                        </MudMenu>
+                                    </MudTooltip>
 
-                          
-
-                            @if (!DisableDeleteFilter && Values == null)
-                            {
-                                <MudTooltip Text="@Loc["FilterDeletedItemsTitle"]">
-                                    <MudMenu Size="@IconSize"
-                                             Icon="@Icons.Material.Filled.RestoreFromTrash"
-                                             aria-label="@Loc["FilterDeletedItemsTitle"]"
-                                             Color="NavIconFlatColor ? Color.Inherit : Color.Default"
-                                             AnchorOrigin="Origin.BottomLeft"
-                                             Style="display: flex; flex-direction: column;">
-                                        <MudMenuItem OnClick="() => FilterDeleted()">@Loc["ShowBothDeletedAndActiveOption"]</MudMenuItem>
-                                        <MudMenuItem OnClick="() => FilterDeleted(true)">@Loc["ShowDeletedOnlyOption"]</MudMenuItem>
-                                        <MudMenuItem OnClick="() => FilterDeleted(false)">@Loc["ShowActiveOnlyOption"]</MudMenuItem>
-                                    </MudMenu>
-                                </MudTooltip>
-                            }
-
-                            @if (EnableExport && (TypeAuthService is null || TypeAuthService.CanAccess(ShiftSoftware.ShiftEntity.Core.GeneralActionTree.DataGridExport)))
-                            {
-                                <MudTooltip Text="@Loc["ExportButtonTitle"]">
-                                    @if (this.ExportIsInProgress)
+                                    @* Drawn around the button, so the toolbar does not move when an export starts or ends. *@
+                                    @if (ExportIsInProgress)
                                     {
-                                        <MudProgressCircular Class="pa-2" Color="Color.Warning" Size="IconSize" Indeterminate="true" />
+                                        <MudProgressCircular Class="shift-list-export-progress" Color="Color.Warning" Indeterminate="true" />
                                     }
-
-                                    else
-                                    {
-                                        <MudIconButtonExtended Icon="@Icons.Material.Filled.FileDownload"
-                                        KeyboardKey="KeyboardKeys.KeyE"
-                                        Size="@IconSize"
-                                        Color="NavIconFlatColor ? Color.Inherit : Color.Warning"
-                                        aria-label="@Loc["ExportButtonTitle"]"
-                                        OnClick="@ExportList" />
-                                    }
-                                </MudTooltip>
+                                </div>
                             }
 
                             @if (RenderAddButton)
@@ -111,7 +107,7 @@
 
                             @if (MudDialog != null && IsEmbed != true)
                             {
-                                @if (RenderAddButton || !DisableGridEditor || !DisableDeleteFilter || (EnableExport && (TypeAuthService is null || TypeAuthService.CanAccess(ShiftSoftware.ShiftEntity.Core.GeneralActionTree.DataGridExport))))
+                                @if (RenderAddButton || HasMoreActions)
                                 {
                                     <MudDivider Vertical="true" Class="shift-vertical-divider"></MudDivider>
                                 }
@@ -144,6 +140,8 @@
                        stopPropagation keeps keystrokes away from the window-level shortcut handler,
                        so Escape can mean "clear the find" while the box has focus. *@
                     <div class="light-toolbar shift-list-find-bar" @onkeydown:stopPropagation="true">
+                        @DeletedRowsChip
+
                         @* Sits at the start of the row (see the margin rule on its class) because
                            that space is otherwise empty, and because it must be read before the
                            count is — the count is only trustworthy once you know its scope. *@
@@ -206,87 +204,39 @@
 
                 <MudOverlay Visible="IsGridEditorOpen" LockScroll="false" OnClick="@CloseGridEditor" />
                 <MudPopover Open="IsGridEditorOpen" Fixed AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Paper Elevation="8" Class="pa-4">
-                    <MudPaper>
+                    <div class="shift-column-editor" role="dialog" aria-label="@Loc["ColumnChooserTitle"]">
                         @if (DataGrid != null)
                         {
-
-                            <MudDropContainer @ref="_columnsPanelDropContainer" T="Column<T>" Items="@DraggableColumns" ItemsSelector="(item, dropzone) => true"
-                                              ItemDisabled="@((item) => false)" ItemDropped="ColumnOrderUpdated" Class="d-flex flex-wrap flex-grow-1">
-                                <ChildContent>
-                                    <MudStack Spacing="0">
-                                        <MudStack Row="true" Spacing="2" Style="border-bottom: 1px solid var(--mud-palette-table-lines); padding: 0 10px; min-width: 500px;">
-                                            <MudText Typo="Typo.h6">@Loc["ColumnEditorColumnHeader"]</MudText>
-                                            <MudSpacer />
-                                            <MudText Typo="Typo.h6" Style="width: 70px;">@Loc["ColumnEditorVisiblityToggleHeader"]</MudText>
-                                            <MudText Typo="Typo.h6" Style="width: 70px;">@Loc["ColumnEditorStickyToggleHeader"]</MudText>
-                                            <MudIconButton Ripple="false" Disabled Icon="@Icons.Material.Filled.DragIndicator" Size="@Size.Small" Class="drag-icon-options"></MudIconButton>
-                                        </MudStack>
+                            <MudFocusTrap DefaultFocus="DefaultFocus.FirstChild">
+                                <MudDropContainer @ref="_columnsPanelDropContainer" T="Column<T>" Items="@_editorColumns" ItemsSelector="(item, dropzone) => true"
+                                                  ItemDisabled="@((item) => false)" ItemDropped="ColumnOrderUpdated" Class="d-flex flex-column">
+                                    <ChildContent>
+                                        <div class="shift-column-editor-row shift-column-editor-head">
+                                            <span class="shift-column-editor-name">@Loc["ColumnEditorColumnHeader"]</span>
+                                            <span class="shift-column-editor-switch">@Loc["ColumnEditorVisiblityToggleHeader"]</span>
+                                            <span class="shift-column-editor-switch">@Loc["ColumnEditorStickyToggleHeader"]</span>
+                                            <span class="shift-column-editor-move"></span>
+                                        </div>
 
                                         @if (EnableSelection)
                                         {
-                                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Style="border-bottom: 1px solid var(--mud-palette-table-lines); padding: 0 10px;">
-                                                @{
-                                                    var context = DataGrid.RenderedColumns.First();
-                                                }
-                                                <MudText Class="flex-grow-1">@context.Title</MudText>
-
-                                                <MudSpacer />
-
-                                                <MudSwitch T="bool"
-                                                           Ripple="false"
-                                                           Color="Color.Primary"
-                                                           Disabled="@(!(context.Hideable ?? DataGrid.Hideable))"
-                                                           Value="@(!context.Hidden)"
-                                                           ValueChanged="@context.ToggleAsync"
-                                                           Style="width: 70px;" />
-
-                                                <MudSwitch T="bool"
-                                                           Ripple="false"
-                                                           Color="Color.Primary"
-                                                           Style="width: 70px;"
-                                                           Value="@context.StickyLeft"
-                                                           ValueChanged="(x) => ToggleSticky(context, x)" />
-
-                                                <MudIconButton Ripple="false" Disabled Icon="@context.DataGrid.DragIndicatorIcon" Size="@Size.Small" Class="drag-icon-options"></MudIconButton>
-                                            </MudStack>
+                                            @ColumnEditorRow(DataGrid.RenderedColumns.First(), false)
                                         }
-                                        <MudDropZone T="Column<T>" Class="flex-grow-1" AllowReorder="true" Style="@($"overflow: auto;max-height: {GridEditorHeight};")" />
+
+                                        <MudDropZone T="Column<T>" AllowReorder="true" Style="@($"overflow: auto;max-height: {GridEditorHeight};")" />
 
                                         <MudButtonGroup>
                                             <MudButton OnClick="ResetColumnSettings" FullWidth>@Loc["ColumnEditorResetSettingsButton"]</MudButton>
                                             <MudButton OnClick="CloseGridEditor" FullWidth>@Loc["ColumnEditorCloseMenuButton"]</MudButton>
                                         </MudButtonGroup>
-                                    </MudStack>
-                                </ChildContent>
-                                <ItemRenderer>
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Style="border-bottom: 1px solid var(--mud-palette-table-lines); padding: 0 10px;">
-
-                                        <MudText Class="flex-grow-1">@context.Title</MudText>
-
-                                        <MudSpacer />
-
-                                        <MudSwitch T="bool"
-                                                   Ripple="false"
-                                                   Color="Color.Primary"
-                                                   Disabled="@(!(context.Hideable ?? DataGrid.Hideable))"
-                                                   Style="width: 70px;"
-                                                   Value="@(!context.Hidden)"
-                                                   ValueChanged="@context.ToggleAsync" />
-
-                                        <MudSwitch T="bool"
-                                                   Ripple="false"
-                                                   Color="Color.Primary"
-                                                   Style="width: 70px;"
-                                                   Value="@context.StickyLeft"
-                                                   ValueChanged="(x) => ToggleSticky(context, x)" />
-
-                                        <MudIconButton Ripple="false" Icon="@context.DataGrid.DragIndicatorIcon" Size="@Size.Small" Class="drag-icon-options"></MudIconButton>
-                                    </MudStack>
-                                </ItemRenderer>
-                            </MudDropContainer>
-
+                                    </ChildContent>
+                                    <ItemRenderer>
+                                        @ColumnEditorRow(context, true)
+                                    </ItemRenderer>
+                                </MudDropContainer>
+                            </MudFocusTrap>
                         }
-                    </MudPaper>
+                    </div>
                 </MudPopover>
             </header>
 
@@ -333,7 +283,10 @@
                 <NoRecordsContent>
                     @if (!string.IsNullOrWhiteSpace(ErrorMessage))
                     {
-                        <MudAlert Severity="Severity.Error">@ErrorMessage</MudAlert>
+                        <ShiftDataState State="DataState.Error"
+                                        Text="@ErrorMessage"
+                                        OnRetry="@(() => DataGrid!.ReloadServerData())"
+                                        OnShowDetail="ShowErrorDetail" />
                     }
                     else if (IsFindActive && FindTotalCount > 0)
                     {
@@ -358,12 +311,12 @@
                     }
                     else
                     {
-                        <MudText>@Loc["NoItemsFound"]</MudText>
+                        <ShiftDataState State="DataState.Empty" />
                     }
                 </NoRecordsContent>
 
                 <LoadingContent>
-                    <MudText>@Loc["GridItemsLoadingText"]</MudText>
+                    <ShiftDataState State="DataState.Loading" />
                 </LoadingContent>
 
                 <Columns>
@@ -375,15 +328,15 @@
                                         Filterable="false" Editable="false" StickyLeft Title="@Loc["SelectColumnHeaderText"]">
                             <HeaderTemplate>
                                 <MudTooltip Text="@Loc["SelectAllButtonTitle"]">
-                                    <MudCheckBox T="bool" Size="@IconSize" Value="@SelectState.All" ValueChanged="SelectAll" />
+                                    <MudCheckBox T="bool?" Size="@IconSize" aria-label="@Loc["SelectAllButtonTitle"]" Value="@SelectAllValue" ValueChanged="@(() => SelectAll(SelectAllValue != true))" />
                                 </MudTooltip>
                             </HeaderTemplate>
                             <CellTemplate>
                                 @{
-                                    var isSelected = SelectState.All || SelectState.Contains(context.Item);
+                                    var isSelected = SelectState.IsSelected(context.Item);
                                     Func<bool, Task> changeHandler = (x) => SelectRow(context.Item);
                                 }
-                                <MudCheckBox T="bool" Size="@IconSize" Value="@isSelected" ValueChanged="@changeHandler" />
+                                <MudCheckBox T="bool" Size="@IconSize" aria-label="@Loc["ListSelectRow", context.Item.ID ?? ""]" Value="@isSelected" ValueChanged="@changeHandler" />
                             </CellTemplate>
                         </TemplateColumn>
                     }
@@ -399,7 +352,7 @@
 
                     @if (_autoAttention)
                     {
-                        <TemplateColumn T="T" Title="" Sortable="false" Filterable="false" HeaderStyle="width: 0;">
+                        <TemplateColumn T="T" Tag="@("attention-column")" Title="" Sortable="false" Filterable="false" HeaderStyle="width: 0;">
                             <CellTemplate>
                                 @{ var attnSeverity = GetAttentionSeverity?.Invoke(context.Item); }
                                 <AttentionInlineIndicator Severity="@attnSeverity" />
@@ -418,7 +371,7 @@
                     {
                         var color = PrintConfig?.Color ?? Color.Default;
                         var icon = PrintConfig?.Icon ?? Icons.Material.Filled.Print;
-                        <TemplateColumn HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="Print">
+                        <TemplateColumn Tag="@("print-column")" HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="Print">
                             <CellTemplate>
                                 <div>
                                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="@color" StartIcon="@icon" OnClick="() => PrintItem(context.Item.ID!)">Print</MudButton>
@@ -429,7 +382,7 @@
 
                     @if (!DisableActionColumn && ComponentType != null)
                     {
-                        <TemplateColumn HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="@Loc["ActionsColumnHeaderText"]">
+                        <TemplateColumn Tag="@ActionsColumnTag" HeaderStyle="width: 0;" Sortable="false" Filterable="false" Title="@Loc["ActionsColumnHeaderText"]">
                             
                             <CellTemplate>
                                 @if (ActionsTemplate == null)
@@ -455,8 +408,8 @@
                 <PagerContent>
                     @if (EnableSelection && SelectState.Count > 0)
                     {
-                        <MudText Style="padding-inline: 20px 2px;" Typo="Typo.body2">@Loc["SelectedItemsCounterLabel", SelectState.Count, SelectState.Total]</MudText>
-                        <MudIconButton OnClick="@SelectState.Clear" Size="Size.Small" Icon="@Icons.Material.Filled.Close" />
+                        <MudText Style="padding-inline: 20px 2px;" Typo="Typo.body2">@Loc["SelectedItemsCounterLabel", SelectState.Count, SelectState.ListTotal]</MudText>
+                        <MudIconButton Class="shift-list-clear-selection" aria-label="@Loc["ListClearSelection"]" title="@Loc["ListClearSelection"]" OnClick="ClearSelection" Size="Size.Small" Icon="@Icons.Material.Filled.Close" />
                     }
 
                     @* EnableVirtualization is render-only (virtualizes the current page's rows), so it no longer hides the pager. *@
@@ -470,12 +423,99 @@
         </CascadingValue>
     </MudPaper>
 }
+else if (!IsEmbed)
+{
+    @* Inside a form the list is one part of a page that does work for this user, so there it stays
+       hidden. On its own, an empty page would look broken. *@
+    <MudPaper Elevation="25" Outlined="Outlined">
+        @if (!DisableHeaderToolbar)
+        {
+            <MudToolBar Style="@ToolbarStyle" Dense="@Dense" Class="light-toolbar shift-toolbar-header">
+                <MudIcon Size="@IconSize" Icon="@IconSvg"></MudIcon>
+                <MudText Class="px-4" Style="margin:0;">@(Title ?? Loc["ListDefaultTitle"])</MudText>
+            </MudToolBar>
+        }
+        <ShiftDataState State="DataState.NoAccess" />
+    </MudPaper>
+}
 
 @code {
+    // Tells the user why deleted rows are in the list, also when the menu that turned them on is closed.
+    private RenderFragment? DeletedRowsChip => !ShowsDeletedRows ? null :
+        @<MudChip T="string" Class="shift-list-deleted-chip" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined"
+                  Icon="@Icons.Material.Filled.RestoreFromTrash" OnClose="@(() => FilterDeleted(false))">
+            <span class="shift-list-deleted-chip-text" title="@DeletedRowsText">@DeletedRowsText</span>
+        </MudChip>;
+
+    private string DeletedRowsText => Loc[DeletedFilter == true ? "ListShowingDeletedOnly" : "ListShowingAll"];
+
+    private static RenderFragment MenuText(string text, KeyboardKeys key) =>
+        @<span class="shift-list-menu-text">
+            <span>@text</span>
+            <kbd aria-hidden="true">Alt+@IShortcutComponent.CleanKeyName(key.ToString())</kbd>
+        </span>;
+
+    private RenderFragment DeleteFilterOption(string text, bool? deleted)
+    {
+        var active = ShowsDeletedRows ? DeletedFilter == deleted : deleted == false;
+
+        return @<MudMenuItem Icon="@(active ? Icons.Material.Filled.RadioButtonChecked : Icons.Material.Filled.RadioButtonUnchecked)"
+                             role="menuitemradio"
+                             aria-checked="@(active ? "true" : "false")"
+                             OnClick="() => FilterDeleted(deleted)">@text</MudMenuItem>;
+    }
+
     private MudDropContainer<Column<T>>? _columnsPanelDropContainer { get; set; }
+    private readonly List<Column<T>> _editorColumns = [];
+    private readonly Dictionary<(Column<T> Column, int Step), MudIconButton?> _moveButtons = [];
+
+    private RenderFragment ColumnEditorRow(Column<T> column, bool movable) =>
+        @<div class="shift-column-editor-row">
+            <span class="shift-column-editor-name" title="@column.Title">@column.Title</span>
+
+            <MudSwitch T="bool"
+                       Ripple="false"
+                       Color="Color.Primary"
+                       Class="shift-column-editor-switch"
+                       aria-label="@Loc["ColumnEditorShowColumn", column.Title ?? ""]"
+                       Disabled="@(!(column.Hideable ?? DataGrid!.Hideable))"
+                       Value="@(!IsHidden(column))"
+                       ValueChanged="@column.ToggleAsync" />
+
+            <MudSwitch T="bool"
+                       Ripple="false"
+                       Color="Color.Primary"
+                       Class="shift-column-editor-switch"
+                       aria-label="@Loc["ColumnEditorPinColumn", column.Title ?? ""]"
+                       Value="@column.StickyLeft"
+                       ValueChanged="(x) => ToggleSticky(column, x)" />
+
+            <span class="shift-column-editor-move">
+                @if (movable)
+                {
+                    <MudIconButton @ref="_moveButtons[(column, -1)]"
+                                   Icon="@Icons.Material.Filled.KeyboardArrowUp"
+                                   Size="Size.Small"
+                                   aria-label="@Loc["ColumnEditorMoveUp", column.Title ?? ""]"
+                                   Disabled="@(!CanMove(column, -1))"
+                                   OnClick="() => MoveColumnByButton(column, -1)" />
+                    <MudIconButton @ref="_moveButtons[(column, 1)]"
+                                   Icon="@Icons.Material.Filled.KeyboardArrowDown"
+                                   Size="Size.Small"
+                                   aria-label="@Loc["ColumnEditorMoveDown", column.Title ?? ""]"
+                                   Disabled="@(!CanMove(column, 1))"
+                                   OnClick="() => MoveColumnByButton(column, 1)" />
+                    @* Only for the mouse: the two buttons above do the same for the keyboard and for touch. *@
+                    <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Class="drag-icon-options" aria-hidden="true" />
+                }
+            </span>
+        </div>;
 
     internal void DropContainerHasChanged()
     {
+        // Changed in place: the editor draws itself again at once, before it gets new parameters.
+        _editorColumns.Clear();
+        _editorColumns.AddRange(DraggableColumns);
         _columnsPanelDropContainer?.Refresh();
     }
 

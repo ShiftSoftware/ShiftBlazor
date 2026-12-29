@@ -1,0 +1,14 @@
+<ShiftList T="User"
+           EntitySet="Users"
+           PageSize="5">
+
+    <PropertyColumn Property="x => x.Name" />
+    <ForeignColumn T="User"
+                   TProperty="string"
+                   TEntity="User"
+                   Property="x => x.ID"
+                   Title="Created by"
+                   EntitySet="IdentityPublicUser"
+                   Endpoint="odata"
+                   ForeignTextField="Name" />
+</ShiftList>

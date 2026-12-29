@@ -33,7 +33,7 @@
                 @* Every cell gets a native HTML title unconditionally (see PropertyColumnExtended). *@
                 if (IsButtonColumn)
                 {
-                    <a @onclick="() => OpenDialogForm(GetKey(context.Item))" @onclick:preventDefault="true" @onclick:stopPropagation="true" href="@GetUrl(GetKey(context.Item))">
+                    <a class="shift-form-link" @onclick="() => OpenDialogForm(GetKey(context.Item))" @onclick:preventDefault="true" @onclick:stopPropagation="true" href="@GetUrl(GetKey(context.Item))">
                         @if (ButtonTemplate == null)
                         {
                             var buttonText = value?.ToString();

@@ -351,8 +351,9 @@ self.onmessage = async (event) => {
     try {
         let rows;
 
-        if (Array.isArray(values) && values.length) {
-            rows = values;
+        // Without a URL the rows are already here, even when there are none of them.
+        if (!urlValue || (Array.isArray(values) && values.length)) {
+            rows = values ?? [];
         }
         else {
             const response = await fetch(urlValue, { headers, method: "GET" })

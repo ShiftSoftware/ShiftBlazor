@@ -141,16 +141,21 @@
         return item.ID;
     }
 
+    private Type? RouteOwner;
+    private string? RouteTemplate;
+
     protected string GetUrl(string? id)
     {
-        var attr = Misc.GetAttribute<RouteAttribute>(FormComponent);
-
-        if (attr != null)
+        // This runs for every cell of every render, so the route is read from the form only once.
+        if (FormComponent != RouteOwner)
         {
-            var path = Regex.Replace(attr.Template, "\\{.+\\}", id ?? "");
-            return path + ShiftModal.GenerateQueryString(FormParameters);
+            RouteOwner = FormComponent;
+            RouteTemplate = Misc.GetAttribute<RouteAttribute>(FormComponent)?.Template;
         }
-        return "";
+
+        return RouteTemplate == null
+            ? ""
+            : Regex.Replace(RouteTemplate, "\\{.+\\}", id ?? "") + ShiftModal.GenerateQueryString(FormParameters);
     }
 
     protected async Task OpenDialogForm(string? id)
@@ -161,7 +166,7 @@
     }
 
     public RenderFragment<CellContext<T>> Template => (context) =>
-    @<a @onclick="() => OpenDialogForm(GetKey(context.Item))" @onclick:preventDefault="true" @onclick:stopPropagation="true" href="@GetUrl(GetKey(context.Item))">
+    @<a class="shift-form-link" @onclick="() => OpenDialogForm(GetKey(context.Item))" @onclick:preventDefault="true" @onclick:stopPropagation="true" href="@GetUrl(GetKey(context.Item))">
         
         @{
             var content = FormatContent(base.CellContent(context.Item));

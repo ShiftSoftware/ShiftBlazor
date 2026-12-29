@@ -1,8 +1,8 @@
-﻿@using System.Linq.Expressions;
-<ShiftList T="User"
+﻿<ShiftList T="User"
            Title="Yahoo users only"
-           Where="@Where"
            EntitySet="Users">
+
+    <StringFilter T="User" TProperty="string" Property="x => x.Email" Value="@EmailContains" Operator="ODataOperator.Contains" Hidden />
 
     <PropertyColumn Property="x => x.Name" />
     <PropertyColumn Property="x => x.Email" />
@@ -10,5 +10,5 @@
 
 @code {
     [Parameter]
-    public Expression<Func<User, bool>> Where { get; set; } = (x) => x.Email.EndsWith("yahoo.com");
+    public string EmailContains { get; set; } = "yahoo.com";
 }

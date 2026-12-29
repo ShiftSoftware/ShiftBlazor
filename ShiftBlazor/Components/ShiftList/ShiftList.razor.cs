@@ -63,9 +63,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public List<T>? Values { get; set; }
 
     /// <summary>
-    /// An event triggered when the state of Values has changed.
+    /// Does nothing: the list never changes <see cref="Values"/>.
     /// </summary>
     [Parameter]
+    [Obsolete("The list never changes Values, so this event never fires. Use OnDataLoaded to know when rows are loaded")]
     public EventCallback<List<T>> ValuesChanged { get; set; }
 
     /// <summary>
@@ -101,6 +102,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     /// </summary>
     [Parameter]
     public Dictionary<string, object>? AddDialogParameters { get; set; }
+
+    /// <summary>
+    /// Gives this list its own column layout. Without it, all lists of the same entity share one.
+    /// Set it when two lists of one entity need different columns. Use a fixed text, because the
+    /// layout is saved under it. Until the user changes this list, it starts from the shared layout.
+    /// </summary>
+    [Parameter]
+    public string? ListId { get; set; }
 
     /// <summary>
     /// Enable row selection.
@@ -274,13 +283,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public RenderFragment? ToolbarControlsTemplate { get; set; }
 
     /// <summary>
-    /// When true, the header toolbar will not be rendered.
+    /// When true, the header toolbar will not be rendered, and neither are the buttons in it.
     /// </summary>
     [Parameter]
     public bool DisableHeaderToolbar { get; set; }
 
     /// <summary>
     /// When true, the Action Column will not be rendered.
+    /// This is the only "Disable" option that is on by default: set it to false to show the column.
     /// </summary>
     [Parameter]
     public bool DisableActionColumn { get; set; } = true;
@@ -292,10 +302,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public bool DisableDeleteFilter { get; set; }
 
     /// <summary>
-    /// When true, the Column Chooser will not be rendered.
+    /// Does nothing. Use <see cref="DisableGridEditor"/> to hide the column editor.
     /// </summary>
     [Parameter]
-    [Obsolete("ColumnChooser is replaced with GridEditor")]
+    [Obsolete("ColumnChooser is replaced with GridEditor. Use DisableGridEditor instead")]
     public bool DisableColumnChooser { get; set; }
 
     /// <summary>
@@ -329,13 +339,24 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public EventCallback<object?> OnFormClosed { get; set; }
 
     /// <summary>
-    /// Fires when DataGrid is loaded.
+    /// Fires once, when the grid is created and before its first rows are loaded.
+    /// To run code when the rows are there, use <see cref="OnDataLoaded"/>.
     /// </summary>
     [Parameter]
     public EventCallback OnLoad { get; set; }
 
+    /// <summary>
+    /// Fires each time the list has loaded a page of rows: the first load, and every later page, sort, filter and reload.
+    /// It gives all the rows of the page and the total number of rows. It does not fire when the load fails.
+    /// </summary>
     [Parameter]
-    [Obsolete("Use OnSelectStateChanged instead")]
+    public EventCallback<GridData<T>> OnDataLoaded { get; set; }
+
+    /// <summary>
+    /// Does nothing. Use <see cref="OnSelectStateChanged"/>.
+    /// </summary>
+    [Parameter]
+    [Obsolete("This event never fires. Use OnSelectStateChanged instead")]
     public EventCallback<HashSet<T>> OnSelectedItemsChanged { get; set; }
     
     [Parameter]
@@ -364,6 +385,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     /// </summary>
     [Parameter]
     public int? PageSize { get; set; }
+
+    /// <summary>
+    /// The page sizes that the user can choose from. When null: 5, 10, 50, 100, 250, 500 and 1000.
+    /// <see cref="PageSize"/> is always one of the choices. When the size that the user chose before is no
+    /// longer in the list, the list starts with <see cref="PageSize"/>, or else with the smallest size.
+    /// </summary>
+    [Parameter]
+    public int[]? PageSizeOptions { get; set; }
 
     /// <summary>
     /// Enable and show Export button.
@@ -426,6 +455,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     [Parameter]
     public bool SelectOnRowClick { get; set; } = false;
 
+    /// <summary>
+    /// Shows a button in the toolbar that opens the filter panel. Off by default.
+    /// </summary>
     [Parameter]
     public bool EnableFilterPanel { get; set; }
 
@@ -447,12 +479,18 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     [Parameter]
     public RenderFragment? FilterTemplate {  get; set; }
 
+    /// <summary>
+    /// Adds a column with a Print button to every row. Off by default.
+    /// </summary>
     [Parameter]
     public bool EnablePrintColumn { get; set; }
 
     [Parameter]
     public PrintFormConfig? PrintConfig { get; set; }
 
+    /// <summary>
+    /// When true, the Refresh button will not be rendered.
+    /// </summary>
     [Parameter]
     public bool DisableReloadButton { get; set; }
 
@@ -489,15 +527,18 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     internal bool RenderAddButton = false;
     internal int SelectedPageSize;
     internal int[] PageSizes = [ 5, 10, 50, 100, 250, 500, 1000 ];
+    // Found by its tag, because an app can have its own column with the title "Actions".
+    private const string ActionsColumnTag = "actions-column";
     internal bool? deleteFilter = false;
     internal string? ErrorMessage;
+    private string? ErrorDetail;
     private ITypeAuthService? TypeAuthService;
     private string ToolbarStyle = string.Empty;
     internal SortMode SortMode = SortMode.Multiple;
     public ODataFilterGenerator ODataFilters { get; private set; } = new ODataFilterGenerator(true);
     private string PreviousFilters = string.Empty;
     private bool ReadyToRender = false;
-    private bool IsModalOpen = false;
+    internal bool IsModalOpen { get; private set; }
     private bool IsGridEditorOpen = false;
     private bool IsDeleteColumnHidden = true;
     private DotNetObjectReference<ShiftList<T>>? dotNetRef;
@@ -526,7 +567,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     // The page exactly as the server returned it. Find narrows a copy, so clearing the box restores
     // the page without another request.
-    private List<T> PageItems = [];
+    internal List<T> PageItems = [];
     private int PageTotalItems;
 
     // Set just before ReloadServerData so ServerReload knows to answer from PageItems instead of
@@ -788,7 +829,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     {
         var builder = new CssBuilder()
             .AddClass("is-deleted", item.IsDeleted)
-            .AddClass("is-selected", SelectState.All || SelectState.Contains(item));
+            .AddClass("is-selected", SelectState.IsSelected(item));
 
         if (GetAttentionSeverity is not null)
         {
@@ -908,19 +949,24 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                         ? SortMode.Single
                         : SortMode.Multiple;
 
+        if (PageSizeOptions?.Where(x => x > 0).Distinct().Order().ToArray() is { Length: > 0 } sizes)
+        {
+            PageSizes = sizes;
+        }
+
         if (PageSize != null && !PageSizes.Any(x => x == PageSize))
         {
             PageSizes = PageSizes.Append(PageSize.Value).Order().ToArray();
         }
 
-        if (Values != null)
-        {
-            SelectState.Total = Values.Count;
-        }
-
         // Per-list preference first (keyed by GetIdentifier(), falling back internally to the
         // app-wide setting), then the developer-set parameter, then the framework default.
         SelectedPageSize = SettingManager.GetListPageSize(GetIdentifier()) ?? PageSize ?? DefaultAppSetting.ListPageSize;
+
+        // An app that sets its own sizes does that for a reason, so an old or default size cannot go around them.
+        if (PageSizeOptions != null && !PageSizes.Contains(SelectedPageSize))
+            SelectedPageSize = PageSize ?? PageSizes[0];
+
         IsFilterPanelOpen = SettingManager?.GetFilterPanelState() ?? FilterPanelDefaultOpen;
 
         AddDefaultIdFilter();
@@ -971,7 +1017,12 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             if (!DisableGridEditor)
             {
-                var columnStates = SettingManager.GetColumnState(GetIdentifier());
+                foreach (var column in DataGrid?.RenderedColumns ?? [])
+                    GetColumnKey(column);
+
+                _defaultColumns = DataGrid?.RenderedColumns.Select(x => (x, x.Hidden, x.StickyLeft, x.StickyRight)).ToList() ?? [];
+
+                var columnStates = GetSavedColumnStates();
                 HideDisabledColumns(columnStates);
                 MakeColumnsSticky(columnStates);
                 ReorderColumns(columnStates);
@@ -1094,6 +1145,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             _previousValues = Values;
             _stickyStylesDirty = true;
+            UpdateSelectionOfValues();
         }
 
         if (Filter != null)
@@ -1120,7 +1172,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         // Should only check on DisableActionColumn paramater change
         if (DisableActionColumn)
         {
-            var actionColumn = DataGrid.RenderedColumns.LastOrDefault(x => x.Title == Loc["ActionsColumnHeaderText"]);
+            var actionColumn = DataGrid.RenderedColumns.LastOrDefault(x => x.Tag as string == ActionsColumnTag);
             DataGrid.RenderedColumns.Remove(actionColumn);
         }
 
@@ -1169,13 +1221,21 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     public async Task<DialogResult?> OpenDialog(Type ComponentType, object? key = null, ModalOpenMode openMode = ModalOpenMode.Popup, Dictionary<string, object>? parameters = null)
     {
         IsModalOpen = true;
-        var result = await ShiftModal.Open(ComponentType, key, openMode, parameters);
-        if (result != null && result.Canceled != true)
+        try
         {
-            await DataGrid!.ReloadServerData();
+            var result = await ShiftModal.Open(ComponentType, key, openMode, parameters);
+            if (result != null && result.Canceled != true)
+            {
+                await DataGrid!.ReloadServerData();
+            }
+            return result;
         }
-        IsModalOpen = false;
-        return result;
+        finally
+        {
+            // Also when the dialog failed to open. Otherwise the list would never reload
+            // again when a form above it closes (see ShiftBlazorEvents_OnModalClosed).
+            IsModalOpen = false;
+        }
     }
 
     /// <summary>
@@ -1196,10 +1256,14 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
     /// </summary>
     /// <param name="field">The field by which the data should be sorted.</param>
     /// <param name="sortDirection">The direction of sorting (ascending or descending).</param>
+    /// <remarks>When the list is already sorted by this field, the new direction replaces the old one.</remarks>
     public void SetSort(string field, SortDirection sortDirection)
     {
-        var sort = new SortDefinition<T>(field, sortDirection == SortDirection.Descending, DataGrid?.SortDefinitions.Count ?? 0, default!);
-        DataGrid?.SortDefinitions.Add(field, sort);
+        if (DataGrid != null)
+        {
+            var index = DataGrid.SortDefinitions.TryGetValue(field, out var current) ? current.Index : DataGrid.SortDefinitions.Count;
+            DataGrid.SortDefinitions[field] = new SortDefinition<T>(field, sortDirection == SortDirection.Descending, index, default!);
+        }
         InvokeAsync(StateHasChanged);
     }
 
@@ -1229,14 +1293,22 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         switch (key)
         {
             case KeyboardKeys.Escape:
-                CloseDialog();
+                if (IsGridEditorOpen)
+                {
+                    CloseGridEditor();
+                    StateHasChanged();
+                }
+                else
+                {
+                    CloseDialog();
+                }
                 break;
             case KeyboardKeys.KeyA:
                 if (RenderAddButton)
                     await ViewAddItem();
                 break;
             case KeyboardKeys.KeyE:
-                if (EnableExport)
+                if (RenderExport)
                     await ExportList();
                 break;
             case KeyboardKeys.KeyC:
@@ -1312,6 +1384,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         List<T> boundItems = [];
 
         bool preventDefault = false;
+        bool loaded = false;
         ErrorMessage = null;
 
         try
@@ -1341,6 +1414,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             PageItems = content.Value ?? [];
             PageTotalItems = (int?)content.Count ?? PageItems.Count;
             boundItems = PageItems;
+            SelectState.UpdateItems(PageItems);
 
             var visibleItems = ApplyFind(PageItems);
             FindMatchCount = visibleItems.Count;
@@ -1351,7 +1425,8 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 TotalItems = PageTotalItems,
             };
 
-            SelectState.Total = gridData.TotalItems;
+            SelectState.SetListTotal(gridData.TotalItems);
+            loaded = true;
 
             //await OnFetch.InvokeAsync(content.Value);
         }
@@ -1371,7 +1446,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             }
 
             ErrorMessage = Loc["DataParseError"];
-            MessageService.Error(Loc["DataReadError"], e.InnerException?.Message, e.Message, buttonText: Loc["DropdownViewButtonText"]);
+            ErrorDetail = e.Message;
         }
         catch (ShiftEntityException e)
         {
@@ -1380,7 +1455,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 return gridData;
             }
             ErrorMessage = $"{e.Message.Title}: {e.Message.Body}";
-            MessageService.Error(e.Message.Title, e.Message.Title, e.Message.Body, buttonText: Loc["DropdownViewButtonText"]);
+            ErrorDetail = e.Message.Body;
         }
         catch (Exception e)
         {
@@ -1390,7 +1465,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             }
 
             ErrorMessage = e.Message;
-            MessageService.Error(e.Message, e.Message, e.ToString(), buttonText: Loc["DropdownViewButtonText"]);
+            ErrorDetail = e.ToString();
         }
         finally
         {
@@ -1401,6 +1476,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 IndefiniteReloadTask.SetResult(gridData);
                 IndefiniteReloadTask = new();
                 IsLoading = false;
+
+                // Nobody knows how many rows a failed filter has, so "select all" must not show an old number.
+                if (!loaded && !preventDefault)
+                    SelectState.SetListTotal(0);
 
                 if (!preventDefault)
                 {
@@ -1414,12 +1493,37 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                     _perfRenderTimer = System.Diagnostics.Stopwatch.StartNew();
 
                 StateHasChanged();
+
+                if (_selectionClearedByFilter)
+                {
+                    _selectionClearedByFilter = false;
+                    _ = RaiseAfterLoad(() => OnSelectStateChanged.InvokeAsync(SelectState));
+                }
+
+                if (loaded)
+                    _ = RaiseAfterLoad(() => OnDataLoaded.InvokeAsync(new GridData<T> { Items = boundItems, TotalItems = PageTotalItems }));
             }
 
 
         }
 
         return gridData;
+    }
+
+    private async Task RaiseAfterLoad(Func<Task> raise)
+    {
+        // Let the grid take the rows first, so the app can read or reload the list from its event.
+        await Task.Yield();
+
+        try
+        {
+            await InvokeAsync(raise);
+        }
+        catch (Exception e)
+        {
+            // Nobody awaits this method, so without this line an error in the app's code would disappear.
+            await DispatchExceptionAsync(e);
+        }
     }
 
     private DataServiceQuery<T> BuildSort(GridState<T> state, DataServiceQuery<T> builder)
@@ -1473,11 +1577,13 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             {
                 var filterQueryString = $"({string.Join(") and (", filterList)})";
                 builder = builder.AddQueryOption("$filter", filterQueryString);
-                SelectState.Filter = filterQueryString;
+                // The values in this text are escaped for a URL ('&' is "%26"). A bulk action sends the
+                // filter in the request body, where nothing turns them back, so "a&b" would find no row.
+                _selectionClearedByFilter |= SelectState.SetListFilter(Uri.UnescapeDataString(filterQueryString));
             }
             else
             {
-                SelectState.Filter = null;
+                _selectionClearedByFilter |= SelectState.SetListFilter(null);
             }
         }
         catch (Exception e)
@@ -1567,6 +1673,26 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         _ = DataGrid?.ReloadServerData();
     }
 
+    private bool RenderDeleteFilter => !DisableDeleteFilter && Values == null;
+
+    private bool RenderExport => EnableExport &&
+        (TypeAuthService is null || TypeAuthService.CanAccess(ShiftSoftware.ShiftEntity.Core.GeneralActionTree.DataGridExport));
+
+    private bool HasMoreActions => !DisableGridEditor || RenderExport || RenderDeleteFilter;
+
+    private List<bool> DeletedFilterValues => DataGrid?.FilterDefinitions
+        .Where(x => x.Column?.PropertyName == nameof(ShiftEntityDTOBase.IsDeleted))
+        .Select(x => x.Value)
+        .OfType<bool>()
+        .Distinct()
+        .ToList() ?? [];
+
+    /// <summary>Whether a filter brings deleted rows into the list. Without a filter the server leaves them out.</summary>
+    internal bool ShowsDeletedRows => DeletedFilterValues.Contains(true);
+
+    /// <summary>The choice of the user: true for deleted rows only, false for active rows only, null for both.</summary>
+    internal bool? DeletedFilter => DeletedFilterValues is [var only] ? only : null;
+
     private FilterDefinition<T> CreateDeleteFilter(bool value = true)
     {
         return new FilterDefinition<T>
@@ -1606,12 +1732,64 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     #region Columns
 
-    #pragma warning disable BL0005 // Component parameter should not be set outside of its component.
-    private async Task ColumnHiddenStateChanged(string name, bool hidden)
+    // Separate from GetIdentifier(), which is also the key of the saved filters and the page size.
+    private string GetColumnLayoutIdentifier() =>
+        string.IsNullOrWhiteSpace(ListId) ? GetIdentifier() : $"{GetIdentifier()}_{ListId}";
+
+    private List<ColumnState> GetSavedColumnStates()
     {
-        var col = DataGrid?.RenderedColumns.FirstOrDefault(x => (x.Hideable ?? DataGrid?.Hideable) == true && x.Title == name);
-        if (col != null)
-            col.Hidden = hidden;
+        var identifier = GetColumnLayoutIdentifier();
+
+        // An empty layout counts as saved: it is what "reset" leaves behind.
+        if (SettingManager.Settings.ColumnStates?.ContainsKey(identifier) != true)
+            identifier = GetIdentifier();
+
+        return SettingManager.GetColumnState(identifier);
+    }
+
+    // Two columns can show the same property. The number that tells them apart follows the order in
+    // which the page declares them, so it is given once, before the user's own order is applied.
+    private readonly Dictionary<Column<T>, string> _columnKeys = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A name for the column that is the same in every language, or null when it has none.</summary>
+    private string? GetColumnKey(Column<T> column)
+    {
+        if (_columnKeys.TryGetValue(column, out var key))
+            return key;
+
+        // A column without a property gets a new Guid as its property name on every page load.
+        var name = !string.IsNullOrWhiteSpace(column.PropertyName) && !Guid.TryParse(column.PropertyName, out _)
+            ? column.PropertyName
+            : column.Tag as string;
+
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+
+        // A column that the page removed gives its name back, so the same column gets it when it returns.
+        foreach (var removed in _columnKeys.Keys.Where(x => DataGrid?.RenderedColumns.Contains(x) != true).ToList())
+            _columnKeys.Remove(removed);
+
+        key = name;
+        for (var i = 2; _columnKeys.ContainsValue(key); i++)
+            key = $"{name}#{i}";
+
+        return _columnKeys[column] = key;
+    }
+
+    // After a render, Hidden holds what the page declares again, not what the user chose.
+    private readonly Dictionary<Column<T>, bool> _hiddenByUser = new(ReferenceEqualityComparer.Instance);
+
+    private bool IsHidden(Column<T> column) => _hiddenByUser.TryGetValue(column, out var hidden) ? hidden : column.Hidden;
+
+    private Column<T>? FindColumn(IEnumerable<Column<T>> columns, ColumnState state) => state.Key == null
+        ? columns.FirstOrDefault(x => x.Title == state.Title)
+        : columns.FirstOrDefault(x => GetColumnKey(x) == state.Key);
+
+    #pragma warning disable BL0005 // Component parameter should not be set outside of its component.
+    private async Task ColumnHiddenStateChanged(Column<T> column, bool hidden)
+    {
+        column.Hidden = hidden;
+        _hiddenByUser[column] = hidden;
         await SaveColumnState();
     }
 
@@ -1627,7 +1805,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         {
             foreach (var item in columnStates)
             {
-                var column = columns.FirstOrDefault(x => x.Title == item.Title);
+                var column = FindColumn(columns, item);
 
                 if (column?.Title == @Loc["IsDeletedColumnHeaderText"])
                 {
@@ -1636,6 +1814,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 else if (column != null)
                 {
                     column.Hidden = !item.Visible;
+                    _hiddenByUser[column] = !item.Visible;
                     _ = item.Visible == true
                         ? column?.ShowAsync()
                         : column?.HideAsync();
@@ -1644,7 +1823,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
             foreach (var item in columns)
             {
-                item.HiddenChanged = new EventCallback<bool>(this, async delegate(bool value) { await ColumnHiddenStateChanged(item.Title, value); });
+                item.HiddenChanged = new EventCallback<bool>(this, async delegate(bool value) { await ColumnHiddenStateChanged(item, value); });
             }
         }
         catch (Exception e)
@@ -1662,7 +1841,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
         foreach (var item in columnStates)
         {
-            var column = DataGrid.RenderedColumns.FirstOrDefault(x => x.Title == item.Title);
+            var column = FindColumn(DataGrid.RenderedColumns, item);
             if (column != null)
             {
                 column.StickyLeft = column.StickyRight = item.Sticky;
@@ -1687,14 +1866,15 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         }
 
         // reorder the columns
-        var columnOrderByNames = columnStates.Select(x => x.Title).ToList();
-        var reorderedColumns = columnOrderByNames
-            .Select(x => DraggableColumns.FirstOrDefault(y => y.Title == x))
-            .Where(x => x != null)
+        var draggableColumns = DraggableColumns.ToList();
+        var reorderedColumns = columnStates
+            .Select(x => FindColumn(draggableColumns, x))
+            .OfType<Column<T>>()
+            .Distinct()
             .ToList();
 
         // add any missing columns in columnState
-        reorderedColumns.AddRange(DraggableColumns.Where(col => !columnStates.Any(state => state.Title == col.Title)));
+        reorderedColumns.AddRange(draggableColumns.Except(reorderedColumns).ToList());
 
         // add select column at the beginning after reordering
         if (EnableSelection)
@@ -1708,17 +1888,43 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
     private async Task ColumnOrderUpdated(MudItemDropInfo<Column<T>> dropItem)
     {
-        if (DataGrid != null)
-        {
-            DataGrid.RenderedColumns.Remove(dropItem.Item);
-            DataGrid.RenderedColumns.Insert(dropItem.IndexInZone, dropItem.Item);
+        if (dropItem.Item != null)
+            await MoveColumn(dropItem.Item, dropItem.IndexInZone);
+    }
 
-            DropContainerHasChanged();
+    /// <summary>Moves a column to a position in the column editor, which does not hold the select column.</summary>
+    internal async Task MoveColumn(Column<T> column, int index)
+    {
+        if (DataGrid == null)
+            return;
 
-            await SaveColumnState();
-        }
+        DataGrid.RenderedColumns.Remove(column);
+        DataGrid.RenderedColumns.Insert(EnableSelection ? index + 1 : index, column);
 
-        return;
+        DropContainerHasChanged();
+
+        await SaveColumnState();
+    }
+
+    private bool CanMove(Column<T> column, int step)
+    {
+        var columns = DraggableColumns;
+        var index = columns.IndexOf(column) + step;
+        return index >= 0 && index < columns.Count;
+    }
+
+    private async Task MoveColumnByButton(Column<T> column, int step)
+    {
+        if (!CanMove(column, step))
+            return;
+
+        await MoveColumn(column, DraggableColumns.IndexOf(column) + step);
+
+        // The row is in a new place now. Keep the focus on it, so the next key press moves the same column.
+        await Task.Yield();
+        var button = _moveButtons.GetValueOrDefault((column, CanMove(column, step) ? step : -step));
+        if (button != null)
+            await button.FocusAsync();
     }
 
     private ValueTask SaveColumnState()
@@ -1731,8 +1937,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
 
         var columnStates = columns.Select(x => new ColumnState
         {
+            Key = GetColumnKey(x),
             Title = x.Title,
-            Visible = !x.Hidden,
+            Visible = !IsHidden(x),
             Sticky = x.StickyLeft,
         }).ToList();
 
@@ -1741,12 +1948,13 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         // unconditionally — unpinning the last sticky column also needs a pass to clear stale CSS.
         _stickyStylesDirty = true;
 
-        SettingManager.SetColumnState(GetIdentifier(), columnStates);
+        SettingManager.SetColumnState(GetColumnLayoutIdentifier(), columnStates);
         return ValueTask.CompletedTask;
     }
 
     private void OpenGridEditor()
     {
+        DropContainerHasChanged();
         IsGridEditorOpen = true;
     }
 
@@ -1755,11 +1963,38 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
         IsGridEditorOpen = false;
     }
 
-    private void ResetColumnSettings()
+    // The columns as the page declares them, before the saved layout of the user is applied.
+    private List<(Column<T> Column, bool Hidden, bool StickyLeft, bool StickyRight)> _defaultColumns = [];
+
+    #pragma warning disable BL0005 // The list owns these columns and changes them on purpose.
+    internal async Task ResetColumnSettings()
     {
-        SettingManager.SetColumnState(GetIdentifier(), []);
-        NavigationManager.Refresh(true);
+        foreach (var (column, hidden, stickyLeft, stickyRight) in _defaultColumns)
+        {
+            column.StickyLeft = stickyLeft;
+            column.StickyRight = stickyRight;
+
+            if (column.PropertyName == nameof(ShiftEntityDTOBase.IsDeleted))
+                IsDeleteColumnHidden = hidden;
+
+            await (hidden ? column.HideAsync() : column.ShowAsync());
+            _hiddenByUser.Remove(column);
+        }
+
+        if (DataGrid != null)
+        {
+            var defaults = _defaultColumns.Select(x => x.Column).Where(DataGrid.RenderedColumns.Contains).ToList();
+            var added = DataGrid.RenderedColumns.Except(defaults).ToList();
+            DataGrid.RenderedColumns.Clear();
+            DataGrid.RenderedColumns.AddRange([.. defaults, .. added]);
+        }
+
+        // Last, because showing a column also saves the layout.
+        SettingManager.SetColumnState(GetColumnLayoutIdentifier(), []);
+        _stickyStylesDirty = true;
+        DropContainerHasChanged();
     }
+    #pragma warning restore BL0005
 
     #endregion
 
@@ -1797,6 +2032,9 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             return result;
         }
 
+        // Says which rows the running export takes. Null when it takes the whole list.
+        private string? ExportDescription;
+
         internal async Task ExportList()
         {
             if (ExportIsInProgress)
@@ -1807,9 +2045,10 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 this.ExportIsInProgress = true;
 
                 var payload = BuildExportPayload();
+                ExportDescription = payload.Description;
 
                 Snackbar.RemoveByKey($"export_table_{payload.Name}");
-                MessageService.Show($"📦 '{payload.Name}' export started", severity: Severity.Info, modalColor: Color.Info, icon: Icons.Material.TwoTone.FileCopy, key: $"export_table_{payload.Name}");
+                MessageService.Show($"📦 '{payload.Name}' export started. {payload.Description}".TrimEnd(), severity: Severity.Info, modalColor: Color.Info, icon: Icons.Material.TwoTone.FileCopy, key: $"export_table_{payload.Name}");
 
                 await JsRuntime.InvokeVoidAsync("tableExport", payload, dotNetRef);
             }
@@ -1820,20 +2059,65 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             }
         }
 
-        internal ExportPayload BuildExportPayload()
+        private static string WithFilter(string url, string filter)
         {
-            var name = Title != null && ExportTitleRegex().IsMatch(Title)
-                ? Title
-                : EntitySet ?? typeof(T).Name;
+            url = ExportUrlFilterRegex().Replace(url, "").TrimEnd('&', '?');
+            return $"{url}{(url.Contains('?') ? '&' : '?')}$filter={Uri.EscapeDataString(filter)}";
+        }
 
-            name = ExportTitleRegex().Replace(name, "");
-            var date = DateTime.Now.ToString("yyyy-MM-dd");
-            var fileName = string.IsNullOrWhiteSpace(name) ? $"file_{date}.csv" : $"{name}.csv";
+        // Removes only what a file name cannot hold, so a title in any language stays readable.
+        private static string CleanFileName(string? name)
+        {
+            return SpacesRegex().Replace(InvalidFileNameRegex().Replace(name ?? "", " "), " ").Trim(' ', '.');
+        }
 
-            var urlValue = Values == null && CurrentUri != null
+        /// <summary>
+        /// The rows to export: the selected rows, or else the rows that the find box shows, or else the whole list.
+        /// Rows that this browser does not hold are described by a URL instead.
+        /// </summary>
+        private (IReadOnlyList<T> Rows, string Url, string? Description) GetExportRows()
+        {
+            var url = Values == null && CurrentUri != null
                 ? CleanExportUrlRegex().Replace(CurrentUri.AbsoluteUri, "")
                 : string.Empty;
-            var values = Values ?? [];
+
+            if (EnableSelection && SelectState.Count > 0)
+            {
+                var description = Loc["ExportSelectedRows", SelectState.Count];
+
+                if (!SelectState.All)
+                    return (SelectState.Items, string.Empty, description);
+
+                if (Values != null)
+                    return (Values.Where(SelectState.IsSelected).ToList(), string.Empty, description);
+
+                if (SelectState.ExcludedIds.Count > 0)
+                    url = WithFilter(url, SelectState.Filter!);
+
+                return ([], url, description);
+            }
+
+            if (IsFindActive)
+            {
+                // The find box only searches the rows of this page, and so does this export.
+                var found = EffectiveValues ?? ApplyFind(PageItems);
+                return (found, string.Empty, Loc["ExportFoundRows", found.Count]);
+            }
+
+            return (Values ?? [], url, null);
+        }
+
+        internal ExportPayload BuildExportPayload()
+        {
+            var name = CleanFileName(Title);
+
+            if (name.Length == 0)
+                name = CleanFileName(EntitySet ?? typeof(T).Name);
+
+            var date = DateTime.Now.ToString("yyyy-MM-dd");
+            var fileName = name.Length == 0 ? $"file_{date}.csv" : $"{name}.csv";
+
+            var (values, urlValue, description) = GetExportRows();
 
             var foreignColumns = DataGrid!
                     .RenderedColumns
@@ -1891,7 +2175,7 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                         : null;
 
                     // don't export column if the column is hidden or is readonly with no CustomColumnExport attr
-                    var isHidden = x.Hidden || attr?.Hidden == true || (property?.CanWrite == false && customColumn == null);
+                    var isHidden = IsHidden(x) || attr?.Hidden == true || (property?.CanWrite == false && customColumn == null);
 
                     if (
                         x.GetType().GetProperty(nameof(PropertyColumnExtended<T, object>.ForceExportIfHidden)) is PropertyInfo propertyInfo &&
@@ -1929,11 +2213,20 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
                 columns,
                 foreignColumns,
                 fileName,
-                lang
+                lang,
+                description
             );
         }
 
-        public sealed record ExportPayload(string Name, string UrlValue, IReadOnlyList<T>? Values, IEnumerable<ExportColumn> Columns, IEnumerable<IForeignColumn> ForeignColumns, string FileName, string Language);
+        public sealed record ExportPayload(string Name, string UrlValue, [property: JsonIgnore] IReadOnlyList<T>? Values, IEnumerable<ExportColumn> Columns, IEnumerable<IForeignColumn> ForeignColumns, string FileName, string Language, string? Description = null)
+        {
+            // Blazor gives JavaScript camelCase names ("name"), but the export script looks for the
+            // names that the server uses ("Name"). With the wrong names every cell would be empty.
+            [JsonPropertyName("values")]
+            public JsonElement Rows => JsonSerializer.SerializeToElement(Values, ExportRowOptions);
+
+            private static readonly JsonSerializerOptions ExportRowOptions = new();
+        }
         public sealed record ExportColumn(string Key, string? type, string? Format, IReadOnlyDictionary<string, string>? EnumValues, ExportCustomColumn? CustomColumn, string Title, bool Hidden, string? ValueMember = null);
         public sealed record ExportCustomColumn(string Format, string[] Args, IReadOnlyDictionary<string, string>? ArgValueMembers = null);
 
@@ -1978,38 +2271,97 @@ public partial class ShiftList<T> : IODataRequestComponent<T>, IShortcutComponen
             Snackbar.RemoveByKey($"export_table_{name}");
 
             if (isSuccess)
-                MessageService.Show($"'{name}' export completed successfully!", severity: Severity.Success, modalColor: Color.Success, icon: Icons.Material.TwoTone.CheckCircle, key: $"export_table_{name}");
+                MessageService.Show($"'{name}' export completed successfully! {ExportDescription}".TrimEnd(), severity: Severity.Success, modalColor: Color.Success, icon: Icons.Material.TwoTone.CheckCircle, key: $"export_table_{name}");
             else
                 MessageService.Show(alertTitle ?? Loc["Export failed"], alertTitle ?? Loc["Export failed"], message, severity: Severity.Error, buttonText: Loc["DropdownViewButtonText"], modalColor: Color.Error, key: $"export_table_{name}");
             
             StateHasChanged();
         }
 
-        [GeneratedRegex("[^a-zA-Z]")]
-        private static partial Regex ExportTitleRegex();
+        [GeneratedRegex("""[<>:"/\\|?*\p{Cc}]""")]
+        private static partial Regex InvalidFileNameRegex();
+        [GeneratedRegex("\\s+")]
+        private static partial Regex SpacesRegex();
+        [GeneratedRegex("\\$filter=[^&]*&?")]
+        private static partial Regex ExportUrlFilterRegex();
         [GeneratedRegex("\\$skip=[0-9]+&?|\\$top=[0-9]+&?")]
         private static partial Regex CleanExportUrlRegex();
 
     #endregion
 
+    private void ShowErrorDetail() =>
+        MessageService.ShowDialog(ErrorMessage!, ErrorDetail ?? ErrorMessage!, Color.Error, Icons.Material.Filled.Error);
+
+    private bool _selectionClearedByFilter;
+
     internal async Task SelectRow(T item)
     {
-        // Toggle membership — but a toggle while "select all" is active means "deselect all, keep
-        // just this interaction's semantics" (the item was visually selected via All, so the click
-        // deselects it and drops the all-flag), matching the previous behavior.
-        if (SelectState.All)
-            SelectState.ClearItems();
-        else
+        if (!SelectState.All)
+        {
             SelectState.Toggle(item);
+        }
+        else if (ServerData == null)
+        {
+            // Every row is in the browser, so the other rows can simply be listed.
+            SelectState.SelectItems((Values ?? []).Where(x => x.ID != item.ID));
+        }
+        else
+        {
+            SelectState.ToggleExcluded(item);
+        }
 
-        SelectState.All = false;
         await OnSelectStateChanged.InvokeAsync(SelectState);
     }
 
+    // A selected row that is no longer in the list cannot be seen or unticked, so it leaves the selection.
+    private void UpdateSelectionOfValues()
+    {
+        if (Values == null)
+            return;
+
+        SelectState.SetListTotal(Values.Count);
+
+        var selected = SelectState.Count;
+        if (selected == 0)
+            return;
+
+        SelectState.SelectItems(Values.Where(SelectState.IsSelected).ToList());
+
+        if (SelectState.Count != selected)
+            _ = RaiseAfterLoad(() => OnSelectStateChanged.InvokeAsync(SelectState));
+    }
+
+    /// <summary>The header checkbox: true for every row, null for some rows, false for none.</summary>
+    private bool? SelectAllValue
+    {
+        get
+        {
+            if (SelectState.Count == 0)
+                return false;
+
+            return SelectState.IsEverythingSelected || (!SelectState.All && RowsToSelect is { Count: > 0 } rows && rows.All(SelectState.IsSelected))
+                ? true
+                : null;
+        }
+    }
+
+    // The rows that the header checkbox stands for, or null for "everything the server has". While the
+    // find box hides rows, only the rows on the screen count. A local list has no query on the server,
+    // so "all" would reach the whole table there. Its rows are always listed one by one.
+    private List<T>? RowsToSelect => EffectiveValues ?? (IsFindActive ? ApplyFind(PageItems) : null);
+
     internal async Task SelectAll(bool selectAll)
     {
-        SelectState.All = selectAll;
-        SelectState.ClearItems();
+        var rows = selectAll ? RowsToSelect : [];
+
+        SelectState.SelectItems(rows ?? []);
+        SelectState.All = rows == null;
+        await OnSelectStateChanged.InvokeAsync(SelectState);
+    }
+
+    private async Task ClearSelection()
+    {
+        SelectState.Clear();
         await OnSelectStateChanged.InvokeAsync(SelectState);
     }
 

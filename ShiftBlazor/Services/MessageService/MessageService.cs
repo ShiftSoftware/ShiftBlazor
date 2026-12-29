@@ -127,7 +127,7 @@ public class MessageService
             }, key);
         }
 
-    private void ShowDialog(string title, string detail, Color color, string? Icon)
+    internal void ShowDialog(string title, string detail, Color color, string? Icon)
     {
         var dialogOptions = new DialogOptions
         {

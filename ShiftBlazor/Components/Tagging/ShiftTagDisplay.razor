@@ -11,7 +11,7 @@
                 <MudChip @key="tag"
                          T="string"
                          Size="@Size"
-                         Style="@ChipStyle(tag.Color)"
+                         Style="@ColorHelperClass.GetTagStyles(tag.Color)"
                          Value="@tag.Name" />
             </MudTooltip>
         }
@@ -24,9 +24,4 @@
 
     /// <summary>Chip size. Defaults to <see cref="Size.Small"/>.</summary>
     [Parameter] public Size Size { get; set; } = Size.Small;
-
-    private static string ChipStyle(string? color)
-        => string.IsNullOrWhiteSpace(color)
-            ? string.Empty
-            : $"background-color: {color}; color: white;";
 }

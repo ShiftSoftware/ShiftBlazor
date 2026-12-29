@@ -79,6 +79,10 @@ public partial class ForeignColumn<T, TProperty, TEntity> : PropertyColumnExtend
     private bool FailedToLoadData;
     private string? ErrorMessage = null;
 
+    // One per page of rows. Only the request that still owns this field may change what the cells
+    // show: the answer for an earlier page can arrive after the answer for the current one.
+    private CancellationTokenSource? ForeignDataCancellation;
+
     protected override void OnInitialized()
     {
         if (string.IsNullOrWhiteSpace(EntitySet))
@@ -136,16 +140,39 @@ public partial class ForeignColumn<T, TProperty, TEntity> : PropertyColumnExtend
     {
         var items = data.Value;
 
+        ForeignDataCancellation?.Cancel();
+        ForeignDataCancellation?.Dispose();
+        var cancellation = ForeignDataCancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+
+        var hadValues = IsReady;
+        IsReady = false;
+        FailedToLoadData = false;
+
         if (items?.Count > 0)
         {
-            FailedToLoadData = false;
-
             try
             {
-                var itemIds = IForeignColumn.GetForeignIds(this, items);
-                var foreignData = await GetForeignColumnValues(this, itemIds, OData, HttpClient);
+                var itemIds = IForeignColumn.GetForeignIds(this, items).ToList();
+
+                // Show the skeleton until the values of the new rows arrive, instead of empty cells.
+                // After a refresh or a sort the same rows come back, and then the values we hold
+                // are better than a skeleton.
+                IsReady = hadValues && itemIds.All(id => RemoteData.Any(x => x.ID == id));
+
+                var foreignData = await GetForeignColumnValues(this, itemIds, OData, HttpClient, token);
+
+                if (token.IsCancellationRequested)
+                    return;
 
                 if (OnResult != null && !(await OnResult.Invoke(foreignData)))
+                {
+                    // The app handles the result itself. Stop the skeleton, or it would never end.
+                    ShowForeignData(cancellation);
+                    return;
+                }
+
+                if (token.IsCancellationRequested)
                     return;
 
                 if (foreignData != null)
@@ -172,17 +199,30 @@ public partial class ForeignColumn<T, TProperty, TEntity> : PropertyColumnExtend
                     }
                 }
             }
+            catch (Exception) when (token.IsCancellationRequested)
+            {
+                return;
+            }
             catch (Exception e)
             {
                 ErrorMessage = e.ToString();
                 FailedToLoadData = true;
             }
         }
+
+        ShowForeignData(cancellation);
+    }
+
+    private void ShowForeignData(CancellationTokenSource cancellation)
+    {
+        if (!ReferenceEquals(cancellation, ForeignDataCancellation))
+            return;
+
         IsReady = true;
         ShiftList.GridStateHasChanged();
     }
 
-    private async Task<ODataDTO<TEntity>?> GetForeignColumnValues(ForeignColumn<T, TProperty, TEntity> column, IEnumerable<string> itemIds, ODataQuery oDataQuery, HttpClient httpClient)
+    private async Task<ODataDTO<TEntity>?> GetForeignColumnValues(ForeignColumn<T, TProperty, TEntity> column, IEnumerable<string> itemIds, ODataQuery oDataQuery, HttpClient httpClient, CancellationToken token)
     {
         if (column.EntitySet == null)
             throw new ArgumentNullException(nameof(column.EntitySet), "column.EntitySet cannot be null");
@@ -210,7 +250,11 @@ public partial class ForeignColumn<T, TProperty, TEntity> : PropertyColumnExtend
                 if (column.OnBeforeRequest != null && await column.OnBeforeRequest.Invoke(requestMessage))
                     return null;
 
-                using var res = await httpClient.SendAsync(requestMessage);
+                using var res = await httpClient.SendAsync(requestMessage, token);
+
+                // A handler may ignore the token, so a replaced request can still get its answer.
+                if (token.IsCancellationRequested)
+                    return null;
 
                 if (column.OnResponse != null && await column.OnResponse.Invoke(res))
                     return null;
@@ -219,11 +263,11 @@ public partial class ForeignColumn<T, TProperty, TEntity> : PropertyColumnExtend
 
                 if (res.IsSuccessStatusCode)
                 {
-                    return await res.Content.ReadFromJsonAsync<ODataDTO<TEntity>>();
+                    return await res.Content.ReadFromJsonAsync<ODataDTO<TEntity>>(token);
                 }
 
             }
-            catch (Exception e)
+            catch (Exception e) when (!token.IsCancellationRequested)
             {
                 if (column.OnError != null && await column.OnError.Invoke(e))
                     return null;
@@ -296,6 +340,9 @@ public partial class ForeignColumn<T, TProperty, TEntity> : PropertyColumnExtend
     public override void Dispose()
     {
         ShiftBlazorEvents.OnBeforeGridDataBound -= OnBeforeDataBound;
+        ForeignDataCancellation?.Cancel();
+        ForeignDataCancellation?.Dispose();
+        ForeignDataCancellation = null;
         GC.SuppressFinalize(this);
     }
 }

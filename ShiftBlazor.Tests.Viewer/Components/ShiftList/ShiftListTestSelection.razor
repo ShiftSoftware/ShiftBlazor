@@ -1,0 +1,17 @@
+<ShiftList T="User"
+           EntitySet="@(Values == null ? "Users" : null)"
+           Values="Values"
+           PageSize="5"
+           EnableSelection
+           OnSelectStateChanged="OnSelectStateChanged">
+
+    <PropertyColumn Property="x => x.Name" />
+</ShiftList>
+
+@code {
+    [Parameter]
+    public List<User>? Values { get; set; }
+
+    [Parameter]
+    public EventCallback<SelectState<User>> OnSelectStateChanged { get; set; }
+}
