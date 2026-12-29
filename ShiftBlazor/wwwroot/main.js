@@ -328,6 +328,12 @@ window.addEventListener("keyup", releaseAltKey);
 window.addEventListener("blur", releaseAltKey);
 window.addEventListener("resize", responsiveFix);
 
+// With its Back button, the browser can show a page again exactly as the user left it. A page that was left for the sign-in
+// page would then say "Redirecting" for ever, so it loads again.
+window.addEventListener("pageshow", (e) => {
+    if (e.persisted && document.getElementById("shift-redirecting")) location.reload();
+});
+
 // Prevent browser auto-translation.
 // Browser translation tools (e.g. Google Translate) modify the DOM directly, which conflicts
 // with frameworks that manage their own DOM (Blazor, React, etc.). This can cause rendering

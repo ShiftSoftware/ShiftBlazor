@@ -14,6 +14,9 @@ public partial class UserAvatar : IDisposable
     [Inject] AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
     [Inject] NavigationManager NavigationManager { get; set; } = default!;
 
+    [CascadingParameter]
+    private AppLayoutContext? App { get; set; }
+
     [Parameter]
     public MouseEvent ActivationEvent { get; set; } = MouseEvent.LeftClick;
 
@@ -52,6 +55,12 @@ public partial class UserAvatar : IDisposable
 
     internal async Task Logout()
     {
+        if (App?.SignOutAsync is { } signOut)
+        {
+            await signOut();
+            return;
+        }
+
         await tokenStore.LogOutAsync();
         NavigationManager.NavigateTo("/", true);
     }
