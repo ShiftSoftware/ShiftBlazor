@@ -306,7 +306,7 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
     public Func<HttpResponseMessage, ValueTask<bool>>? OnResponse { get; set; }
 
     [Parameter]
-    [System.ComponentModel.Description("Hook when an error occurs during fetch. Return true to mark as handled.")]
+    [System.ComponentModel.Description("Hook when an error occurs during fetch. Return false to skip the default handling (the error line in the list).")]
     public Func<Exception, ValueTask<bool>>? OnError { get; set; }
 
     [Parameter]
@@ -354,7 +354,7 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
     // ======== Classnames =========
     protected string Classname =>
             new CssBuilder("shift-autocomplete shift-input")
-                .AddClass("mud-input-required", when: () => Required)
+                .AddClass("mud-input-required", when: () => IsRequired)
                 .AddClass($"mud-input-{Variant.ToString().ToLowerInvariant()}-with-label", !string.IsNullOrEmpty(Label))
                 .AddClass(Class)
                 .Build();
@@ -380,8 +380,26 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
 
     // ======== Computed Properties =========
     public string InputId => "Input" + Id.ToString().Replace("-", string.Empty);
-    public bool IsLoading => FetchTokenSource?.IsCancellationRequested == false;
-    public bool IsIntitialValueLoading => InitialUpdateTokenSource?.IsCancellationRequested == false;
+    public bool IsLoading { get; private set; }
+    public bool IsIntitialValueLoading { get; private set; }
+    private bool IsRequired => Required || RequiredFromFor;
+    internal string ListId => $"{Id}-list";
+    // The list element is only rendered when there is no error and there are items (or a free-input line).
+    private bool HasListbox => FetchError == null && (DropdownItems.Count > 0 || FreeInput && MultiSelect);
+    // aria-controls must name an element that exists, so it is left out when the list is not on the page.
+    private string? ControlsId => IsDropdownOpen && HasListbox ? ListId : null;
+
+    // The text of the hidden status line for screen readers
+    private string? StatusText => !IsDropdownOpen || IsLoading
+        ? null
+        : FetchError ?? (DropdownItems.Count > 0
+            ? Loc["AutocompleteResultCount", DropdownItems.Count]
+            : Loc["NoItemsFound"]);
+    // The highlighted option. The "Add new" line of a multi-select free input comes after the items.
+    private string? ActiveDescendantId => IsDropdownOpen && HasListbox && HighlightedListItemIndex >= 0
+        && HighlightedListItemIndex < DropdownItems.Count + (MultiSelect && FreeInput && !string.IsNullOrWhiteSpace(Text) ? 1 : 0)
+        ? GetItemId(HighlightedListItemIndex)
+        : null;
     private string OpenIcon => Icons.Material.Filled.ArrowDropUp;
     private string CloseIcon => Icons.Material.Filled.ArrowDropDown;
     private string CurrentIcon => !string.IsNullOrWhiteSpace(AdornmentIcon) ? AdornmentIcon : IsDropdownOpen ? OpenIcon : CloseIcon;
@@ -401,6 +419,19 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
     public string Text { get; private set; } = string.Empty;
 
     public string? UpdateInitialValueError { get; private set; }
+
+    // The error of the last search request. The list shows it as one line with a Retry button.
+    public string? FetchError { get; private set; }
+
+    private bool RequiredFromFor;
+
+    // The IDs of the last first-value lookup. A render with the same IDs does not start another lookup,
+    // while it runs and after it ends (also after an error). Only the error button asks again.
+    private string? InitialLookupKey;
+    private bool _disposed;
+
+    // Counts CloseDropdown calls. A search that was waiting while the list closed does not open it again.
+    private int CloseCount;
 
     internal bool IsSelectedValuesGroupOpen { get; set; }
 
@@ -443,6 +474,12 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
         {
             _ = UpdateInitialValue();
         }
+        else if (UpdateInitialValueError != null)
+        {
+            // Every value has its name now: the error of an older lookup does not apply any more
+            UpdateInitialValueError = null;
+            InitialLookupKey = null;
+        }
 
         if (For != null && EditContext != null)
         {
@@ -468,6 +505,12 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
 
         DataValueField = shiftEntityKeyAndNameAttribute.Value;
         DataTextField = shiftEntityKeyAndNameAttribute.Text;
+
+        // Show the required mark for a [Required] property, like ShiftDateTimePicker does
+        if (For != null)
+        {
+            RequiredFromFor = FormHelper.IsRequired(For);
+        }
 
         // Display validation errors if For is set and is inside a form
         if (For != null && EditContext != null)
@@ -505,48 +548,101 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
 
     private void DebouncedFetchItems(string? searchQuery = null)
     {
-        Debouncer.Debounce(200, async () => await FetchItems(searchQuery));
+        var closeCount = CloseCount;
+        Debouncer.Debounce(200, async () =>
+        {
+            // The user left the field or closed the list while the search was waiting: do not ask the server.
+            if (_disposed || !IsFocused || closeCount != CloseCount)
+            {
+                return;
+            }
+
+            // The user typed while the list was still closed (for example, while the first
+            // search was running). Open it now, if the field still has focus.
+            if (await FetchItems(searchQuery) && IsFocused && !IsDropdownOpen && !_disposed && closeCount == CloseCount)
+            {
+                IsDropdownOpen = true;
+                StateHasChanged();
+            }
+        });
     }
 
-    private async Task FetchItems(string? searchQuery = null)
+    /// <summary>
+    /// Asks the server for the list items.
+    /// Returns true when the list can open: the items came, or the error line is ready to show.
+    /// Returns false when the request was cancelled (a newer search, the user left the field,
+    /// the component was disposed) or a hook (OnBeforeRequest, OnResponse, OnResult, OnError) took over.
+    /// </summary>
+    private async Task<bool> FetchItems(string? searchQuery = null)
     {
         HighlightedListItemIndex = 0; // Reset the selected dropdown item
-        
+
         FetchTokenSource?.Cancel();
         FetchTokenSource?.Dispose();
         FetchTokenSource = new CancellationTokenSource();
         var cts = FetchTokenSource;
+        IsLoading = true;
+        FetchError = null;
         StateHasChanged();
 
         try
         {
             var url = BuildODataUrl(searchQuery);
-            //if (string.IsNullOrWhiteSpace(url))
-                //throw new Exception(Loc["DataReadUrlError"]);
             var uri = new Uri(url!);
 
             var items = await IODataRequestComponent<TEntitySet>.GetFromJsonAsync(this, uri, cts.Token);
 
-            if (items == null)
-                return;
+            if (items == null || cts.IsCancellationRequested)
+                return false;
 
             DropdownItems = items.Value;
-            // the cancelation token is also used to indicate loading state
-            FetchTokenSource?.Cancel();
-            StateHasChanged();
+            return true;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
+            // A newer search, the user left, or the component was disposed.
+            // A timeout of the HTTP client is not caught here: it shows the error line below.
+            return false;
         }
         catch (Exception e)
         {
+            if (cts.IsCancellationRequested)
+                return false;
+
             if (OnError != null && !(await OnError.Invoke(e)))
-                return;
+                return false;
 
             Console.WriteLine($"fetch error {e}");
-            StateHasChanged();
-
+            DropdownItems = [];
+            FetchError = Loc["AutocompleteLoadError"];
+            return true;
         }
+        finally
+        {
+            // Only the newest request may stop the spinner.
+            // An older request that ends late must not hide the loading state of a newer one.
+            if (FetchTokenSource == cts && !_disposed)
+            {
+                IsLoading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void CancelFetch()
+    {
+        FetchTokenSource?.Cancel();
+        IsLoading = false;
+    }
+
+    private async Task RetryFetch()
+    {
+        if (_InputRef != null)
+        {
+            await _InputRef.FocusAsync();
+        }
+
+        await FetchItems(GetSearchQuery());
     }
 
     private string? BuildODataUrl(string? query)
@@ -603,11 +699,15 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
 
         if (fetchItems)
         {
-            await FetchItems(GetSearchQuery());
+            // Open only when the items came or the error line is ready.
+            // Not when the request was cancelled, for example because the user left the field.
+            if (await FetchItems(GetSearchQuery()))
+            {
+                IsDropdownOpen = true;
+            }
         }
-
         // dont open the dropdown if list items are being fetched
-        if (!IsLoading)
+        else if (!IsLoading)
         {
             IsDropdownOpen = true;
         }
@@ -629,6 +729,11 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
     {
         IShortcutComponent.Remove(Id);
 
+        // Cancel a search in flight also when the list is not open yet,
+        // so that its answer cannot open the list later.
+        CancelFetch();
+        CloseCount++;
+
         if (!IsDropdownOpen)
         {
             return;
@@ -641,8 +746,6 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
         {
             Text = string.Empty;
         }
-
-        FetchTokenSource?.Cancel();
     }
 
     internal async Task InputFocusHandler()
@@ -674,6 +777,13 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
     {
         IsFocused = false;
 
+        // The user left before the list opened: stop the search,
+        // so that its answer does not open the list over the page.
+        if (!IsDropdownOpen)
+        {
+            CancelFetch();
+        }
+
         if (OnInputBlur != null && await OnInputBlur.Invoke() == false)
         {
             return;
@@ -681,18 +791,39 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
 
         if (!MultiSelect)
         {
-            // If the input is empty, set the value to null
-            if (string.IsNullOrWhiteSpace(Text) && Value != null)
+            var valueText = Value?.Text ?? string.Empty;
+
+            // Nothing was typed. This also keeps a value whose name is still loading
+            // or could not be loaded (its text is empty on the screen).
+            if (Text == valueText)
             {
-                await SetValue(null);
+                return;
             }
-            else if (FreeInput && !string.IsNullOrWhiteSpace(Text) && Value?.Text != Text)
+
+            if (string.IsNullOrWhiteSpace(Text))
+            {
+                // The user removed the text: the field is empty now.
+                if (Value != null)
+                {
+                    await SetValue(null);
+                }
+                else
+                {
+                    Text = string.Empty;
+                }
+            }
+            else if (FreeInput)
             {
                 await AddFreeInputValue();
             }
+            else
+            {
+                // The user typed but did not pick an item. Show the value that the form
+                // will save again, so that the screen and the saved value are the same.
+                Text = valueText;
+                StateHasChanged();
+            }
         }
-
-
     }
 
     public async Task SelectItem(TEntitySet item)
@@ -721,6 +852,7 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
                     SelectedValues ??= [];
                     SelectedValues.Add(item);
                     await SelectedValuesChanged.InvokeAsync(SelectedValues);
+                    NotifyFormFieldChanged();
                 }
             }
         }
@@ -729,7 +861,12 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
             await SetValue(item);
             await CloseDropdown();
         }
+    }
 
+    // Tells the form that the field changed, so that it validates the field
+    // and knows that the form has changes. Call it after every change of the value.
+    private void NotifyFormFieldChanged()
+    {
         if (EditContext != null && For != null)
         {
             EditContext.NotifyFieldChanged(FieldIdentifier.Create(For));
@@ -757,6 +894,7 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
         if (removed)
         {
             await SelectedValuesChanged.InvokeAsync(SelectedValues);
+            NotifyFormFieldChanged();
         }
 
         if (SelectedValuesIndex <= SelectedValues.Count && !IsFocused)
@@ -909,7 +1047,12 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
             case "ArrowDown":
                 if (IsFocused)
                 {
-                    if (IsDropdownOpen)
+                    if (IsDropdownOpen && FetchError != null)
+                    {
+                        // The last search failed: the arrow key tries again
+                        await FetchItems(GetSearchQuery());
+                    }
+                    else if (IsDropdownOpen)
                     {
                         SelectDropdownItem(HighlightedListItemIndex + 1);
                     }
@@ -924,7 +1067,12 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
             case "ArrowUp":
                 if (IsFocused)
                 {
-                    if (IsDropdownOpen)
+                    if (IsDropdownOpen && FetchError != null)
+                    {
+                        // The last search failed: the arrow key tries again
+                        await FetchItems(GetSearchQuery());
+                    }
+                    else if (IsDropdownOpen)
                     {
                         SelectDropdownItem(HighlightedListItemIndex - 1);
                     }
@@ -1008,6 +1156,7 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
         {
             SelectedValues?.Clear();
             await SelectedValuesChanged.InvokeAsync(SelectedValues);
+            NotifyFormFieldChanged();
         }
         else
         {
@@ -1044,32 +1193,44 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
         Value = value;
         Text = value?.Text ?? value?.ToString() ?? string.Empty;
         await ValueChanged.InvokeAsync(value);
+        NotifyFormFieldChanged();
     }
 
     private async Task UpdateInitialValue(bool force = false)
     {
-        if (UpdateInitialValueError != null && !force)
-        {
-            return;
-        }
-
         var values = MultiSelect
             ? SelectedValues ?? []
             : Value != null ? [Value] : [];
 
-        var itemsToLoad = values.Where(x => !string.IsNullOrWhiteSpace(x.Value) && x.Text == null);
+        var itemsToLoad = values.Where(x => !string.IsNullOrWhiteSpace(x.Value) && x.Text == null).ToList();
 
-        if (!itemsToLoad.Any())
+        if (itemsToLoad.Count == 0)
         {
             return;
         }
 
-        var ids = itemsToLoad.Select(x => x.Value).Distinct();
+        // IEnumerable on purpose: the OData query turns Enumerable.Contains into "in (...)",
+        // but it cannot translate List.Contains.
+        IEnumerable<string?> ids = itemsToLoad.Select(x => x.Value).Distinct().ToList();
+        var lookupKey = string.Join(",", ids.Order());
+
+        // A lookup for the same IDs is running, or it failed (the error icon shows).
+        // Renders do not ask again. Only the error icon asks again (force).
+        // After a lookup that found every name, the key is released: a later value with the
+        // same ID and no name (for example after the form reloads) is looked up again.
+        if (lookupKey == InitialLookupKey && !force)
+        {
+            return;
+        }
+
+        InitialLookupKey = lookupKey;
+        UpdateInitialValueError = null;
 
         InitialUpdateTokenSource?.Cancel();
         InitialUpdateTokenSource?.Dispose();
         InitialUpdateTokenSource = new CancellationTokenSource();
         var cts = InitialUpdateTokenSource;
+        IsIntitialValueLoading = true;
         StateHasChanged();
 
         try
@@ -1083,49 +1244,68 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
 
             var items = await IODataRequestComponent<TEntitySet>.GetFromJsonAsync(this, new Uri(url), cts.Token);
 
-            if (items == null || items.Value.Count == 0)
+            if (cts.IsCancellationRequested)
             {
-                UpdateInitialValueError = "Failed to load initial data.";
-                InitialUpdateTokenSource?.Cancel();
-                StateHasChanged();
                 return;
             }
 
-            ShiftEntitySelectDTO? itemFound = null;
+            if (items == null || items.Value.Count == 0)
+            {
+                UpdateInitialValueError = "Failed to load initial data.";
+                return;
+            }
+
             foreach (var item in items.Value)
             {
                 var text = GetProperty(item, DataTextField);
                 var value = GetProperty(item, DataValueField);
 
-                itemFound = itemsToLoad.FirstOrDefault(x => x.Value == value);
-
-                if (itemFound != null)
+                foreach (var itemFound in itemsToLoad.Where(x => x.Value == value))
                 {
                     itemFound.Text = text;
                     itemFound.Data = item;
                 }
-
             }
 
+            // Some IDs were not found. Show the error, so that renders do not ask for them again and again.
+            if (itemsToLoad.Any(x => x.Text == null))
+            {
+                UpdateInitialValueError = "Failed to load initial data.";
+            }
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-        }
-        catch (OperationCanceledException)
-        {
+            // A newer lookup started, or the component was disposed.
+            // A timeout of the HTTP client is not caught here: it shows the error below.
         }
         catch (Exception e)
         {
-            MessageService.Error(Loc["Failed to load initial data"], Loc["Failed to retrieve data"], e.Message);
+            if (!cts.IsCancellationRequested)
+            {
+                UpdateInitialValueError = "Failed to load initial data.";
+                MessageService.Error(Loc["Failed to load initial data"], Loc["Failed to retrieve data"], e.Message);
+            }
         }
-
-        if (!MultiSelect)
+        finally
         {
-            Text = Value?.Text ?? string.Empty;
-        }
+            // Only the newest lookup updates the screen
+            if (InitialUpdateTokenSource == cts && !_disposed)
+            {
+                IsIntitialValueLoading = false;
 
-        cts.Cancel();
-        StateHasChanged();
+                if (UpdateInitialValueError == null)
+                {
+                    InitialLookupKey = null;
+                }
+
+                if (!MultiSelect)
+                {
+                    Text = Value?.Text ?? string.Empty;
+                }
+
+                StateHasChanged();
+            }
+        }
     }
 
     public void SelectDropdownItem(int index)
@@ -1274,11 +1454,19 @@ public partial class ShiftAutocomplete<TEntitySet> : IODataRequestComponent<TEnt
     }
     public void Dispose()
     {
+        _disposed = true;
+
         if (EditContext != null)
         {
             EditContext.OnValidationStateChanged -= OnValidationStateChanged;
         }
+
+        // Stop a waiting search and the requests in flight, so that nothing
+        // updates this component after the form has closed.
+        Debouncer.Dispose();
+        FetchTokenSource?.Cancel();
         FetchTokenSource?.Dispose();
+        InitialUpdateTokenSource?.Cancel();
         InitialUpdateTokenSource?.Dispose();
         IShortcutComponent.Remove(Id);
     }

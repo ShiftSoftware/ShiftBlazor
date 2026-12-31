@@ -1,35 +1,27 @@
-﻿<ShiftAutocomplete T="ShiftEntitySelectDTO"
-                   TEntitySet="User"
-                   EntitySet="Users"
-                   DataValueField="@nameof(User.ID)"
-                   DataTextField="@nameof(User.Name)"
-                   Label="Autocomplete"
-                   MultiSelect="true"
-                   @bind-SelectedValues="TheItem.Property">
+﻿@* Multi-select ShiftAutocomplete. The test API (ShiftBlazor.Tests.API) must run on http://localhost:5272. *@
+@using Microsoft.AspNetCore.Components.Forms
 
-</ShiftAutocomplete>
+<EditForm Model="Model">
+    <DataAnnotationsValidator />
 
-@* <ShiftAutocompleteMultiSelect T="ShiftEntitySelectDTO"
-                              TEntitySet="User"
-                              EntitySet="Users"
-                              DataValueField="@nameof(User.ID)"
-                              DataTextField="@nameof(User.Name)"
-                              Label="Autocomplete"
-                              @bind-SelectedValues="TheItem2.Property">
-
-</ShiftAutocompleteMultiSelect> *@
+    <MudText Typo="Typo.body2" Class="mb-2">
+        Pick some users. Remove a chip with its close button, or with the clear button.
+        Go to a chip with Backspace or the left arrow key.
+    </MudText>
+    <ShiftAutocomplete TEntitySet="UserSelectItem"
+                       Endpoint="api"
+                       EntitySet="Users"
+                       Label="Users"
+                       MultiSelect="true"
+                       Clearable="true"
+                       @bind-SelectedValues="Model.Property" />
+</EditForm>
 
 <br />
-SelectedItems count: @TheItem.Property?.Count
-SelectedItems2 count: @TheItem2.Property?.Count
+Selected users: @Model.Property?.Count
 
 @code {
-    RequiredPropertyDTO<List<ShiftEntitySelectDTO>> TheItem = new()
-    {
-        Property = new(),
-    };
-
-    RequiredPropertyDTO<List<ShiftEntitySelectDTO>> TheItem2 = new()
+    RequiredPropertyDTO<List<ShiftEntitySelectDTO>> Model = new()
     {
         Property = new(),
     };

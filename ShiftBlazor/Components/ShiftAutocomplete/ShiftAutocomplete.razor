@@ -31,13 +31,16 @@
             @if (DisplayQuickAdd && QuickAddPosition == Adornment.Start)
             {
                 var itemId = MultiSelect ? null : Value?.Value;
-                <MudIconButton OnClick="() => AddEditItem(itemId)"
-                               Icon="@GetAdornmentIcon()"
-                               Size="@QuickAddSize"
-                               Color="@QuickAddColor"
-                               Edge="@Edge.Start"
-                               aria-label="@QuickAddAriaLabel"
-                               tabindex="-1" />
+                @* mousedown:preventDefault keeps the focus in the input, so the typed text is not reset before the click *@
+                <span style="display: contents" @onmousedown:preventDefault="true">
+                    <MudIconButton OnClick="() => AddEditItem(itemId)"
+                                   Icon="@GetAdornmentIcon()"
+                                   Size="@QuickAddSize"
+                                   Color="@QuickAddColor"
+                                   Edge="@Edge.Start"
+                                   aria-label="@QuickAddAriaLabel"
+                                   tabindex="-1" />
+                </span>
             }
         </div>
 
@@ -104,7 +107,12 @@
                               Placeholder="@Placeholder"
                               Style="@InputStyle"
                               Class="@InputClassname"
-                              Value="@Text" />
+                              Value="@Text"
+                              role="combobox"
+                              aria-autocomplete="list"
+                              aria-expanded="@(IsDropdownOpen ? "true" : "false")"
+                              aria-controls="@ControlsId"
+                              aria-activedescendant="@ActiveDescendantId" />
             }
 
         </MudStack>
@@ -135,6 +143,7 @@
                                    Icon="@Icons.Material.Filled.Clear"
                                    Size="Size.Small"
                                    Edge="@Edge.End"
+                                   aria-label="@Loc["AutocompleteClear"]"
                                    tabindex="-1"/>
                 }
 
@@ -145,6 +154,7 @@
                                        Color="Color.Error"
                                        Size="Size.Small"
                                        Edge="@Edge.End"
+                                       aria-label="@UpdateInitialValueError"
                                        OnClick="() => UpdateInitialValue(true)" />
                     </MudTooltip>
                 }
@@ -152,13 +162,16 @@
                 @if (DisplayQuickAdd && QuickAddPosition == Adornment.End)
                 {
                     var itemId = MultiSelect ? null : Value?.Value;
-                    <MudIconButton OnClick="() => AddEditItem(itemId)"
-                                   Icon="@GetAdornmentIcon()"
-                                   Size="@QuickAddSize"
-                                   Color="@QuickAddColor"
-                                   Edge="@Edge.End"
-                                   aria-label="@QuickAddAriaLabel"
-                                   tabindex="-1" />
+                    @* mousedown:preventDefault keeps the focus in the input, so the typed text is not reset before the click *@
+                    <span style="display: contents" @onmousedown:preventDefault="true">
+                        <MudIconButton OnClick="() => AddEditItem(itemId)"
+                                       Icon="@GetAdornmentIcon()"
+                                       Size="@QuickAddSize"
+                                       Color="@QuickAddColor"
+                                       Edge="@Edge.End"
+                                       aria-label="@QuickAddAriaLabel"
+                                       tabindex="-1" />
+                    </span>
                 }
 
                 @if (Adornment == Adornment.End)
@@ -185,6 +198,9 @@
         @Label
     </MudInputLabel>
 
+    @* Read aloud by screen readers: the number of results, "no items found", or the error. Not visible. *@
+    <div role="status" aria-live="polite" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;">@StatusText</div>
+
     <MudPopover RelativeWidth="DropdownWidth.Relative"
                 MaxHeight="@MaxHeight"
                 Open="IsDropdownOpen"
@@ -193,10 +209,22 @@
                 OverflowBehavior="@OverflowBehavior"
                 Fixed="@DropdownFixed"
                 Class="@DropdownClass">
-        @if (DropdownItems.Count > 0 || FreeInput && MultiSelect)
+        @if (FetchError != null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="shift-autocomplete-error">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="flex-grow: 1;">@FetchError</span>
+                    @* preventDefault on mousedown keeps the focus in the input, so the typed text stays the search *@
+                    <span @onmousedown:preventDefault="true">
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="RetryFetch">@Loc["AutocompleteRetry"]</MudButton>
+                    </span>
+                </div>
+            </MudAlert>
+        }
+        else if (HasListbox)
         {
             @BeforeItemsTemplate
-            <MudList T="TEntitySet" Class="@ListClass">
+            <MudList T="TEntitySet" Class="@ListClass" id="@ListId" role="listbox" aria-multiselectable="@(MultiSelect ? "true" : null)">
                 @for (var i = 0; i < DropdownItems.Count; i++)
                 {
                     var index = i;
@@ -212,7 +240,9 @@
                                  OnClick="@(async () => await ListItemOnClick(item))"
                                  OnClickPreventDefault="true"
                                  Class="@GetListItemClassname(isHighlighted)"
-                                 Disabled="@isDisabled">
+                                 Disabled="@isDisabled"
+                                 role="option"
+                                 aria-selected="@((MultiSelect ? isSelected : isHighlighted) ? "true" : "false")">
 
                         @if (DropdownItemTemplate != null)
                         {
@@ -240,7 +270,7 @@
 
                 @if (MultiSelect && FreeInput && !string.IsNullOrWhiteSpace(Text))
                 {
-                    <MudListItem id="@GetItemId(DropdownItems.Count)" OnClick="() => AddFreeInputValue()" Class="@GetListItemClassname(HighlightedListItemIndex >= DropdownItems.Count)">
+                    <MudListItem id="@GetItemId(DropdownItems.Count)" OnClick="() => AddFreeInputValue()" Class="@GetListItemClassname(HighlightedListItemIndex >= DropdownItems.Count)" role="option">
                     @Loc["AddNewItem"]
                     </MudListItem>
                 }
