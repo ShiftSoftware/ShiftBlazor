@@ -1,8 +1,11 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.Extensions.Configuration
 @using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Logging
 @using ShiftSoftware.ShiftBlazor.Components.App
 @using ShiftSoftware.ShiftBlazor.Extensions
+@using ShiftSoftware.ShiftIdentity.Blazor
 @using ShiftSoftware.ShiftIdentity.Blazor.Components
 @using ShiftSoftware.ShiftIdentity.Blazor.Services
 @using ShiftSoftware.ShiftIdentity.Core
@@ -25,22 +28,26 @@
             }
             else
             {
-                <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@(MainLayout ?? typeof(ShiftMainLayout))">
+                <PageAuthorizeView RouteData="@routeData" DefaultLayout="@(MainLayout ?? typeof(ShiftMainLayout))">
                     <NotAuthorized>
-                        <MudText Align="Align.Center" Typo="Typo.h1">@Loc["DefaultAppNotAuthorized"]</MudText>
-                        <MudText Align="Align.Center" Typo="Typo.body1">@Loc["DefaultAppRedirecting"]</MudText>
+                        @if (!signingOut)
+                        {
+                            <MudText Align="Align.Center" Typo="Typo.h1">@Loc["DefaultAppNotAuthorized"]</MudText>
+                        }
+                        <MudText id="shift-redirecting" Align="Align.Center" Typo="Typo.body1">@Loc["DefaultAppRedirecting"]</MudText>
 
                         @{
                             _ = RedirectToLogin();
                         }
                     </NotAuthorized>
-                </AuthorizeRouteView>
+                </PageAuthorizeView>
             }
 
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
         </Found>
     </Router>
 </CascadingValue>
+<SessionEnded OwnSignInPage="@(IdentityHostingType == ShiftIdentityHostingTypes.Internal)" SignOut="SignOutAsync" />
 
 @code {
     [Inject] IServiceProvider ServiceProvider { get; set; } = default!;
@@ -112,18 +119,63 @@
             FooterTemplate = FooterTemplate,
             EnableAuthorization = AuthenticationStateTask != null,
             MainLayout = MainLayout,
+            SignOutAsync = SignOutAsync,
         };
 
         base.OnInitialized();
     }
 
+    private bool redirectingToLogin;
+    private bool signingOut;
+    private Task? signOut;
+
+    // A second click waits for the first sign-out. It must not start another sign-in.
+    private Task SignOutAsync() => signOut is { IsCompleted: false } ? signOut : signOut = SignOutOnceAsync();
+
+    // An app's start page can be open to everybody, so a sign-out leads there. With SignInFirst the app says that it has no
+    // such page, and the start page would load only to open the sign-in page.
+    private async Task SignOutOnceAsync()
+    {
+        signingOut = ShiftIdentityService is not null
+            && bool.TryParse(ServiceProvider.GetService<IConfiguration>()?["ShiftIdentity:SignInFirst"], out var signInFirst) && signInFirst;
+        try
+        {
+            await ServiceProvider.GetRequiredService<IdentitySession>().LogOutAsync();
+            // Without the address of this page: the next user can be another person.
+            if (signingOut && IdentityHostingType == ShiftIdentityHostingTypes.Internal)
+                NavManager.NavigateTo(LoginPage, forceLoad: true);
+            else if (signingOut)
+                await ShiftIdentityService!.LoginAsync();
+            else
+                NavManager.NavigateTo("/", true);
+        }
+        catch (Exception e) when (signingOut)
+        {
+            ServiceProvider.GetService<ILogger<DefaultApp>>()?.LogError(e, "The sign-out failed, or the sign-in page did not open.");
+            // The start page shows what is true: it opens the sign-in page, or the app if the user is still signed in.
+            NavManager.NavigateTo("/", true);
+        }
+    }
+
+    private const string LoginPage = $"{ShiftIdentity.Core.Constants.IdentityRoutePreifix}/login";
+
     private async Task RedirectToLogin()
     {
-        const string url = $"{ShiftIdentity.Core.Constants.IdentityRoutePreifix}/login";
+        if (signingOut) return; // The sign-out opens the sign-in page itself, when it is done.
+
         var authenticationState = await AuthenticationStateTask;
 
         if (authenticationState?.User?.Identity is null || !authenticationState.User.Identity.IsAuthenticated)
         {
+            if (redirectingToLogin) return;
+            redirectingToLogin = true;
+
+            if (ShiftIdentityService is not null && await ShiftIdentityService.SignedInAsync())
+            {
+                redirectingToLogin = false;
+                return;
+            }
+
             var returnUrl = NavManager.ToBaseRelativePath(NavManager.Uri);
 
             if (IdentityHostingType == ShiftIdentityHostingTypes.Internal)
@@ -134,13 +186,21 @@
                 if (!string.IsNullOrWhiteSpace(returnUrl))
                     queryStrings.Add("ReturnUrl", returnUrl);
 
-                var uri = NavManager.GetUriWithQueryParameters(url, queryStrings);
-                NavManager.NavigateTo(uri);
+                var uri = NavManager.GetUriWithQueryParameters(LoginPage, queryStrings);
+                NavManager.NavigateTo(uri, forceLoad: true);
             }
             else
             {
-                if (ShiftIdentityService is not null)
-                    await ShiftIdentityService.LoginAsync(returnUrl);
+                try
+                {
+                    if (ShiftIdentityService is not null)
+                        await ShiftIdentityService.LoginAsync(returnUrl);
+                }
+                catch
+                {
+                    redirectingToLogin = false;
+                    throw;
+                }
             }
         }
     }

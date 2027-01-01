@@ -100,7 +100,11 @@
                         </CascadingValue>
                     </div>
                 </div>
-            
+
+                @if (SaveAgainText is { } saveAgain)
+                {
+                    <MudAlert role="status" Class="shift-save-again" Severity="Severity.Success" Square="true">@saveAgain</MudAlert>
+                }
 
                 <footer>
                     @FooterTemplate

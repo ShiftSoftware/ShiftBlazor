@@ -27,4 +27,7 @@ public class AppLayoutContext : AppContext
     public RenderFragment<AppContext>? HeaderTemplate { get; set; }
     public RenderFragment<AppContext>? FooterTemplate { get; set; }
     public Type? MainLayout { get; set; }
+
+    /// <summary>Signs the user out and leaves the page.</summary>
+    internal Func<Task>? SignOutAsync { get; set; }
 }

@@ -13,6 +13,7 @@ using ShiftSoftware.ShiftBlazor.Localization;
 using ShiftSoftware.ShiftBlazor.Services;
 using ShiftSoftware.ShiftBlazor.Utils;
 using ShiftSoftware.ShiftEntity.Model;
+using ShiftSoftware.ShiftIdentity.Blazor;
 using ShiftSoftware.TypeAuth.Core;
 using ShiftSoftware.TypeAuth.Core.Actions;
 
@@ -427,6 +428,7 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
     internal virtual async Task SetMode(FormModes mode)
     {
         Mode = mode;
+        if (mode < FormModes.Edit) ForgetUnsentSave();
         await ModeChanged.InvokeAsync(Mode);
         StateHasChanged();
     }
@@ -521,10 +523,23 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         if (await OnTaskStart.PreventableInvokeAsync(Task)) return;
 
         TaskInProgress = Task;
+        // A save from the keyboard does not draw the form again by itself.
+        var bannerRemoved = ForgetUnsentSave();
+        if (bannerRemoved) StateHasChanged();
+        var session = ServiceProvider.GetService<IdentitySession>();
+        var requestsBefore = session?.RequestsAllowed;
 
         try
         {
             await action.Invoke();
+        }
+        // No error here: the message over the page already asks the user to sign in, and the form says the rest after that. But
+        // if a part of the save did go out, or the form is gone and cannot say it, the error below is the only one that is true.
+        catch (SessionEndedException) when (Task is FormTasks.Save or FormTasks.SaveAsNew && !disposed && session?.RequestsAllowed == requestsBefore)
+        {
+            ForgetUnsentSave(); // Two saves can run at once.
+            unsentSave = (session!, Task);
+            session!.EndedChanged += RefreshSaveAgain;
         }
         catch (Exception e)
         {
@@ -536,8 +551,34 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
         }
 
         TaskInProgress = FormTasks.None;
+        if (bannerRemoved) StateHasChanged(); // It was drawn above as busy, and a save that failed must leave it usable.
         await _OnTaskFinished.InvokeAsync(Task);
         await OnTaskFinished.InvokeAsync(Task);
+    }
+
+    private (IdentitySession Session, FormTasks Task)? unsentSave;
+    private bool disposed;
+
+    /// <summary>What to do when the last save was not sent because the session had ended, and the user has signed in since.</summary>
+    internal string? SaveAgainText
+    {
+        get
+        {
+            // The session is also no longer "ended" after a sign-out. A page can set the mode by itself, without SetMode.
+            if (Mode < FormModes.Edit || unsentSave is not { } save || save.Session.Ended || save.Session.GetToken() is null) return null;
+            // The save button would change the record that the user wanted to copy, so this names the other button.
+            return save.Task == FormTasks.SaveAsNew ? Loc["SignedInPressAgain", Loc["Save as New"]] : Loc["SignedInSaveAgain"];
+        }
+    }
+
+    private void RefreshSaveAgain() => _ = InvokeAsync(StateHasChanged);
+
+    private bool ForgetUnsentSave()
+    {
+        if (unsentSave is not { } save) return false;
+        save.Session.EndedChanged -= RefreshSaveAgain;
+        unsentSave = null;
+        return true;
     }
 
     public bool Validate()
@@ -585,6 +626,8 @@ public partial class ShiftFormBasic<T> : IShortcutComponent, IShiftForm where T 
 
     public virtual void Dispose()
     {
+        disposed = true;
+        ForgetUnsentSave();
         IShortcutComponent.Remove(Id);
     }
 }

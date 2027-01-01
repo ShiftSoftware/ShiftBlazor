@@ -81,6 +81,9 @@ window.shiftScrollIntoView = function (container, index) {
 };
 
 window.handleKeydown = function (e) {
+    // The shortcuts belong to the page behind the message, and Escape would close its form.
+    if (document.querySelector("dialog.shift-session-ended")) return;
+
     if (e.altKey || (e.code != null && e.code.includes("Alt"))) {
         e.preventDefault();
         document.body.classList.add("show-keys");
@@ -95,6 +98,29 @@ window.releaseAltKey = function (e) {
     if (e.type === "blur" || e.code.includes("Alt")) {
         document.body.classList.remove("show-keys");
     }
+}
+
+// A modal dialog is above everything on the page, and the browser makes the page behind it unusable.
+window.showSessionEnded = function (dialog) {
+    window.beforeSessionEnded = document.activeElement;
+    const show = () => {
+        dialog.removeAttribute("open");
+        dialog.showModal();
+        // Not on a button: the user can be typing, and the next Enter or Space would press it.
+        dialog.focus();
+    };
+    dialog.tabIndex = -1;
+    dialog.style.outline = "none";
+    dialog.addEventListener("cancel", (e) => e.preventDefault());
+    // A second press of Escape closes a dialog in some browsers, whatever the page says.
+    dialog.addEventListener("close", () => dialog.isConnected && show());
+    show();
+}
+
+// The user goes on where they were typing. The browser does this only for a dialog that is closed, not for one that is removed.
+window.afterSessionEnded = function () {
+    if (window.beforeSessionEnded?.isConnected) window.beforeSessionEnded.focus();
+    window.beforeSessionEnded = null;
 }
 
 window.SetAsSortable = function (id, counter = 0) {
@@ -320,6 +346,12 @@ window.addEventListener("keydown", handleKeydown);
 window.addEventListener("keyup", releaseAltKey);
 window.addEventListener("blur", releaseAltKey);
 window.addEventListener("resize", responsiveFix);
+
+// With its Back button, the browser can show a page again exactly as the user left it. A page that was left for the sign-in
+// page would then say "Redirecting" for ever, so it loads again.
+window.addEventListener("pageshow", (e) => {
+    if (e.persisted && document.getElementById("shift-redirecting")) location.reload();
+});
 
 // Prevent browser auto-translation.
 // Browser translation tools (e.g. Google Translate) modify the DOM directly, which conflicts
