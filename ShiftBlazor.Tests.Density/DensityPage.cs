@@ -257,16 +257,18 @@ public sealed class DensityPage : IAsyncDisposable
     /// the field (and the number field's up and down buttons, half of it each, are as big as they can be). A resting label
     /// (empty field) must have the input's text size and sit in the middle of an outlined or filled box, or on the text
     /// line of a text field. A shrunk label must keep the 1rem text size that MudBlazor scales to 12px, and sit across
-    /// the top border (outlined), at the top of the box (filled) or at the top of the field (text). An icon at the
-    /// start must sit on the text line.
+    /// the top border (outlined), at the top of the box (filled) or at the top of the field (text). A plain icon at the
+    /// start must sit on the text line. An icon button in the field (a picker's button, the autocomplete arrow) must
+    /// be <paramref name="fieldButton"/> px, between the target-min token and the field height, sit in the middle and
+    /// inside the box of an outlined or filled field, and on the text line of a text field (C3.A2).
     /// </summary>
-    public async Task<string[]> FieldProblemsAsync(double control)
+    public async Task<string[]> FieldProblemsAsync(double control, double fieldButton, double targetMin)
     {
         var result = await Page.EvaluateAsync<string[]>(
             """
-            control => {
+            ([control, fieldButton, targetMin]) => {
                 const problems = [];
-                let checkedFields = 0, restingLabels = 0, shrunkLabels = 0;
+                let checkedFields = 0, restingLabels = 0, shrunkLabels = 0, fieldButtons = 0, startIcons = 0;
                 const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
                 const middle = r => (r.top + r.bottom) / 2;
                 for (const group of document.querySelectorAll('[data-density-group]')) {
@@ -323,23 +325,140 @@ public sealed class DensityPage : IAsyncDisposable
                             }
                         }
 
-                        const icon = field.querySelector('.mud-input-adornment-start svg');
+                        // A plain start icon. An icon inside a start button is checked with the icon buttons below.
+                        const icon = field.querySelector(':scope > .mud-input-adornment-start > svg');
                         if (icon) {
+                            startIcons++;
                             const off = middle(icon.getBoundingClientRect()) - middle(line);
                             if (Math.abs(off) > 1)
                                 problems.push(`${where}: the start icon is ${off.toFixed(1)}px from the text line`);
                         }
+
+                        field.querySelectorAll(':scope > .mud-input-adornment .mud-icon-button').forEach(button => {
+                            fieldButtons++;
+                            const b = button.getBoundingClientRect();
+                            if (Math.abs(b.height - fieldButton) > 0.5 || b.height < targetMin || b.height > height + 0.5)
+                                problems.push(`${where}: an icon button is ${b.height.toFixed(1)}px, not ${fieldButton}px (at least ${targetMin}px and at most the field, ${height.toFixed(1)}px)`);
+                            // In the middle of an outlined or filled box, as MudBlazor puts it (a filled field's text
+                            // line is lower, under the label; there the button would reach below the box). On the text
+                            // line of a text field.
+                            const inBox = field.matches('.mud-input-outlined, .mud-input-filled');
+                            const off = middle(b) - (inBox ? middle(box) : middle(line));
+                            if (Math.abs(off) > 1)
+                                problems.push(`${where}: an icon button is ${off.toFixed(1)}px from the ${inBox ? "box's middle" : 'text line'}`);
+                            if (inBox && (b.top < box.top - 0.5 || b.bottom > box.bottom + 0.5))
+                                problems.push(`${where}: an icon button reaches outside the box (${(box.top - b.top).toFixed(1)}px above, ${(b.bottom - box.bottom).toFixed(1)}px below)`);
+                        });
                     });
                 }
-                return [String(checkedFields), String(restingLabels), String(shrunkLabels), ...problems];
+                return [String(checkedFields), String(restingLabels), String(shrunkLabels), String(fieldButtons), String(startIcons), ...problems];
             }
-            """, control);
+            """, new[] { control, fieldButton, targetMin });
 
-        // A check that finds no field or no label of a kind would pass without checking it.
-        if (int.Parse(result[0]) == 0 || int.Parse(result[1]) == 0 || int.Parse(result[2]) == 0)
-            return [$"found {result[0]} fields, {result[1]} resting labels and {result[2]} shrunk labels; each must be more than 0"];
+        // A check that finds no field, no label, no icon button or no plain start icon would pass without checking it.
+        if (result[..5].Any(count => int.Parse(count) == 0))
+            return [$"found {result[0]} fields, {result[1]} resting labels, {result[2]} shrunk labels, {result[3]} icon buttons and {result[4]} plain start icons; each must be more than 0"];
 
-        return result[3..];
+        return result[5..];
+    }
+
+    /// <summary>
+    /// Checks the check boxes, radio buttons and medium switches on the form page (C3.A2), outside list rows. Each
+    /// check box and radio button must be <paramref name="choice"/> px, with or without Dense. Each medium switch must
+    /// be <paramref name="choice"/> px tall and 20px wider than that; its track (34 × 14px) and thumb (20px) keep their
+    /// Comfortable sizes, the thumb's middle is on the track's middle, and the thumb button is at the start side when
+    /// the switch is off and at the end side when it is on. Each whole check box, radio button and switch, its text
+    /// included, must be at most <paramref name="control"/> px tall (a field's height), so a form row with a choice is
+    /// not taller than a row with fields. The choice itself is measured, not its grid item: MudGrid makes every item
+    /// in a row as tall as the tallest one.
+    /// </summary>
+    public async Task<string[]> ChoiceProblemsAsync(double choice, double control)
+    {
+        var result = await Page.EvaluateAsync<string[]>(
+            """
+            ([choice, control]) => {
+                const problems = [], r = e => e.getBoundingClientRect(), middle = b => (b.top + b.bottom) / 2;
+                let buttons = 0, dense = 0, switches = 0, on = 0;
+                document.querySelectorAll('.mud-checkbox > .mud-icon-button, .mud-radio > .mud-icon-button').forEach((b, i) => {
+                    if (b.closest('.mud-table-cell, .mud-popover')) return;
+                    buttons++;
+                    if (b.matches('.mud-checkbox-dense, .mud-radio-dense')) dense++;
+                    const h = r(b).height;
+                    if (Math.abs(h - choice) > 0.5)
+                        problems.push(`check box or radio #${i}: ${h.toFixed(1)}px, not ${choice}px`);
+                });
+                document.querySelectorAll('.mud-switch-span.mud-switch-span-medium').forEach((span, i) => {
+                    if (span.closest('.mud-table-cell, .mud-popover')) return;
+                    switches++;
+                    const base = span.querySelector('.mud-switch-base'), s = r(span), b = r(base);
+                    const track = r(span.querySelector('.mud-switch-track')), thumb = r(span.querySelector('.mud-switch-thumb-medium'));
+                    if (Math.abs(s.height - choice) > 0.5 || Math.abs(s.width - choice - 20) > 0.5)
+                        problems.push(`switch #${i}: ${s.height.toFixed(1)} × ${s.width.toFixed(1)}px, not ${choice} × ${choice + 20}px`);
+                    if (Math.abs(track.height - 14) > 0.5 || Math.abs(track.width - 34) > 0.5 || Math.abs(thumb.height - 20) > 0.5)
+                        problems.push(`switch #${i}: track ${track.height.toFixed(1)} × ${track.width.toFixed(1)}px and thumb ${thumb.height.toFixed(1)}px, not 14 × 34px and 20px`);
+                    if (Math.abs(middle(thumb) - middle(track)) > 0.5)
+                        problems.push(`switch #${i}: the thumb is ${(middle(thumb) - middle(track)).toFixed(1)}px from the track's middle`);
+                    const checked = base.classList.contains('mud-checked');
+                    if (checked) on++;
+                    const rightToLeft = getComputedStyle(span).direction === 'rtl';
+                    const atStart = rightToLeft ? Math.abs(s.right - b.right) <= 0.5 : Math.abs(b.left - s.left) <= 0.5;
+                    const atEnd = rightToLeft ? Math.abs(b.left - s.left) <= 0.5 : Math.abs(s.right - b.right) <= 0.5;
+                    if (checked ? !atEnd : !atStart)
+                        problems.push(`switch #${i}: the thumb is not at the ${checked ? 'end' : 'start'} side while the switch is ${checked ? 'on' : 'off'}`);
+                });
+                let inSample = 0;
+                document.querySelectorAll('.mud-checkbox, .mud-radio, .mud-switch').forEach((c, i) => {
+                    if (c.closest('.mud-table-cell, .mud-popover')) return;
+                    if (c.closest("[data-density-group='sample-form']")) inSample++;
+                    const h = r(c).height;
+                    if (h > control + 0.5)
+                        problems.push(`choice #${i} (${c.textContent.trim()}): ${h.toFixed(1)}px with its text, taller than a field (${control}px)`);
+                });
+                return [String(buttons), String(dense), String(switches), String(on), String(inSample), ...problems];
+            }
+            """, new[] { choice, control });
+
+        // A check that finds no check box or radio (Dense and normal), no switch (on), or no choice in the sample form
+        // would pass without checking it.
+        var counts = result[..5].Select(int.Parse).ToArray();
+        if (counts.Any(c => c == 0) || counts[1] == counts[0] || counts[3] == counts[2])
+            return [$"found {counts[0]} check boxes and radios ({counts[1]} Dense), {counts[2]} switches ({counts[3]} on) and {counts[4]} choices in the sample form; each must be more than 0, not every check box may be Dense, and not every switch may be on"];
+
+        return result[5..];
+    }
+
+    /// <summary>
+    /// For each icon button in a field on the form page (not inside a MudField), the distance in px from its icon to the
+    /// field's side that the button is at: the start side for a start button, the end side for an end button, in the
+    /// page's direction. The keys name the group, the field and the side, so two levels can be compared (C3.A2).
+    /// </summary>
+    public async Task<Dictionary<string, double>> FieldButtonIconPositionsAsync()
+    {
+        var pairs = await Page.EvaluateAsync<string[][]>(
+            """
+            () => {
+                const result = [];
+                for (const group of document.querySelectorAll('[data-density-group]')) {
+                    group.querySelectorAll('.mud-input-control').forEach((c, i) => {
+                        if (c.matches('.mud-field, .mud-field *')) return;
+                        const container = c.querySelector(':scope > .mud-input-control-input-container');
+                        if (!container) return;
+                        const f = container.getBoundingClientRect();
+                        const rightToLeft = getComputedStyle(container).direction === 'rtl';
+                        container.querySelectorAll(':scope > .mud-input > .mud-input-adornment .mud-icon-button svg').forEach(svg => {
+                            const atStart = !!svg.closest('.mud-input-adornment-start');
+                            const s = svg.getBoundingClientRect();
+                            const fromLeft = s.left - f.left, fromRight = f.right - s.right;
+                            const distance = atStart !== rightToLeft ? fromLeft : fromRight;
+                            result.push([`${group.dataset.densityGroup} #${i} ${atStart ? 'start' : 'end'}`, String(distance)]);
+                        });
+                    });
+                }
+                return result;
+            }
+            """);
+
+        return pairs.ToDictionary(p => p[0], p => double.Parse(p[1], CultureInfo.InvariantCulture));
     }
 
     /// <summary>

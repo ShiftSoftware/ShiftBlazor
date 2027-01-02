@@ -313,7 +313,8 @@ html[data-shift-density] .mud-popover.shift-column-editor .d-flex.flex-row .drag
    C3.A1: text fields in the three variants (Text, Filled, Outlined), with their labels, icons and helper text.
    Every field is one control token tall (33px with the Compact values), in every variant and every margin:
    Margin.Dense and Margin.Normal change only the space around a field, not its height (plan rule 3). Select,
-   autocomplete, number and picker fields share these classes, so they follow too (C3.A2 checks them).
+   autocomplete, number and picker fields share these classes, so they follow too. C3.A2 adds the icon buttons
+   inside fields and the check boxes, radio buttons and switches, at the end of this part.
 
    Each rule starts with the same selector: a MudBlazor field that is not inside a MudField or the list's find
    box. ShiftBlazor's date-and-time picker and similar fields are built inside a MudField with their own copy of
@@ -469,4 +470,60 @@ html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift
 
 html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > :is(.mud-input.mud-shrink, .mud-input:focus-within, .mud-input:has(:-webkit-autofill)) ~ label.mud-input-label.mud-input-label-inputcontrol.mud-input-label-filled.mud-input-label-margin-dense {
     translate: 0 -7px;
+}
+
+/* Icon buttons inside fields (C3.A2): the buttons of MudBlazor's date and time pickers, the arrow of
+   MudAutocomplete, and any button an app puts in a field with AdornmentIcon and OnAdornmentClick, at the start or
+   the end. MudBlazor makes them 48px (a 24px icon with 12px padding), taller than the field, so they reached up to
+   14px outside it. Here they have 4px padding: 32px, which fits inside a field of either level and is still more
+   than 24px to click. The margin at the field's edge changes with the padding, so the icon stays exactly where it
+   is in Comfortable, in both directions. MudBlazor decides where the button sits, and these rules do not change
+   that: in the middle of the box of an outlined or filled field, fully inside it, and on the text line of a text
+   field. In a text field with a label, the button reaches a little below the field's bottom line (4 to 7px; 8px
+   in Comfortable).
+   Not reached: ShiftDateTimePicker and ShiftAutocomplete, which are built inside a MudField (plan step C3.B1), and
+   buttons that an app made small (Size.Small). A large button (Size.Large, a 36px icon) becomes 44px, taller than
+   a field; an app chooses that size on purpose. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > .mud-input-adornment .mud-icon-button:not(.mud-icon-button-size-small) {
+    padding: 4px;
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > .mud-input-adornment .mud-icon-button.mud-icon-button-edge-end:not(.mud-icon-button-size-small) {
+    margin-inline-end: -4px;
+}
+
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > .mud-input-adornment .mud-icon-button.mud-icon-button-edge-start:not(.mud-icon-button-size-small) {
+    margin-inline-start: -4px;
+}
+
+/* A start button in a filled field stays in the middle of the box, like an end button. MudBlazor moves a start
+   adornment down with the text line (the plain start icon follows it, in the C3.A1 rules above); a 32px button
+   moved down would reach up to 5px below the box and its bottom line. */
+html[data-shift-density] .mud-input-control:not(.mud-field, .mud-field *, .shift-list-find *) > .mud-input-control-input-container > .mud-input > .mud-input-adornment-start.mud-input-root-filled-shrink:has(.mud-icon-button) {
+    margin-top: 0;
+}
+
+/* Check boxes and radio buttons (C3.A2): MudBlazor's Dense size, a 24px icon with 4px padding (32px), with or
+   without Dense (plan rule 3). In Comfortable they are 48px, or 32px with Dense. At 32px a check box is not taller
+   than a field, so a form row with a check box is as tall as a row with fields only. A large one (Size.Large) is
+   44px.
+   Not reached: check boxes in list rows, which keep the list rules above, and check boxes in popovers (the options
+   of a multi-selection MudSelect, menus): menus and popovers are plan step C4.C1. */
+html[data-shift-density] :is(.mud-checkbox, .mud-radio):not(.mud-table-cell *, .mud-popover *) > .mud-icon-button {
+    padding: 4px;
+}
+
+/* Switches (C3.A2): a medium switch is 38px tall in Comfortable. Here it is 32px, like a check box: 3px less
+   space around the track and around the thumb. The track (34 x 14px) and the thumb (20px) keep their sizes, and
+   the thumb still moves 20px when the switch turns on (52px wide less the 32px thumb button), in both directions.
+   Small switches (24px, the column editor's) and large ones keep MudBlazor's sizes. Like the check boxes, switches
+   in list rows and in popovers are not reached. */
+html[data-shift-density] .mud-switch-span.mud-switch-span-medium:not(.mud-table-cell *, .mud-popover *) {
+    width: 52px;
+    height: 32px;
+    padding: 9px;
+}
+
+html[data-shift-density] .mud-switch-span.mud-switch-span-medium:not(.mud-table-cell *, .mud-popover *) > .mud-switch-base.mud-switch-base-medium {
+    padding: 6px;
 }

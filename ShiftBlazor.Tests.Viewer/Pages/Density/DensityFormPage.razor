@@ -119,6 +119,10 @@
             <MudTextField T="string" Label="End icon, clearable" Value="@("Beetle")" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" Clearable Variant="variant" />
         </MudItem>
         <MudItem xs="12" sm="6" md="3"><MudTextField T="string" Value="@("No label")" Variant="variant" /></MudItem>
+        @* OnAdornmentClick makes the start icon a button, as the pickers' icons at the end are. *@
+        <MudItem xs="12" sm="6" md="3">
+            <MudTextField T="string" Label="Start button" Value="@("Erbil")" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Place" OnAdornmentClick="@(() => { })" Variant="variant" />
+        </MudItem>
     </MudGrid>
 }
 

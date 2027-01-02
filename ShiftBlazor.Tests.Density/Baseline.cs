@@ -58,6 +58,16 @@ public static class Baseline
     // The list's find box: main.css makes it 31px with 14px text in every level, smaller than its find bar.
     public const double FindBox = 31;
 
+    // Measured 2 Jan 2027 on MudBlazor 9.16, before the rules for choices and icon buttons in fields (C3.A2).
+    // Check boxes and radio buttons: a 24px icon with 12px padding, or 4px with Dense. A medium switch: 38 × 58px.
+    // The icon buttons in fields (a picker's button, the autocomplete arrow): a 24px icon with 12px padding, so they
+    // reach outside a field that is less than 48px tall.
+    public const double Choice = 48;
+    public const double DenseChoice = 32;
+    public const double SwitchHeight = 38;
+    public const double SwitchWidth = 58;
+    public const double FieldButton = 48;
+
     // The 14-field sample form on the form page, three fields a row.
     public const double SampleForm = 606;
 }

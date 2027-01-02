@@ -328,8 +328,56 @@ public class TighterLevelTests(ViewerFixture viewer)
     {
         await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, level, Selectors.FormReady, rightToLeft);
 
-        var problems = await page.FieldProblemsAsync(await page.TokenPixelsAsync(Tokens.Control));
+        var problems = await page.FieldProblemsAsync(await page.TokenPixelsAsync(Tokens.Control), FieldButton, await page.TokenPixelsAsync(Tokens.TargetMin));
         Assert.True(problems.Length == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    // Icon buttons in fields: a 24px icon with 4px padding (density.css, C3.A2). MudBlazor's are 48px.
+    private const double FieldButton = 32;
+
+    // Check boxes and radio buttons: MudBlazor's Dense size, a 24px icon with 4px padding, with or without Dense.
+    // Medium switches are as tall (C3.A2).
+    private const double Choice = 32;
+
+    // Check boxes, radio buttons and switches are 32px, not taller than a field, in both directions; a switch keeps
+    // its track and thumb and moves its thumb to the right side (C3.A2).
+    [Theory]
+    [InlineData("balanced", false)]
+    [InlineData("balanced", true)]
+    [InlineData("compact", false)]
+    [InlineData("compact", true)]
+    public async Task ChoicesAreTheDenseSize(string level, bool rightToLeft)
+    {
+        await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, level, Selectors.FormReady, rightToLeft);
+
+        var control = await page.TokenPixelsAsync(Tokens.Control);
+        Assert.True(Choice <= control, "A choice would be taller than a field.");
+        var problems = await page.ChoiceProblemsAsync(Choice, control);
+        Assert.True(problems.Length == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    // The icon buttons in fields are smaller, but each icon stays exactly where it is in Comfortable, at the start and
+    // at the end of a field, in both directions (C3.A2).
+    [Theory]
+    [InlineData("balanced", false)]
+    [InlineData("balanced", true)]
+    [InlineData("compact", false)]
+    [InlineData("compact", true)]
+    public async Task FieldButtonIconsStayInPlace(string level, bool rightToLeft)
+    {
+        Dictionary<string, double> comfortable, tighter;
+        await using (var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, "comfortable", Selectors.FormReady, rightToLeft))
+            comfortable = await page.FieldButtonIconPositionsAsync();
+        await using (var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, level, Selectors.FormReady, rightToLeft))
+            tighter = await page.FieldButtonIconPositionsAsync();
+
+        // Buttons at both sides, or the check would miss one.
+        Assert.Contains(comfortable.Keys, k => k.EndsWith(" start"));
+        Assert.Contains(comfortable.Keys, k => k.EndsWith(" end"));
+        Assert.Equal(comfortable.Keys.Order(), tighter.Keys.Order());
+        var moved = comfortable.Where(c => Math.Abs(c.Value - tighter[c.Key]) > Tolerance)
+            .Select(c => $"{c.Key}: {tighter[c.Key]:0.0}px from the side, {c.Value:0.0}px in Comfortable").ToArray();
+        Assert.True(moved.Length == 0, string.Join(Environment.NewLine, moved));
     }
 
     // The find box keeps its own size from main.css: the control token would make it 37px in Balanced, taller

@@ -125,6 +125,33 @@ public class ComfortableBaselineTests(ViewerFixture viewer)
         }
     }
 
+    // Check boxes and radio buttons keep 48px (32px with Dense), medium switches 38 × 58px, and the icon buttons in
+    // fields 48px (C3.A2 changes them only in Balanced and Compact).
+    [Fact]
+    public async Task ChoicesAndFieldButtons()
+    {
+        foreach (var rightToLeft in new[] { false, true })
+        {
+            await using var page = await DensityPage.OpenAsync(viewer, Selectors.FormPage, "comfortable", Selectors.FormReady, rightToLeft);
+
+            var choices = await page.HeightsAsync(".mud-checkbox > .mud-icon-button:not(.mud-checkbox-dense), .mud-radio > .mud-icon-button:not(.mud-radio-dense)");
+            var denseChoices = await page.HeightsAsync(".mud-checkbox > .mud-checkbox-dense, .mud-radio > .mud-radio-dense");
+            var switchHeights = await page.HeightsAsync(".mud-switch-span-medium");
+            var switchWidths = await page.Page.EvaluateAsync<double[]>("() => [...document.querySelectorAll('.mud-switch-span-medium')].map(e => e.getBoundingClientRect().width)");
+            // The same buttons as the density rule reaches: not those inside a MudField (ShiftDateTimePicker), and not
+            // small ones.
+            var fieldButtons = await page.HeightsAsync("[data-density-group] .mud-input-adornment .mud-icon-button:not(.mud-field *, .mud-icon-button-size-small)");
+
+            foreach (var (name, found) in new[] { ("check boxes and radios", choices), ("Dense ones", denseChoices), ("switches", switchHeights), ("field buttons", fieldButtons) })
+                Assert.True(found.Length > 0, $"The form page has no {name}.");
+            Assert.All(choices, h => Assert.Equal(Baseline.Choice, h, Tolerance));
+            Assert.All(denseChoices, h => Assert.Equal(Baseline.DenseChoice, h, Tolerance));
+            Assert.All(switchHeights, h => Assert.Equal(Baseline.SwitchHeight, h, Tolerance));
+            Assert.All(switchWidths, w => Assert.Equal(Baseline.SwitchWidth, w, Tolerance));
+            Assert.All(fieldButtons, h => Assert.Equal(Baseline.FieldButton, h, Tolerance));
+        }
+    }
+
     [Fact]
     public async Task TabHeight()
     {
